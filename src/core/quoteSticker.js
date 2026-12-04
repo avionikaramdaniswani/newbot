@@ -82,30 +82,33 @@ export function rememberQuoteAuthor({ key, pushName }) {
 }
 
 export async function renderQuote(text, author, avatar) {
+  const maxChars = 28
   const lines = text.split(/\r?\n/).flatMap(line => {
     const chars = graphemes(line)
     const rows = []
-    while (chars.length > 25) {
-      const end = chars.slice(0, 25).findLastIndex(char => /\s/u.test(char))
-      rows.push(chars.splice(0, end > 0 ? end + 1 : 25).join('').trimEnd())
+    while (chars.length > maxChars) {
+      const end = chars.slice(0, maxChars).findLastIndex(char => /\s/u.test(char))
+      rows.push(chars.splice(0, end > 0 ? end + 1 : maxChars).join('').trimEnd())
     }
     rows.push(chars.join(''))
     return rows
   })
-  const shown = lines.slice(0, 9)
-  if (lines.length > 9) shown[8] = shown[8].trimEnd() + '…'
+  const shown = lines.slice(0, 10)
+  if (lines.length > 10) shown[9] = shown[9].trimEnd() + '…'
   const label = graphemes(author).slice(0, 23).join('')
-  const width = Math.min(464, Math.max(126, 48 + 26 * Math.max(...shown.map(line => graphemes(line).reduce(
-    (width, char) => width + (emojiPattern.test(char) ? 1 : 0.62), 0))),
-    48 + 16 * graphemes(label).length))
-  const left = avatar ? 76 : 4
-  const height = 62 + shown.length * 35
+  const left = avatar ? 72 : 4
+  const maxBubbleWidth = 512 - left - 6
+  const width = Math.min(maxBubbleWidth, Math.max(150, 44 + 25 * Math.max(...shown.map(line => graphemes(line).reduce(
+    (width, char) => width + (emojiPattern.test(char) ? 1 : 0.6), 0))),
+    44 + 15 * graphemes(label).length))
+  const lineStep = 34
+  const height = 60 + shown.length * lineStep
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${left + width + 4}" height="${height + 8}">
-    <rect x="${left}" y="4" width="${width}" height="${height}" rx="25" fill="#fffdf9"/>
+    <rect x="${left}" y="4" width="${width}" height="${height}" rx="22" fill="#fffdf9"/>
     ${avatar ? `<defs><clipPath id="avatar"><circle cx="33" cy="33" r="29"/></clipPath></defs>
       <image x="4" y="4" width="58" height="58" clip-path="url(#avatar)" href="data:image/png;base64,${avatar.toString('base64')}"/>` : ''}
-    ${lettering(bold, label, left + 24, 40, 24, '#b84a14')}
-    ${shown.map((line, i) => lettering(regular, line, left + 24, 75 + i * 35, 26, '#252220')).join('')}
+    ${lettering(bold, label, left + 22, 38, 23, '#b84a14')}
+    ${shown.map((line, i) => lettering(regular, line, left + 22, 72 + i * lineStep, 24, '#252220')).join('')}
   </svg>`
   const sticker = await sharp(Buffer.from(svg))
     .resize(512, 512, { fit: 'contain', background: '#00000000' })
@@ -113,7 +116,7 @@ export async function renderQuote(text, author, avatar) {
   return addStickerMetadata(sticker)
 }
 
-export async function handleQuoteSticker({ socket, message, active }) {
+export async function handleQuoteSticker({ socket, message, profiles, aliases, active }) {
   const context = message.message?.extendedTextMessage?.contextInfo
   const quoted = context?.quotedMessage
   const command = message.message?.conversation ?? message.message?.extendedTextMessage?.text ?? ''
@@ -128,15 +131,48 @@ export async function handleQuoteSticker({ socket, message, active }) {
   const participant = jidNormalizedUser(ownText ? (isGroup ? message.key.participant : jid)
     : context.participant || (isGroup ? undefined : jid))
   const mapping = socket.signalRepository?.lidMapping
-  const alternate = participant.endsWith('@lid')
+  const alternate = participant?.endsWith('@lid')
     ? await mapping?.getPNForLID(participant).catch(() => undefined)
-    : participant.endsWith('@s.whatsapp.net')
+    : participant?.endsWith('@s.whatsapp.net')
       ? await mapping?.getLIDForPN(participant).catch(() => undefined) : undefined
-  const ids = [...new Set([participant, jidNormalizedUser(alternate)].filter(Boolean))]
-  const author = (ownText ? message.pushName?.trim() : names.get(JSON.stringify([jid, context.stanzaId])))
+  const idSet = new Set([participant, jidNormalizedUser(alternate)].filter(Boolean))
+
+  let groupMember
+  if (isGroup && idSet.size) {
+    const metadata = await socket.groupMetadata(jid).catch(() => null)
+    groupMember = metadata?.participants?.find(member =>
+      [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id => idSet.has(jidNormalizedUser(id)))
+    )
+    if (groupMember) {
+      for (const id of [groupMember.id, groupMember.lid, groupMember.phoneNumber].filter(Boolean)) {
+        idSet.add(jidNormalizedUser(id))
+      }
+    }
+  }
+
+  if (aliases && idSet.size) {
+    const idList = [...idSet]
+    const alias = await aliases.findOne({ $or: [{ _id: { $in: idList } }, { lid: { $in: idList } }] }).catch(() => null)
+    if (alias?._id) idSet.add(jidNormalizedUser(alias._id))
+    if (alias?.lid) idSet.add(jidNormalizedUser(alias.lid))
+  }
+
+  const ids = [...idSet]
+  let author = (ownText ? message.pushName?.trim() : names.get(JSON.stringify([jid, context.stanzaId])))
     || ids.map(id => authors.get(id)).find(Boolean)
-    || (ids.includes(jidNormalizedUser(socket.user?.id)) ? socket.user?.name : undefined)
-    || 'Pengirim'
+    || groupMember?.notify?.trim()
+    || groupMember?.name?.trim()
+  if (!author && profiles && ids.length) {
+    const profile = await profiles.findOne({ _id: { $in: ids } }).catch(() => null)
+    author = profile?.name?.trim()
+  }
+  if (!author && ids.includes(jidNormalizedUser(socket.user?.id))) {
+    author = socket.user?.name
+  }
+  if (!author) {
+    const phone = ids.find(id => id.endsWith('@s.whatsapp.net'))?.split('@')[0]
+    author = phone ? '+' + phone : 'Pengirim'
+  }
   let avatar
   for (const id of ids) {
     if (!active()) return

@@ -437,7 +437,7 @@ async function start() {
             seen.add(id)
             if (seen.size > 5000) seen.delete(seen.values().next().value)
             const handler = extra ? handleStickerExtra : quoteCommand ? handleQuoteSticker : handleSticker
-            handler({ socket: sock, message, command: extra, active: () => socket === sock && !stopping })
+            handler({ socket: sock, message, command: extra, profiles, aliases, active: () => socket === sock && !stopping })
               .catch(() => log.warn('Gagal membalas perintah stiker'))
             continue
           }
