@@ -4,7 +4,7 @@ const ownerCommands = new Set(['grouplist', 'creategroup', 'join', 'leave'])
 const groupCommands = new Set([
   'link', 'resetlink', 'add', 'kick', 'promote', 'demote', 'requests', 'approve',
   'setname', 'setdesc', 'setphoto', 'delphoto', 'close', 'open', 'lock', 'unlock',
-  'addmode', 'timer', 'approval', 'setlabel'
+  'addmode', 'timer', 'approval', 'setlabel', 'hidetag'
 ])
 const memberActions = { add: 'add', kick: 'remove', promote: 'promote', demote: 'demote' }
 const groupSettings = { close: 'announcement', open: 'not_announcement', lock: 'locked', unlock: 'unlocked' }
@@ -56,10 +56,13 @@ export async function handleGroupCommand({ socket, message, command, active, own
       '│ ▸ .daily → klaim coin 12j',
       '│ ▸ .kurs → kurs coin live',
       '│ ▸ .convert <jml> → ke saldo',
+      '│ ▸ .topcoin → peringkat coin',
+      '│ ▸ .topsaldo → peringkat saldo',
       '╰───────────────',
       '',
       '╭─ *Game*',
       '│ ▸ .tebakbom → game 9 kotak',
+      '│ ▸ .math 1|2|3 → kuis hitung',
       ...(inGroup ? [
         '│ ▸ .suit @tag → main suit',
         '│ ▸ .spyfail → buat lobi',
@@ -94,6 +97,7 @@ export async function handleGroupCommand({ socket, message, command, active, own
           '',
           '╭─ *Admin Grup*',
           '│ ▸ .rvo → sakelar RVO',
+          '│ ▸ .hidetag <pesan> → tag semua',
           '│ ▸ .groupstory → story grup',
           '│ ▸ .link / .resetlink',
           '│ ▸ .add / .kick',
@@ -133,6 +137,7 @@ export async function handleGroupCommand({ socket, message, command, active, own
     return reply(rows.join('\n'))
   }
 
+  let groupMeta
   if (ownerCommands.has(name)) {
     const owner = phoneJid(ownerNumber ?? '')
     const lid = [...author].find(id => id.endsWith('@lid'))
@@ -143,15 +148,39 @@ export async function handleGroupCommand({ socket, message, command, active, own
     if (inGroup && name !== 'leave') return reply('Pakai perintah owner ini di chat pribadi bot.')
   } else if (groupCommands.has(name)) {
     if (!inGroup) return reply('Pakai perintah ini di grup yang ingin dikelola.')
-    const group = await socket.groupMetadata(chat)
-    const isAdmin = group.participants.some(member =>
+    groupMeta = await socket.groupMetadata(chat)
+    const isAdmin = groupMeta.participants.some(member =>
       ['admin', 'superadmin'].includes(member.admin) &&
       [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id => author.has(jidNormalizedUser(id)))
     )
-    if (!isAdmin) return reply('Perintah ini khusus admin grup.')
+    if (!isAdmin) {
+      let isOwner = false
+      if (name === 'hidetag') {
+        const owner = phoneJid(ownerNumber ?? '')
+        const lid = [...author].find(id => id.endsWith('@lid'))
+        const mapped = owner && lid && !author.has(owner)
+          ? await socket.signalRepository?.lidMapping?.getPNForLID(lid).catch(() => undefined) : undefined
+        isOwner = Boolean(owner && (author.has(owner) || jidNormalizedUser(mapped) === owner))
+      }
+      if (!isOwner) return reply('Perintah ini khusus admin grup.')
+    }
   }
 
   if (!active()) return
+  if (name === 'hidetag') {
+    const quoted = context?.quotedMessage
+    const text = (
+      args ||
+      quoted?.conversation ||
+      quoted?.extendedTextMessage?.text ||
+      quoted?.imageMessage?.caption ||
+      quoted?.videoMessage?.caption ||
+      ''
+    ).trim()
+    if (!text) return reply('Pakai .hidetag <pesan> atau balas pesan dengan .hidetag.')
+    const mentions = groupMeta.participants.map(p => jidNormalizedUser(p.id)).filter(Boolean)
+    return socket.sendMessage(chat, { text, mentions })
+  }
   if (name === 'grouplist') {
     const groups = Object.values(await socket.groupFetchAllParticipating())
     return reply(groups.length ? ['*Daftar Grup*', ...groups.slice(0, 40).map(g => g.subject + ' · ' + g.id),

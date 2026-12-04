@@ -9,6 +9,8 @@ import { handleGroupCommand, parseGroupCommand } from './groupCommands.js'
 import { handleSticker } from './sticker.js'
 import { handleStickerExtra } from './stickerExtras.js'
 import { handleQuoteSticker, rememberQuoteAuthor, rememberQuoteContacts } from './quoteSticker.js'
+import { createLeaderboard } from './leaderboard.js'
+import { createMathGame } from './mathGame.js'
 
 export function attachBotHandlers({
   sock,
@@ -23,6 +25,8 @@ export function attachBotHandlers({
 }) {
   const spyfail = createSpyfail(sock, active, log, { profiles, aliases, results: spyResults })
   const suit = createSuit(sock, active, { profiles, aliases })
+  const leaderboard = createLeaderboard({ profiles, aliases })
+  const mathGame = createMathGame({ profiles, aliases })
   const rvoQueue = new Map()
   let profileQueue = Promise.resolve()
   let pendingProfiles = 0
@@ -79,6 +83,8 @@ export function attachBotHandlers({
           coinMarket.handleCoinMarket({ socket: sock, message, active }).catch(() => log.warn('Gagal memproses perintah kurs/convert'))
           tebakBom({ socket: sock, message, active }).catch(() => log.warn('Gagal memproses perintah .tebakbom'))
           daily({ socket: sock, message, active }).catch(() => log.warn('Gagal memproses perintah .daily'))
+          leaderboard({ socket: sock, message, active }).catch(() => log.warn('Gagal memproses perintah leaderboard'))
+          mathGame({ socket: sock, message, active }).catch(() => log.warn('Gagal memproses perintah .math'))
         }
 
         const body = message.message
