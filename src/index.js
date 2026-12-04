@@ -289,13 +289,30 @@ app.post('/flash-sale/order-status', async (request, reply) => {
   }
   const orderId = String(request.body?.orderId ?? '').trim()
   const nextStatus = String(request.body?.status ?? '').trim()
-  if (orderId && ['pending', 'paid', 'done', 'cancelled'].includes(nextStatus)) {
-    await flashSaleOrders.updateOne(
-      { orderId, status: { $in: ['pending', 'paid'] } },
-      { $set: { status: nextStatus, updatedAt: Date.now() } }
-    )
+  if (orderId && ['done', 'cancelled'].includes(nextStatus)) {
+    await flashSale.updateOrderStatus({
+      orderId,
+      nextStatus,
+      socket,
+      active: () => Boolean(socket) && !stopping
+    })
   }
   return reply.redirect('/?view=flashsale&fs=order_updated')
+})
+app.post('/flash-sale/order-delete', async (request, reply) => {
+  if (!isAuthorized(request)) {
+    return reply.header('WWW-Authenticate', 'Basic realm="Admin bot"').code(401).send('Login admin diperlukan.')
+  }
+  const orderId = String(request.body?.orderId ?? '').trim()
+  if (orderId) await flashSaleOrders.deleteOne({ orderId })
+  return reply.redirect('/?view=flashsale&fs=order_deleted')
+})
+app.post('/flash-sale/order-clear', async (request, reply) => {
+  if (!isAuthorized(request)) {
+    return reply.header('WWW-Authenticate', 'Basic realm="Admin bot"').code(401).send('Login admin diperlukan.')
+  }
+  await flashSaleOrders.deleteMany({})
+  return reply.redirect('/?view=flashsale&fs=order_cleared')
 })
 app.post('/settings', async (request, reply) => {
   if (!isAuthorized(request)) {

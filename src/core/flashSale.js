@@ -203,24 +203,85 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
 
       const ownerJid = phoneJid(resolveOwner())
       if (ownerJid) {
-        await socket.sendMessage(ownerJid, {
-          text: [
-            '*Notifikasi Order Flash Sale*',
-            '────────────────',
-            `ID Order: \`${order.orderId}\``,
-            `Item: *${order.itemName}* (\`${order.code}\`)`,
-            `Harga: *${formatPrice(order.price)}*`,
-            `User ID: \`${order.userId}\``,
-            `Server: \`${order.server}\``,
-            `Pembeli: @${claim.buyer.split('@')[0]} (+${order.buyerPhone})`,
-            `Sisa Stok: ${updated.stock}`
-          ].join('\n'),
-          mentions: [claim.buyer]
-        }).catch(() => {})
+        const ownerText = [
+          '*Notifikasi Order Flash Sale*',
+          '────────────────',
+          `ID Order: \`${order.orderId}\``,
+          `Item: *${order.itemName}* (\`${order.code}\`)`,
+          `Harga: *${formatPrice(order.price)}*`,
+          `User ID: \`${order.userId}\``,
+          `Server: \`${order.server}\``,
+          `Pembeli: @${claim.buyer.split('@')[0]} (+${order.buyerPhone})`,
+          `Sisa Stok: ${updated.stock}`,
+          '',
+          `Balas \`.fs selesai ${order.orderId}\` atau \`.fs batal ${order.orderId}\``
+        ].join('\n')
+        try {
+          await socket.sendMessage(ownerJid, {
+            text: ownerText,
+            footer: 'Kelola status pesanan',
+            mentions: [claim.buyer],
+            buttons: [
+              { text: 'Selesai', id: `fs:done:${order.orderId}` },
+              { text: 'Batal & Refund', id: `fs:cancel_order:${order.orderId}` }
+            ]
+          })
+        } catch {
+          await socket.sendMessage(ownerJid, {
+            text: ownerText,
+            mentions: [claim.buyer]
+          }).catch(() => {})
+        }
       }
     }
 
     return { order, stock: updated.stock }
+  }
+
+  async function updateOrderStatus({ orderId, nextStatus, socket, active }) {
+    if (!orderId || !['done', 'cancelled'].includes(nextStatus)) {
+      return { error: 'Status atau ID Order tidak valid.' }
+    }
+    const order = await flashSaleOrders.findOneAndUpdate(
+      { orderId, status: { $in: ['pending', 'paid'] } },
+      { $set: { status: nextStatus, updatedAt: Date.now() } },
+      { returnDocument: 'after' }
+    )
+    if (!order) {
+      return { error: `Order \`${orderId}\` tidak ditemukan atau sudah berstatus final.` }
+    }
+
+    if (nextStatus === 'cancelled') {
+      if (order.buyerLid && order.price > 0) {
+        await profiles.updateOne({ _id: order.buyerLid }, { $inc: { saldo: order.price } }).catch(() => {})
+      }
+      await flashSales.updateOne({ code: order.code }, { $inc: { stock: 1 } }).catch(() => {})
+    }
+
+    if (active() && socket && order.buyerJid) {
+      const buyerText = nextStatus === 'done'
+        ? [
+            '*Pesanan Flash Sale Selesai!*',
+            '────────────────',
+            `ID Order: \`${order.orderId}\``,
+            `Item: *${order.itemName}*`,
+            ...(order.userId ? [`User ID: \`${order.userId}\``, `Server: \`${order.server}\``] : []),
+            '',
+            'Pesanan kamu sudah selesai dan masuk, silakan dicek ya!'
+          ].join('\n')
+        : [
+            '*Pesanan Flash Sale Dibatalkan*',
+            '────────────────',
+            `ID Order: \`${order.orderId}\``,
+            `Item: *${order.itemName}*`,
+            `Refund Saldo: *+${formatPrice(order.price)}*`,
+            '',
+            'Pembelian dibatalkan oleh admin dan saldo kamu sudah dikembalikan.'
+          ].join('\n')
+      await socket.sendMessage(order.buyerJid, { text: buyerText }).catch(() => {})
+    }
+
+    return { order }
   }
 
   async function startClaim({ code, chat, socket, message, active, reply }) {
@@ -339,6 +400,18 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
 
     if (buttonId.startsWith('fs:')) {
       const [, action, rawCode] = buttonId.split(':')
+      if (action === 'done' || action === 'cancel_order') {
+        const owner = await isBotOwner(socket, message, resolveOwner())
+        if (!owner) return reply({ text: 'Aksi ini hanya untuk owner bot.' })
+        const nextStatus = action === 'done' ? 'done' : 'cancelled'
+        const res = await updateOrderStatus({ orderId: rawCode, nextStatus, socket, active })
+        if (res.error) return reply({ text: res.error })
+        return reply({
+          text: nextStatus === 'done'
+            ? `Order \`${res.order.orderId}\` ditandai *selesai* dan pembeli sudah diberi tahu.`
+            : `Order \`${res.order.orderId}\` *dibatalkan*, saldo *${formatPrice(res.order.price)}* dikembalikan, dan pembeli sudah diberi tahu.`
+        })
+      }
       const code = rawCode?.toLowerCase()
       if (!code) return
       if (action === 'buy') return startClaim({ code, chat, socket, message, active, reply })
@@ -376,13 +449,6 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     const sub = subRaw.toLowerCase()
     const restText = rest.join(' ').trim()
 
-    if (sub === 'batal' || sub === 'cancel') {
-      const token = byUserKey.get(userKey)
-      if (!token) return reply({ text: 'Tidak ada proses klaim yang aktif.' })
-      removeClaim(token)
-      return reply({ text: 'Klaim flash sale dibatalkan.' })
-    }
-
     if (sub === 'help' || sub === 'bantuan') {
       const owner = await isBotOwner(socket, message, resolveOwner())
       const lines = [
@@ -400,10 +466,37 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
           '.fs add <kode> | <nama> | <harga_normal> | <harga_fs> | <stok> | <durasi_menit> [| <deskripsi>]',
           '.fs off <kode> · nonaktifkan item',
           '.fs del <kode> · hapus item',
-          '.fs orders [kode] · lihat daftar klaim terbaru'
+          '.fs orders [kode] · lihat daftar klaim terbaru',
+          '.fs selesai <orderId> · tandai order selesai',
+          '.fs batal <orderId> · batalkan & refund order'
         )
       }
       return reply({ text: lines.join('\n') })
+    }
+
+    if (sub === 'selesai') {
+      const owner = await isBotOwner(socket, message, resolveOwner())
+      if (!owner) return reply({ text: 'Perintah ini hanya untuk owner bot.' })
+      const orderId = rest[0]?.toUpperCase()
+      if (!orderId) return reply({ text: 'Contoh: `.fs selesai FS-123ABC`' })
+      const res = await updateOrderStatus({ orderId, nextStatus: 'done', socket, active })
+      if (res.error) return reply({ text: res.error })
+      return reply({ text: `Order \`${res.order.orderId}\` ditandai *selesai* dan pembeli sudah diberi tahu.` })
+    }
+
+    if (sub === 'batal' || sub === 'cancel') {
+      const orderId = rest[0]?.toUpperCase()
+      if (orderId && /^FS-/i.test(orderId)) {
+        const owner = await isBotOwner(socket, message, resolveOwner())
+        if (!owner) return reply({ text: 'Perintah ini hanya untuk owner bot.' })
+        const res = await updateOrderStatus({ orderId, nextStatus: 'cancelled', socket, active })
+        if (res.error) return reply({ text: res.error })
+        return reply({ text: `Order \`${res.order.orderId}\` *dibatalkan*, saldo *${formatPrice(res.order.price)}* dikembalikan, dan pembeli sudah diberi tahu.` })
+      }
+      const token = byUserKey.get(userKey)
+      if (!token) return reply({ text: 'Tidak ada proses klaim yang aktif.' })
+      removeClaim(token)
+      return reply({ text: 'Klaim flash sale dibatalkan.' })
     }
 
     if (sub === 'beli' || sub === 'buy' || sub === 'klaim') {
@@ -529,7 +622,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     return reply({ text: 'Perintah tidak dikenali. Ketik `.fs help` untuk melihat panduan.' })
   }
 
-  return { handleFlashSale, getClaim, completeClaim }
+  return { handleFlashSale, getClaim, completeClaim, updateOrderStatus }
 }
 
 async function showActiveList({ flashSales, reply }) {

@@ -49,6 +49,8 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
     toggled: '<div class="alert alert-ok">Status item flash sale diperbarui.</div>',
     deleted: '<div class="alert alert-ok">Item flash sale dihapus.</div>',
     order_updated: '<div class="alert alert-ok">Status order flash sale diperbarui.</div>',
+    order_deleted: '<div class="alert alert-ok">Order flash sale dihapus.</div>',
+    order_cleared: '<div class="alert alert-ok">Semua daftar order flash sale dibersihkan.</div>',
     invalid: '<div class="alert alert-err">Data tidak valid. Periksa kode, harga, stok, dan durasi.</div>'
   }
 
@@ -88,9 +90,10 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
       ? `<div class="cell-main"><code class="mono-tag">ID: ${escape(order.userId)}</code><code class="mono-tag">Server: ${escape(order.server || '-')}</code></div>`
       : '<span class="muted">—</span>'
     const actionCell = isFinal
-      ? '<span class="muted" style="font-size:12px">Terkunci</span>'
+      ? `<span class="muted" style="font-size:12px">Terkunci</span><button type="button" class="btn btn-danger-ghost btn-xs js-fs-order-del" data-order-id="${escape(order.orderId)}">Hapus</button>`
       : `<form method="POST" action="/flash-sale/order-status"><input type="hidden" name="orderId" value="${escape(order.orderId)}"><input type="hidden" name="status" value="done"><button type="submit" class="btn btn-ghost btn-xs">Selesai</button></form>
-         <form method="POST" action="/flash-sale/order-status"><input type="hidden" name="orderId" value="${escape(order.orderId)}"><input type="hidden" name="status" value="cancelled"><button type="submit" class="btn btn-danger-ghost btn-xs">Batal</button></form>`
+         <form method="POST" action="/flash-sale/order-status"><input type="hidden" name="orderId" value="${escape(order.orderId)}"><input type="hidden" name="status" value="cancelled"><button type="submit" class="btn btn-danger-ghost btn-xs">Batal</button></form>
+         <button type="button" class="btn btn-danger-ghost btn-xs js-fs-order-del" data-order-id="${escape(order.orderId)}">Hapus</button>`
     return `<tr data-search="${escape((order.orderId + ' ' + order.itemName + ' ' + order.code + ' ' + order.buyerPhone + ' ' + (order.userId || '') + ' ' + (order.server || '')).toLowerCase())}">
       <td><code class="mono-tag">${escape(order.orderId)}</code><div class="cell-sub">${formatTime.format(order.createdAt)} WIB</div></td>
       <td><strong>${escape(order.itemName)}</strong><div class="cell-sub">Rp${rupiah.format(order.price)} · ${escape(order.code)}</div></td>
@@ -295,6 +298,7 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
         <div class="head-actions">
           <input type="search" class="search-input" id="fsOrderSearch" placeholder="Cari order, ID, atau nomor..." aria-label="Cari order">
           <span class="mono-tag">${fsOrders.length} order</span>
+          ${fsOrders.length ? '<button type="button" class="btn btn-danger-ghost btn-xs" id="fsClearOrdersBtn">Bersihkan Semua</button>' : ''}
         </div>
       </div>
       ${fsOrderRows ? `<div class="table-wrap"><table id="fsOrdersTable"><thead><tr><th>Order</th><th>Item</th><th>Pembeli</th><th>Data Form</th><th>Status</th><th></th></tr></thead><tbody>${fsOrderRows}</tbody></table></div>` : '<div class="empty">Belum ada klaim flash sale.</div>'}
@@ -332,6 +336,22 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
           <div class="modal-foot" style="margin-top:16px">
             <button type="button" class="btn btn-ghost" id="fsDelCancel">Batal</button>
             <button type="submit" class="btn btn-danger">Ya, Hapus</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="fsOrderDeleteModal" hidden>
+      <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="fsOrderDelTitle">
+        <div class="modal-head">
+          <h3 id="fsOrderDelTitle">Hapus Order?</h3>
+          <button type="button" class="icon-btn" id="fsOrderDelClose" aria-label="Tutup modal">&times;</button>
+        </div>
+        <form class="modal-body" method="POST" action="/flash-sale/order-delete" id="fsOrderDelForm">
+          <input type="hidden" name="orderId" id="fsOrderDelId">
+          <p class="muted" id="fsOrderDelText">Order yang dihapus tidak bisa dikembalikan.</p>
+          <div class="modal-foot" style="margin-top:16px">
+            <button type="button" class="btn btn-ghost" id="fsOrderDelCancel">Batal</button>
+            <button type="submit" class="btn btn-danger" id="fsOrderDelSubmit">Ya, Hapus</button>
           </div>
         </form>
       </div>
@@ -547,6 +567,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
 
     const fsModal = document.getElementById('fsModal');
     const fsDeleteModal = document.getElementById('fsDeleteModal');
+    const fsOrderDeleteModal = document.getElementById('fsOrderDeleteModal');
     if (fsModal) {
       const codeInput = document.getElementById('fs-code');
       const nameInput = document.getElementById('fs-name');
@@ -561,6 +582,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
       const closeModals = () => {
         fsModal.hidden = true;
         if (fsDeleteModal) fsDeleteModal.hidden = true;
+        if (fsOrderDeleteModal) fsOrderDeleteModal.hidden = true;
       };
 
       const openCreate = () => {
@@ -628,6 +650,39 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
       };
       bindFilter('fsItemSearch', 'fsItemsTable');
       bindFilter('fsOrderSearch', 'fsOrdersTable');
+
+      if (fsOrderDeleteModal) {
+        const orderDelForm = document.getElementById('fsOrderDelForm');
+        const orderDelId = document.getElementById('fsOrderDelId');
+        const orderDelTitle = document.getElementById('fsOrderDelTitle');
+        const orderDelText = document.getElementById('fsOrderDelText');
+        const orderDelSubmit = document.getElementById('fsOrderDelSubmit');
+
+        document.querySelectorAll('.js-fs-order-del').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.orderId || '';
+            orderDelForm.action = '/flash-sale/order-delete';
+            orderDelId.value = id;
+            orderDelTitle.textContent = 'Hapus Order?';
+            orderDelText.textContent = 'Yakin ingin menghapus riwayat order "' + id + '"?';
+            orderDelSubmit.textContent = 'Ya, Hapus';
+            fsOrderDeleteModal.hidden = false;
+          });
+        });
+
+        document.getElementById('fsClearOrdersBtn')?.addEventListener('click', () => {
+          orderDelForm.action = '/flash-sale/order-clear';
+          orderDelId.value = '';
+          orderDelTitle.textContent = 'Bersihkan Semua Order?';
+          orderDelText.textContent = 'Semua data riwayat order & klaim flash sale akan dihapus permanen.';
+          orderDelSubmit.textContent = 'Ya, Bersihkan Semua';
+          fsOrderDeleteModal.hidden = false;
+        });
+
+        document.getElementById('fsOrderDelClose')?.addEventListener('click', closeModals);
+        document.getElementById('fsOrderDelCancel')?.addEventListener('click', closeModals);
+        fsOrderDeleteModal.addEventListener('click', e => { if (e.target === fsOrderDeleteModal) closeModals(); });
+      }
     }
 
     const grpSearch = document.getElementById('grpSearch');

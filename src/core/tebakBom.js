@@ -7,7 +7,7 @@ const SAFE_COUNT = 9 - BOMBS_COUNT
 const PENALTY = 30
 const REWARDS = [10, 25, 45, 80, 125]
 const TURN_TIMEOUT_MS = 45_000
-const COOLDOWN_MS = 60_000
+const COOLDOWN_MS = 5_000
 
 const NUM_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣']
 const rupiah = new Intl.NumberFormat('id-ID')
