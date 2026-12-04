@@ -24,7 +24,11 @@ import { openAuth } from './core/authState.js'
 
 const { MONGODB_URI, ADMIN_TOKEN, PAIRING_PHONE } = process.env
 if (!MONGODB_URI || !ADMIN_TOKEN || ADMIN_TOKEN.length < 4) {
-  throw new Error('Isi MONGODB_URI dan ADMIN_TOKEN (minimal 4 karakter).')
+  const missing = [
+    !MONGODB_URI && 'MONGODB_URI kosong',
+    !ADMIN_TOKEN ? 'ADMIN_TOKEN kosong' : ADMIN_TOKEN.length < 4 && 'ADMIN_TOKEN kurang dari 4 karakter'
+  ].filter(Boolean).join(', ')
+  throw new Error(`Konfigurasi belum lengkap: ${missing}.`)
 }
 if (PAIRING_PHONE && !/^[1-9]\d{7,14}$/.test(PAIRING_PHONE)) throw new Error('Periksa PAIRING_PHONE.')
 const mongo = new MongoClient(MONGODB_URI)
