@@ -1,0 +1,183 @@
+import { downloadContentFromMessage, jidNormalizedUser } from '@itsliaaa/baileys'
+
+const ownerCommands = new Set(['grouplist', 'creategroup', 'join', 'leave'])
+const groupCommands = new Set([
+  'link', 'resetlink', 'add', 'kick', 'promote', 'demote', 'requests', 'approve',
+  'setname', 'setdesc', 'setphoto', 'delphoto', 'close', 'open', 'lock', 'unlock',
+  'addmode', 'timer', 'approval', 'setlabel'
+])
+const memberActions = { add: 'add', kick: 'remove', promote: 'promote', demote: 'demote' }
+const groupSettings = { close: 'announcement', open: 'not_announcement', lock: 'locked', unlock: 'unlocked' }
+const timers = { '24h': 86400, '7d': 604800, '90d': 7776000, off: 0 }
+
+export function parseGroupCommand(message) {
+  const body = message.message
+  const text = body?.conversation ?? body?.extendedTextMessage?.text ?? body?.imageMessage?.caption
+  const match = text?.trim().match(/^\.([a-z]+)(?:\s+([\s\S]+))?$/i)
+  if (!match) return
+  const name = match[1].toLowerCase()
+  if (ownerCommands.has(name) || groupCommands.has(name) || name === 'inviteinfo' || name === 'menu') {
+    return { name, args: match[2]?.trim() ?? '' }
+  }
+}
+
+function inviteCode(value) {
+  return value.match(/^(?:(?:https:\/\/)?chat\.whatsapp\.com\/)?([a-z0-9_-]{8,64})(?:\?[^\s]*)?$/i)?.[1]
+}
+
+function phoneJid(value) {
+  const digits = value.replace(/^\+/, '')
+  return /^[1-9]\d{7,14}$/.test(digits) ? digits + '@s.whatsapp.net' : undefined
+}
+
+function memberResult(result) {
+  if (!Array.isArray(result) || !result.length) return 'WhatsApp tidak mengembalikan hasil perubahan anggota.'
+  const code = String(result[0].status)
+  return code === '200' ? 'Perubahan anggota berhasil.' : 'Perubahan anggota ditolak WhatsApp (kode ' + code + ').'
+}
+
+export async function handleGroupCommand({ socket, message, command, active, ownerNumber }) {
+  const { name, args } = command
+  const chat = message.key.remoteJid
+  const inGroup = chat.endsWith('@g.us')
+  const body = message.message
+  const context = body?.extendedTextMessage?.contextInfo ?? body?.imageMessage?.contextInfo
+  const reply = text => active() && socket.sendMessage(chat, { text }, { quoted: message })
+  const author = new Set((inGroup ? [message.key.participant, message.key.participantAlt] : [chat, message.key.remoteJidAlt])
+    .filter(Boolean).map(jidNormalizedUser))
+  if (!active()) return
+
+  if (name === 'menu') {
+    const rows = ['*Menu SeaBot*', '────────────────', '*Stiker*',
+      '.s / .sticker · foto atau video', '.qc [teks] · stiker kutipan',
+      '.meme atas | bawah', '.brat teks', '.bratvid teks', '.wm paket | pembuat',
+      '', '*Info*', '.profile', '.inviteinfo <link/kode>']
+    if (inGroup) {
+      rows.push('.group', '', '*Game grup*', '.spyfail · buat lobi', '.joinspy · gabung', '.startspy · mulai', '.spyboard · peringkat grup')
+      const metadata = await socket.groupMetadata(chat).catch(() => null)
+      const admin = metadata?.participants?.some(member =>
+        ['admin', 'superadmin'].includes(member.admin) &&
+        [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id => author.has(jidNormalizedUser(id))))
+      if (admin) rows.push('', '*Admin grup*', '.rvo · sakelar RVO', '.groupstory [caption]',
+        '.link / .resetlink', '.add <nomor> / .kick @anggota',
+        '.promote @anggota / .demote @admin', '.requests / .approve <nomor>',
+        '.setname / .setdesc / .setphoto / .delphoto / .setlabel',
+        '.close / .open / .lock / .unlock',
+        '.addmode admin|all · .approval on|off · .timer 24h|7d|90d|off')
+    }
+    const owner = phoneJid(ownerNumber ?? '')
+    const lid = [...author].find(id => id.endsWith('@lid'))
+    const mapped = owner && lid && !author.has(owner)
+      ? await socket.signalRepository?.lidMapping?.getPNForLID(lid).catch(() => undefined) : undefined
+    if (owner && (author.has(owner) || jidNormalizedUser(mapped) === owner)) {
+      rows.push('', '*Owner bot*', ...(inGroup ? ['.leave'] : ['.grouplist', '.join <link/kode>', '.creategroup <nomor> <nama>']))
+    }
+    return reply(rows.join('\n'))
+  }
+
+  if (ownerCommands.has(name)) {
+    const owner = phoneJid(ownerNumber ?? '')
+    const lid = [...author].find(id => id.endsWith('@lid'))
+    const mapped = owner && lid && !author.has(owner)
+      ? await socket.signalRepository?.lidMapping?.getPNForLID(lid) : undefined
+    if (!owner || (!author.has(owner) && jidNormalizedUser(mapped) !== owner)) return reply('Perintah ini khusus owner bot.')
+    if (!inGroup && name === 'leave') return reply('Pakai .leave di grup yang ingin ditinggalkan.')
+    if (inGroup && name !== 'leave') return reply('Pakai perintah owner ini di chat pribadi bot.')
+  } else if (groupCommands.has(name)) {
+    if (!inGroup) return reply('Pakai perintah ini di grup yang ingin dikelola.')
+    const group = await socket.groupMetadata(chat)
+    const isAdmin = group.participants.some(member =>
+      ['admin', 'superadmin'].includes(member.admin) &&
+      [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id => author.has(jidNormalizedUser(id)))
+    )
+    if (!isAdmin) return reply('Perintah ini khusus admin grup.')
+  }
+
+  if (!active()) return
+  if (name === 'grouplist') {
+    const groups = Object.values(await socket.groupFetchAllParticipating())
+    return reply(groups.length ? ['*Daftar Grup*', ...groups.slice(0, 40).map(g => g.subject + ' · ' + g.id),
+      ...(groups.length > 40 ? ['Total ' + groups.length + ' grup.'] : [])].join('\n') : 'Bot belum bergabung dengan grup.')
+  }
+  if (name === 'join' || name === 'inviteinfo') {
+    const code = inviteCode(args)
+    if (!code) return reply('Format: .' + name + ' <link atau kode undangan>')
+    if (name === 'join') {
+      await socket.groupAcceptInvite(code)
+      return reply('Bot sudah bergabung.')
+    }
+    const group = await socket.groupGetInviteInfo(code)
+    return reply(['*Info Undangan Grup*', 'Nama · ' + group.subject, 'ID · ' + group.id,
+      'Anggota · ' + (group.size ?? group.participants?.length ?? 'Belum tersedia')].join('\n'))
+  }
+  if (name === 'creategroup') {
+    const parts = args.match(/^(\S+)\s+([\s\S]+)$/)
+    const participant = parts && phoneJid(parts[1])
+    if (!participant) return reply('Format: .creategroup <nomor internasional> <nama grup>')
+    const group = await socket.groupCreate(parts[2], [participant])
+    return reply('Grup dibuat. ID · ' + group.id)
+  }
+  if (name === 'leave') {
+    await reply('Bot akan keluar dari grup ini.')
+    if (active()) await socket.groupLeave(chat)
+    return
+  }
+  if (name === 'link' || name === 'resetlink') {
+    const code = name === 'link' ? await socket.groupInviteCode(chat) : await socket.groupRevokeInvite(chat)
+    return reply(code ? 'https://chat.whatsapp.com/' + code : 'Kode undangan tidak tersedia.')
+  }
+  if (Object.hasOwn(memberActions, name)) {
+    const target = name === 'add' ? phoneJid(args) : context?.mentionedJid?.[0]
+    if (!target) return reply('Format: .' + name + (name === 'add' ? ' <nomor internasional>' : ' @anggota'))
+    return reply(memberResult(await socket.groupParticipantsUpdate(chat, [target], memberActions[name])))
+  }
+  if (name === 'requests' || name === 'approve') {
+    const requests = await socket.groupRequestParticipantsList(chat)
+    if (name === 'requests') return reply(requests.length
+      ? ['*Permintaan Bergabung*', ...requests.slice(0, 30).map(item => item.jid)].join('\n')
+      : 'Tidak ada permintaan bergabung.')
+    const phone = phoneJid(args)
+    if (!phone) return reply('Format: .approve <nomor internasional>')
+    const lid = await socket.signalRepository?.lidMapping?.getLIDForPN(phone)
+    const pending = requests.find(item => item.jid === phone || item.jid === lid)
+    if (!pending) return reply('Permintaan untuk nomor itu tidak ditemukan.')
+    return reply(memberResult(await socket.groupRequestParticipantsUpdate(chat, [pending.jid], 'approve')))
+  }
+  if (name === 'setphoto') {
+    const source = body?.imageMessage ?? context?.quotedMessage?.imageMessage
+    if (!source || source.viewOnce) return reply('Balas atau lampirkan foto biasa dengan .setphoto.')
+    const stream = await downloadContentFromMessage(source, 'image')
+    try {
+      if (!active()) return
+      const chunks = []
+      let length = 0
+      for await (const chunk of stream) {
+        length += chunk.length
+        if (length > 10 * 1024 * 1024) return await reply('Ukuran foto maksimal 10 MB.')
+        chunks.push(chunk)
+      }
+      if (active()) await socket.updateProfilePicture(chat, Buffer.concat(chunks))
+    } finally {
+      stream.destroy()
+    }
+  } else if (name === 'delphoto') {
+    await socket.removeProfilePicture(chat)
+  } else if (Object.hasOwn(groupSettings, name)) {
+    await socket.groupSettingUpdate(chat, groupSettings[name])
+  } else if (name === 'addmode') {
+    if (!['admin', 'all'].includes(args)) return reply('Format: .addmode admin atau .addmode all')
+    await socket.groupMemberAddMode(chat, args === 'admin' ? 'admin_add' : 'all_member_add')
+  } else if (name === 'timer') {
+    if (!Object.hasOwn(timers, args)) return reply('Format: .timer 24h, 7d, 90d, atau off')
+    await socket.groupToggleEphemeral(chat, timers[args])
+  } else if (name === 'approval') {
+    if (!['on', 'off'].includes(args)) return reply('Format: .approval on atau .approval off')
+    await socket.groupJoinApprovalMode(chat, args)
+  } else {
+    if (!args) return reply('Isi teks setelah .' + name + '.')
+    if (name === 'setname') await socket.groupUpdateSubject(chat, args)
+    if (name === 'setdesc') await socket.groupUpdateDescription(chat, args)
+    if (name === 'setlabel') await socket.updateMemberLabel(chat, args)
+  }
+  return reply('Pengaturan grup diperbarui.')
+}

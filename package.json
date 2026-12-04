@@ -1,0 +1,25 @@
+{
+  "name": "fondasi-bot-wa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "1.1.0",
+    "@fontsource/arimo": "5.3.0",
+    "@fontsource/inter": "5.3.0",
+    "@itsliaaa/baileys": "0.5.6",
+    "emoji-datasource-twitter": "16.0.0",
+    "fastify": "^5.6.0",
+    "fontkit": "3.0.0",
+    "mongodb": "^6.20.0",
+    "pino": "^9.9.0",
+    "qrcode": "^1.5.4",
+    "sharp": "0.35.6"
+  }
+}

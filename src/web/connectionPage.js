@@ -1,0 +1,596 @@
+const pages = {
+  dashboard: ['Overview', 'Ringkasan aktivitas, koneksi, dan kurs coin.', 'home', 'Utama'],
+  koneksi: ['Koneksi WhatsApp', 'Tautkan perangkat via QR atau kode pairing.', 'link', 'Utama'],
+  log: ['Log Aktivitas', 'Arus pesan masuk secara real-time.', 'activity', 'Utama'],
+  flashsale: ['Flash Sale', 'Kelola promo, stok, dan klaim order.', 'tag', 'Bisnis'],
+  grup: ['Grup', 'Daftar grup dan kontrol per grup.', 'users', 'Bisnis'],
+  pengguna: ['Pengguna', 'Daftar pengguna dan saldo akun.', 'user', 'Bisnis'],
+  pengaturan: ['Pengaturan', 'Nomor owner dan URL publik WebView.', 'settings', 'Sistem'],
+  tes: ['Pesan Tes', 'Uji kirim pesan WhatsApp.', 'send', 'Sistem']
+}
+
+const icons = {
+  home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
+  activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+  sidebar: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/>'
+}
+
+const iconSvg = (name, size = 16) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? ''}</svg>`
+
+export function connectionPage({ status, image, code, view, activity, ownerNumber = '', publicUrl = '', saved, flashSalesData, groupsData, coinMarket }) {
+  const page = Object.hasOwn(pages, view) ? view : 'dashboard'
+  const [title, description] = pages[page]
+  const online = status === 'Terhubung'
+  const statusPill = `<span class="pill ${online ? 'pill-ok' : 'pill-warn'}"><span class="dot"></span>${status}</span>`
+
+  const groups = ['Utama', 'Bisnis', 'Sistem']
+  const navigation = groups.map(group => {
+    const links = Object.entries(pages)
+      .filter(([, [, , , g]]) => g === group)
+      .map(([id, [label, , icon]]) =>
+        `<a href="?view=${id}" title="${label}" ${id === page ? 'aria-current="page"' : ''}>${iconSvg(icon)}<span class="nav-label">${label}</span></a>`)
+      .join('')
+    return `<div class="nav-group"><div class="nav-heading">${group}</div>${links}</div>`
+  }).join('')
+
+  const formatTime = new Intl.DateTimeFormat('id-ID', { timeStyle: 'medium', timeZone: 'Asia/Jakarta' })
+  const rupiah = new Intl.NumberFormat('id-ID')
+  const escape = value => String(value).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char])
+
+  const fsNotices = {
+    added: '<div class="alert alert-ok">Item flash sale berhasil disimpan.</div>',
+    toggled: '<div class="alert alert-ok">Status item flash sale diperbarui.</div>',
+    deleted: '<div class="alert alert-ok">Item flash sale dihapus.</div>',
+    order_updated: '<div class="alert alert-ok">Status order flash sale diperbarui.</div>',
+    invalid: '<div class="alert alert-err">Data tidak valid. Periksa kode, harga, stok, dan durasi.</div>'
+  }
+
+  const now = Date.now()
+  const fsItems = flashSalesData?.items ?? []
+  const fsOrders = flashSalesData?.orders ?? []
+  const fsNotice = fsNotices[flashSalesData?.fsSaved] ?? ''
+
+  const fsItemRows = fsItems.map(item => {
+    const expired = item.endsAt <= now
+    const statusLabel = !item.active ? 'Nonaktif' : item.stock <= 0 ? 'Habis' : expired ? 'Berakhir' : 'Aktif'
+    const isLive = item.active && item.stock > 0 && !expired
+    const minsLeft = Math.max(1, Math.ceil((item.endsAt - now) / 60000))
+    return `<tr data-search="${escape((item.code + ' ' + item.name + ' ' + (item.description || '')).toLowerCase())}">
+      <td><div class="cell-main"><strong>${escape(item.name)}</strong><code class="mono-tag">${escape(item.code)}</code></div>${item.description ? `<div class="cell-sub">${escape(item.description)}</div>` : ''}</td>
+      <td class="num"><span class="strike">Rp${rupiah.format(item.normalPrice)}</span> <strong>Rp${rupiah.format(item.salePrice)}</strong></td>
+      <td class="num">${item.stock}</td>
+      <td><span class="pill ${isLive ? 'pill-ok' : 'pill-muted'}">${statusLabel}</span>${isLive ? `<div class="cell-sub">${minsLeft}m lagi</div>` : ''}</td>
+      <td class="actions-cell">
+        <button type="button" class="btn btn-ghost btn-xs js-fs-edit"
+          data-code="${escape(item.code)}"
+          data-name="${escape(item.name)}"
+          data-normal="${item.normalPrice}"
+          data-sale="${item.salePrice}"
+          data-stock="${item.stock}"
+          data-duration="${minsLeft}"
+          data-desc="${escape(item.description ?? '')}">Edit</button>
+        <form method="POST" action="/flash-sale/toggle"><input type="hidden" name="code" value="${escape(item.code)}"><input type="hidden" name="active" value="${item.active ? '0' : '1'}"><button type="submit" class="btn btn-ghost btn-xs">${item.active ? 'Matikan' : 'Aktifkan'}</button></form>
+        <button type="button" class="btn btn-danger-ghost btn-xs js-fs-del" data-code="${escape(item.code)}" data-name="${escape(item.name)}">Hapus</button>
+      </td>
+    </tr>`
+  }).join('')
+
+  const fsOrderRows = fsOrders.map(order => {
+    const isFinal = order.status === 'done' || order.status === 'cancelled'
+    const formCell = order.userId
+      ? `<div class="cell-main"><code class="mono-tag">ID: ${escape(order.userId)}</code><code class="mono-tag">Server: ${escape(order.server || '-')}</code></div>`
+      : '<span class="muted">—</span>'
+    const actionCell = isFinal
+      ? '<span class="muted" style="font-size:12px">Terkunci</span>'
+      : `<form method="POST" action="/flash-sale/order-status"><input type="hidden" name="orderId" value="${escape(order.orderId)}"><input type="hidden" name="status" value="done"><button type="submit" class="btn btn-ghost btn-xs">Selesai</button></form>
+         <form method="POST" action="/flash-sale/order-status"><input type="hidden" name="orderId" value="${escape(order.orderId)}"><input type="hidden" name="status" value="cancelled"><button type="submit" class="btn btn-danger-ghost btn-xs">Batal</button></form>`
+    return `<tr data-search="${escape((order.orderId + ' ' + order.itemName + ' ' + order.code + ' ' + order.buyerPhone + ' ' + (order.userId || '') + ' ' + (order.server || '')).toLowerCase())}">
+      <td><code class="mono-tag">${escape(order.orderId)}</code><div class="cell-sub">${formatTime.format(order.createdAt)} WIB</div></td>
+      <td><strong>${escape(order.itemName)}</strong><div class="cell-sub">Rp${rupiah.format(order.price)} · ${escape(order.code)}</div></td>
+      <td>${escape(order.buyerPhone)}</td>
+      <td>${formCell}</td>
+      <td><span class="pill ${order.status === 'done' ? 'pill-ok' : order.status === 'cancelled' ? 'pill-err' : 'pill-warn'}">${escape(order.status)}</span></td>
+      <td class="actions-cell">${actionCell}</td>
+    </tr>`
+  }).join('')
+
+  const grpNotices = {
+    rvo: '<div class="alert alert-ok">Pengaturan RVO grup diperbarui.</div>',
+    setting: '<div class="alert alert-ok">Pengaturan chat grup diperbarui.</div>',
+    left: '<div class="alert alert-ok">Bot berhasil keluar dari grup.</div>',
+    err: '<div class="alert alert-err">Aksi gagal. Pastikan bot terhubung dan menjadi admin grup.</div>'
+  }
+  const grpItems = groupsData?.items ?? []
+  const grpNotice = grpNotices[groupsData?.notice] ?? ''
+  const grpRows = grpItems.map(g => {
+    const chatBadge = g.announce === null
+      ? '<span class="pill pill-muted">Offline</span>'
+      : g.announce
+        ? '<span class="pill pill-warn">Tutup</span>'
+        : '<span class="pill pill-ok">Terbuka</span>'
+    return `<tr data-search="${escape((g.subject + ' ' + g.id).toLowerCase())}">
+      <td><strong>${escape(g.subject)}</strong><div class="cell-sub"><code class="mono-tag">${escape(g.id)}</code></div></td>
+      <td class="num">${g.size === null ? '—' : g.size}</td>
+      <td>${chatBadge}</td>
+      <td><span class="pill ${g.rvo ? 'pill-ok' : 'pill-muted'}">${g.rvo ? 'Aktif' : 'Nonaktif'}</span></td>
+      <td class="actions-cell">
+        <form method="POST" action="/groups/rvo"><input type="hidden" name="jid" value="${escape(g.id)}"><input type="hidden" name="rvo" value="${g.rvo ? '0' : '1'}"><button type="submit" class="btn btn-ghost btn-xs">${g.rvo ? 'RVO Off' : 'RVO On'}</button></form>
+        ${g.live ? `<form method="POST" action="/groups/setting"><input type="hidden" name="jid" value="${escape(g.id)}"><input type="hidden" name="setting" value="${g.announce ? 'not_announcement' : 'announcement'}"><button type="submit" class="btn btn-ghost btn-xs">${g.announce ? 'Buka Grup' : 'Tutup Grup'}</button></form>
+        <button type="button" class="btn btn-danger-ghost btn-xs js-grp-leave" data-jid="${escape(g.id)}" data-name="${escape(g.subject)}">Keluar</button>` : ''}
+      </td>
+    </tr>`
+  }).join('')
+
+  const logRows = activity.events.map(({ time, name, sender, group, preview }) =>
+    `<div class="feed-row">
+      <div class="feed-meta">
+        <strong>${escape(name || sender)}</strong>
+        <span class="cell-sub">${escape([name && sender, group ? 'Grup' : 'DM'].filter(Boolean).join(' · '))}</span>
+        <time>${formatTime.format(time)}</time>
+      </div>
+      <div class="feed-msg">${escape(preview)}</div>
+    </div>`).join('')
+
+  const logPanel = `<section class="panel">
+    <div class="panel-head"><div><h2>Aktivitas Pesan Masuk</h2><p>Stream pesan terbaru sejak proses bot berjalan.</p></div><span class="mono-tag">${activity.events.length} log</span></div>
+    ${logRows ? '<div class="feed">' + logRows + '</div>' : '<div class="empty">Belum ada pesan masuk.</div>'}
+  </section>`
+
+  const trendText = coinMarket
+    ? (coinMarket.ratePer100 > coinMarket.prevRatePer100 ? 'Naik' : coinMarket.ratePer100 < coinMarket.prevRatePer100 ? 'Turun' : 'Stabil')
+    : 'Stabil'
+
+  const panels = {
+    dashboard: `<div class="stat-strip">
+      <div class="stat-item">
+        <span class="stat-label">Koneksi WhatsApp</span>
+        <div class="stat-value">${statusPill}</div>
+        <a class="stat-link" href="?view=koneksi">Detail perangkat →</a>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Uptime Proses</span>
+        <div class="stat-value num">${Math.floor(process.uptime() / 60)} <span class="stat-unit">menit</span></div>
+        <span class="stat-sub">Node.js aktif</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Pesan Hari Ini</span>
+        <div class="stat-value num">${activity.today}</div>
+        <span class="stat-sub">Masuk sejak start</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Kurs Coin (5m)</span>
+        <div class="stat-value num">${coinMarket ? `Rp${rupiah.format(coinMarket.ratePer100)}` : 'Rp5'} <span class="stat-unit">/ 100 coin</span></div>
+        <span class="stat-sub">${coinMarket ? trendText : ''}</span>
+      </div>
+    </div>${logPanel}`,
+
+    koneksi: `<section class="panel">
+      <div class="panel-head"><div><h2>Status Perangkat</h2><p>Kelola sesi WhatsApp tertaut.</p></div>${statusPill}</div>
+      <div class="panel-body">
+        ${image ? '<p class="muted">Buka <strong>Perangkat tertaut</strong> di WhatsApp, lalu pindai QR di bawah:</p><img class="qr" alt="QR WhatsApp" src="' + image + '">' : ''}
+        ${code ? '<p class="muted">Masukkan kode pairing berikut di WhatsApp:</p><code class="pair-code">' + code.replace(/[^a-zA-Z0-9-]/g, '') + '</code>' : ''}
+        ${online ? '<p class="muted">Perangkat terhubung dan siap memproses pesan.</p>' : ''}
+      </div>
+    </section>`,
+
+    log: logPanel,
+    grup: `${grpNotice}
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Daftar Grup WhatsApp</h2><p>Kelola RVO, status chat grup, atau keluarkan bot dari grup.</p></div>
+        <div class="head-actions">
+          <input type="search" class="search-input" id="grpSearch" placeholder="Cari nama atau ID grup..." aria-label="Cari grup">
+          <span class="mono-tag">${grpItems.length} grup</span>
+        </div>
+      </div>
+      ${grpRows ? `<div class="table-wrap"><table id="grpTable"><thead><tr><th>Grup</th><th class="num">Anggota</th><th>Chat</th><th>RVO</th><th></th></tr></thead><tbody>${grpRows}</tbody></table></div>` : '<div class="empty">Belum ada grup. Pastikan WhatsApp sudah terhubung.</div>'}
+    </section>
+    <div class="modal-backdrop" id="grpLeaveModal" hidden>
+      <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="grpLeaveTitle">
+        <div class="modal-head">
+          <h3 id="grpLeaveTitle">Keluar dari Grup?</h3>
+          <button type="button" class="icon-btn" id="grpLeaveClose" aria-label="Tutup modal">&times;</button>
+        </div>
+        <form class="modal-body" method="POST" action="/groups/leave">
+          <input type="hidden" name="jid" id="grpLeaveJid">
+          <p class="muted" id="grpLeaveText">Bot akan keluar dari grup ini.</p>
+          <div class="modal-foot" style="margin-top:16px">
+            <button type="button" class="btn btn-ghost" id="grpLeaveCancel">Batal</button>
+            <button type="submit" class="btn btn-danger">Ya, Keluar</button>
+          </div>
+        </form>
+      </div>
+    </div>`,
+    pengguna: '<section class="panel"><div class="panel-head"><div><h2>Daftar Pengguna</h2><p>Data pengguna tersimpan di MongoDB (<code>profiles</code>).</p></div></div><div class="empty">Tabel pencarian pengguna tersedia setelah modul direktori diaktifkan.</div></section>',
+
+    flashsale: `${fsNotice}
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Katalog Flash Sale</h2><p>Kelola item promo yang tampil di perintah <code>.fs</code>.</p></div>
+        <div class="head-actions">
+          <input type="search" class="search-input" id="fsItemSearch" placeholder="Cari produk atau kode..." aria-label="Cari produk">
+          <button type="button" class="btn btn-primary" id="fsAddBtn">+ Tambah Item</button>
+        </div>
+      </div>
+      ${fsItemRows ? `<div class="table-wrap"><table id="fsItemsTable"><thead><tr><th>Produk</th><th class="num">Harga</th><th class="num">Stok</th><th>Status</th><th></th></tr></thead><tbody>${fsItemRows}</tbody></table></div>` : '<div class="empty">Belum ada item flash sale. Klik <strong>+ Tambah Item</strong> untuk membuat promo.</div>'}
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Order & Klaim Terbaru</h2><p>Data klaim lengkap dengan User ID dan Server.</p></div>
+        <div class="head-actions">
+          <input type="search" class="search-input" id="fsOrderSearch" placeholder="Cari order, ID, atau nomor..." aria-label="Cari order">
+          <span class="mono-tag">${fsOrders.length} order</span>
+        </div>
+      </div>
+      ${fsOrderRows ? `<div class="table-wrap"><table id="fsOrdersTable"><thead><tr><th>Order</th><th>Item</th><th>Pembeli</th><th>Data Form</th><th>Status</th><th></th></tr></thead><tbody>${fsOrderRows}</tbody></table></div>` : '<div class="empty">Belum ada klaim flash sale.</div>'}
+    </section>
+    <div class="modal-backdrop" id="fsModal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="fsModalTitle">
+        <div class="modal-head">
+          <h3 id="fsModalTitle">Tambah Item Flash Sale</h3>
+          <button type="button" class="icon-btn" id="fsModalClose" aria-label="Tutup modal">&times;</button>
+        </div>
+        <form class="form-grid modal-body" method="POST" action="/flash-sale/add" id="fsForm">
+          <div><label for="fs-code">Kode Item</label><input id="fs-code" name="code" type="text" placeholder="nitro" pattern="[a-zA-Z0-9_-]{2,24}" title="2-24 karakter: huruf, angka, - atau _" required></div>
+          <div><label for="fs-name">Nama Produk</label><input id="fs-name" name="name" type="text" placeholder="Nitro 1 Bulan" required></div>
+          <div><label for="fs-normal">Harga Normal (Rp)</label><input id="fs-normal" name="normalPrice" type="number" min="1" placeholder="150000" required></div>
+          <div><label for="fs-sale">Harga Flash Sale (Rp)</label><input id="fs-sale" name="salePrice" type="number" min="1" placeholder="75000" required></div>
+          <div><label for="fs-stock">Stok</label><input id="fs-stock" name="stock" type="number" min="1" placeholder="5" required></div>
+          <div><label for="fs-duration">Durasi (menit)</label><input id="fs-duration" name="durationMinutes" type="number" min="1" placeholder="60" required></div>
+          <div class="full"><label for="fs-desc">Deskripsi (opsional)</label><input id="fs-desc" name="description" type="text" placeholder="Garansi full 30 hari"></div>
+          <div class="full modal-foot">
+            <button type="button" class="btn btn-ghost" id="fsModalCancel">Batal</button>
+            <button type="submit" class="btn btn-primary" id="fsSubmitBtn">Simpan Item</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="fsDeleteModal" hidden>
+      <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="fsDeleteTitle">
+        <div class="modal-head">
+          <h3 id="fsDeleteTitle">Hapus Item Flash Sale?</h3>
+          <button type="button" class="icon-btn" id="fsDelClose" aria-label="Tutup modal">&times;</button>
+        </div>
+        <form class="modal-body" method="POST" action="/flash-sale/delete">
+          <input type="hidden" name="code" id="fsDelCode">
+          <p class="muted" id="fsDelText">Item yang dihapus tidak bisa dikembalikan.</p>
+          <div class="modal-foot" style="margin-top:16px">
+            <button type="button" class="btn btn-ghost" id="fsDelCancel">Batal</button>
+            <button type="submit" class="btn btn-danger">Ya, Hapus</button>
+          </div>
+        </form>
+      </div>
+    </div>`,
+
+    pengaturan: `<section class="panel">
+      <div class="panel-head"><div><h2>Konfigurasi Bot</h2><p>Perubahan langsung berlaku tanpa perlu restart.</p></div></div>
+      <div class="panel-body">
+        ${saved === '1' ? '<div class="alert alert-ok">Pengaturan berhasil disimpan.</div>' : ''}
+        ${saved === 'invalid' ? '<div class="alert alert-err">Format tidak valid. Nomor owner 8-15 digit tanpa +, URL diawali http:// atau https://.</div>' : ''}
+        <form class="form-stack" method="POST" action="/settings">
+          <div><label for="ownerNumber">Nomor Owner</label><input id="ownerNumber" name="ownerNumber" type="text" inputmode="numeric" placeholder="628123456789" value="${escape(ownerNumber)}"><span class="hint">Format internasional tanpa tanda + (kosongkan untuk default .env).</span></div>
+          <div><label for="publicUrl">URL Publik WebView</label><input id="publicUrl" name="publicUrl" type="url" placeholder="https://nama-app.herokuapp.com" value="${escape(publicUrl)}"><span class="hint">Opsional. Dipakai untuk tombol form WebView Flash Sale.</span></div>
+          <div><button type="submit" class="btn btn-primary">Simpan Perubahan</button></div>
+        </form>
+      </div>
+    </section>`,
+
+    tes: '<section class="panel"><div class="panel-head"><div><h2>Pesan Tes</h2><p>Pengujian pengiriman pesan keluar.</p></div></div><div class="empty">Form pengiriman tes tersedia setelah antrean pesan diaktifkan.</div></section>'
+  }
+
+  return `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" content="8">' : ''}
+<title>${title} · SeaBot</title>
+<style>
+  :root {
+    --bg: #f4f4f5;
+    --surface: #ffffff;
+    --border: #e4e4e7;
+    --text: #09090b;
+    --muted: #71717a;
+    --side-bg: #09090b;
+    --side-hover: #18181b;
+    --side-active: #27272a;
+    --side-text: #a1a1aa;
+    --primary: #18181b;
+    --primary-hover: #27272a;
+    --side-w: 240px;
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; -webkit-font-smoothing: antialiased }
+  .shell { display: flex; min-height: 100vh }
+  aside {
+    position: sticky; top: 0; height: 100vh; width: var(--side-w); flex-shrink: 0;
+    background: var(--side-bg); color: #fafafa; padding: 14px 10px;
+    display: flex; flex-direction: column; gap: 16px; transition: width .18s ease, transform .2s ease; z-index: 40;
+  }
+  body.collapsed aside { width: 62px }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px; font-weight: 700; font-size: 14px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden }
+  .brand-dot { width: 24px; height: 24px; flex-shrink: 0; border-radius: 6px; background: #fafafa; color: #09090b; display: grid; place-items: center; font-weight: 800; font-size: 13px }
+  nav { display: grid; gap: 14px; overflow-y: auto }
+  .nav-group { display: grid; gap: 2px }
+  .nav-heading { padding: 0 10px 4px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: #52525b; white-space: nowrap; overflow: hidden }
+  nav a {
+    display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px;
+    color: var(--side-text); text-decoration: none; font-weight: 500; white-space: nowrap; overflow: hidden;
+    transition: background .12s, color .12s;
+  }
+  nav a svg { flex-shrink: 0 }
+  nav a:hover { background: var(--side-hover); color: #fafafa }
+  nav a[aria-current] { background: var(--side-active); color: #ffffff }
+  body.collapsed .brand-text, body.collapsed .nav-label, body.collapsed .nav-heading { opacity: 0; width: 0; height: 0; padding: 0; overflow: hidden; pointer-events: none }
+  .main-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column }
+  .topbar {
+    position: sticky; top: 0; z-index: 20; height: 54px; padding: 0 24px;
+    background: rgba(255,255,255,.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0 }
+  .crumb { display: flex; align-items: center; gap: 8px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .crumb span { color: var(--muted) }
+  .crumb strong { font-weight: 600 }
+  .icon-btn { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; flex-shrink: 0 }
+  .icon-btn:hover { background: var(--bg) }
+  main { width: min(100%, 1160px); margin: 0 auto; padding: 24px; display: grid; gap: 18px }
+  .page-intro { display: none }
+  .stat-strip {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  }
+  .stat-item { padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; border-right: 1px solid var(--border) }
+  .stat-item:last-child { border-right: 0 }
+  .stat-label { font-size: 12px; font-weight: 500; color: var(--muted) }
+  .stat-value { font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25 }
+  .stat-unit { font-size: 12.5px; font-weight: 500; color: var(--muted) }
+  .stat-sub { font-size: 12px; color: var(--muted) }
+  .stat-link { font-size: 12px; font-weight: 500; color: var(--text); text-decoration: none }
+  .stat-link:hover { text-decoration: underline }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden }
+  .panel-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px }
+  .panel-head h2 { margin: 0; font-size: 14px; font-weight: 600 }
+  .panel-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted) }
+  .panel-body { padding: 18px }
+  .muted { margin: 0; color: var(--muted) }
+  .empty { padding: 28px 18px; text-align: center; color: var(--muted); font-size: 13px }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; width: fit-content; border: 1px solid transparent }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor }
+  .pill-ok { background: #ecfdf5; color: #047857; border-color: #a7f3d0 }
+  .pill-warn { background: #fffbeb; color: #b45309; border-color: #fde68a }
+  .pill-err { background: #fef2f2; color: #b91c1c; border-color: #fecaca }
+  .pill-muted { background: #f4f4f5; color: #52525b; border-color: #e4e4e7 }
+  .mono-tag { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; padding: 2px 6px; border-radius: 4px; background: #f4f4f5; border: 1px solid var(--border); color: var(--text) }
+  .num { font-variant-numeric: tabular-nums }
+  .strike { color: var(--muted); text-decoration: line-through; font-size: 12px; margin-right: 4px }
+  .table-wrap { overflow-x: auto }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px }
+  th { padding: 10px 18px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: #fafafa; border-bottom: 1px solid var(--border) }
+  td { padding: 12px 18px; border-bottom: 1px solid var(--border); vertical-align: middle }
+  tr:last-child td { border-bottom: 0 }
+  tr:hover td { background: #fafafa }
+  .cell-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  .cell-sub { font-size: 12px; color: var(--muted); margin-top: 2px }
+  .actions-cell { display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap }
+  .actions-cell form { margin: 0 }
+  .feed { divide-y: 1px solid var(--border) }
+  .feed-row { padding: 11px 18px; border-bottom: 1px solid var(--border); display: grid; gap: 3px }
+  .feed-row:last-child { border-bottom: 0 }
+  .feed-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  .feed-meta time { margin-left: auto; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums }
+  .feed-msg { color: #27272a; overflow-wrap: anywhere }
+  .qr { display: block; width: 220px; margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: #fff }
+  .pair-code { display: inline-block; margin-top: 10px; padding: 8px 14px; background: #f4f4f5; border: 1px solid var(--border); border-radius: 6px; font-family: ui-monospace, monospace; font-size: 18px; font-weight: 700; letter-spacing: .08em }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+  .form-stack { display: grid; gap: 14px; max-width: 440px }
+  .form-grid > div, .form-stack > div { display: grid; gap: 5px }
+  .full { grid-column: 1 / -1 }
+  label { font-weight: 500; font-size: 12.5px; color: var(--text) }
+  .hint { font-size: 11.5px; color: var(--muted) }
+  input { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font: inherit; background: #fff; color: var(--text); transition: border-color .12s, box-shadow .12s }
+  input:focus { outline: 0; border-color: #18181b; box-shadow: 0 0 0 2px rgba(24,24,27,.1) }
+  input[readonly] { background: #f4f4f5; color: var(--muted) }
+  .btn-row { display: flex; gap: 8px; align-items: center }
+  .btn { display: inline-flex; align-items: center; justify-content: center; padding: 8px 14px; border: 1px solid transparent; border-radius: 6px; font: inherit; font-weight: 500; font-size: 13px; text-decoration: none; cursor: pointer; transition: background .12s }
+  .btn-xs { padding: 4px 9px; font-size: 12px }
+  .btn-primary { background: var(--primary); color: #fff }
+  .btn-primary:hover { background: var(--primary-hover) }
+  .btn-ghost { background: #fff; border-color: var(--border); color: var(--text) }
+  .btn-ghost:hover { background: var(--bg) }
+  .btn-danger-ghost { background: #fff; border-color: #fecaca; color: #b91c1c }
+  .btn-danger-ghost:hover { background: #fef2f2 }
+  .btn-danger { background: #dc2626; color: #fff }
+  .btn-danger:hover { background: #b91c1c }
+  .head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+  .search-input { width: 210px; padding: 6px 10px; font-size: 12.5px }
+  .modal-backdrop[hidden] { display: none }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(9,9,11,.52); backdrop-filter: blur(2px); display: grid; place-items: center; padding: 16px; z-index: 60 }
+  .modal { width: min(100%, 520px); max-height: 90vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,.22) }
+  .modal-sm { width: min(100%, 400px) }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border) }
+  .modal-head h3 { margin: 0; font-size: 15px; font-weight: 600 }
+  .modal-body { padding: 18px }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px }
+  .alert { padding: 10px 12px; border-radius: 6px; font-size: 13px; font-weight: 500; margin-bottom: 14px; border: 1px solid transparent }
+  .alert-ok { background: #ecfdf5; color: #065f46; border-color: #a7f3d0 }
+  .alert-err { background: #fef2f2; color: #991b1b; border-color: #fecaca }
+  .backdrop { display: none; position: fixed; inset: 0; background: rgba(9,9,11,.45); z-index: 30 }
+  @media (max-width: 960px) { .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)) } .stat-item { border-bottom: 1px solid var(--border) } }
+  @media (max-width: 768px) {
+    aside { position: fixed; left: 0; top: 0; transform: translateX(-100%); width: var(--side-w) !important }
+    body.drawer-open aside { transform: translateX(0) }
+    body.drawer-open .backdrop { display: block }
+    body.collapsed .brand-text, body.collapsed .nav-label, body.collapsed .nav-heading { opacity: 1; width: auto; height: auto }
+    .topbar { padding: 0 16px }
+    main { padding: 16px }
+    .panel-head { flex-direction: column; align-items: flex-start }
+    .head-actions { width: 100% }
+    .search-input { flex: 1; min-width: 0 }
+    .form-grid, .stat-strip { grid-template-columns: 1fr }
+    .stat-item { border-right: 0 }
+  }
+</style>
+</head>
+<body>
+<div class="backdrop" id="backdrop"></div>
+<div class="shell">
+  <aside aria-label="Sidebar">
+    <div class="brand"><span class="brand-dot" aria-hidden="true">S</span><span class="brand-text">SeaBot Admin</span></div>
+    <nav aria-label="Menu admin">${navigation}</nav>
+  </aside>
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="icon-btn" id="sidebarToggle" aria-label="Buka atau tutup sidebar">${iconSvg('sidebar', 16)}</button>
+        <div class="crumb"><span>SeaBot</span><span>/</span><strong>${title}</strong></div>
+      </div>
+      ${statusPill}
+    </header>
+    <main>${panels[page]}</main>
+  </div>
+</div>
+<script>
+  (function () {
+    const key = 'seabot_sidebar_collapsed';
+    const isMobile = () => window.matchMedia('(max-width: 768px)').matches;
+    if (!isMobile() && localStorage.getItem(key) === '1') {
+      document.body.classList.add('collapsed');
+    }
+    document.getElementById('sidebarToggle').addEventListener('click', () => {
+      if (isMobile()) {
+        document.body.classList.toggle('drawer-open');
+      } else {
+        const next = document.body.classList.toggle('collapsed');
+        localStorage.setItem(key, next ? '1' : '0');
+      }
+    });
+    document.getElementById('backdrop').addEventListener('click', () => {
+      document.body.classList.remove('drawer-open');
+    });
+
+    const fsModal = document.getElementById('fsModal');
+    const fsDeleteModal = document.getElementById('fsDeleteModal');
+    if (fsModal) {
+      const codeInput = document.getElementById('fs-code');
+      const nameInput = document.getElementById('fs-name');
+      const normalInput = document.getElementById('fs-normal');
+      const saleInput = document.getElementById('fs-sale');
+      const stockInput = document.getElementById('fs-stock');
+      const durationInput = document.getElementById('fs-duration');
+      const descInput = document.getElementById('fs-desc');
+      const titleEl = document.getElementById('fsModalTitle');
+      const submitBtn = document.getElementById('fsSubmitBtn');
+
+      const closeModals = () => {
+        fsModal.hidden = true;
+        if (fsDeleteModal) fsDeleteModal.hidden = true;
+      };
+
+      const openCreate = () => {
+        document.getElementById('fsForm').reset();
+        codeInput.readOnly = false;
+        titleEl.textContent = 'Tambah Item Flash Sale';
+        submitBtn.textContent = 'Simpan Item';
+        fsModal.hidden = false;
+        codeInput.focus();
+      };
+
+      const openEdit = btn => {
+        codeInput.value = btn.dataset.code || '';
+        codeInput.readOnly = true;
+        nameInput.value = btn.dataset.name || '';
+        normalInput.value = btn.dataset.normal || '';
+        saleInput.value = btn.dataset.sale || '';
+        stockInput.value = btn.dataset.stock || '';
+        durationInput.value = btn.dataset.duration || '';
+        descInput.value = btn.dataset.desc || '';
+        titleEl.textContent = 'Edit Item (' + codeInput.value + ')';
+        submitBtn.textContent = 'Update Item';
+        fsModal.hidden = false;
+        nameInput.focus();
+      };
+
+      document.getElementById('fsAddBtn')?.addEventListener('click', openCreate);
+      document.getElementById('fsModalClose')?.addEventListener('click', closeModals);
+      document.getElementById('fsModalCancel')?.addEventListener('click', closeModals);
+      fsModal.addEventListener('click', e => { if (e.target === fsModal) closeModals(); });
+
+      document.querySelectorAll('.js-fs-edit').forEach(btn => {
+        btn.addEventListener('click', () => openEdit(btn));
+      });
+
+      if (fsDeleteModal) {
+        const delCode = document.getElementById('fsDelCode');
+        const delText = document.getElementById('fsDelText');
+        document.querySelectorAll('.js-fs-del').forEach(btn => {
+          btn.addEventListener('click', () => {
+            delCode.value = btn.dataset.code || '';
+            delText.textContent = 'Yakin ingin menghapus "' + (btn.dataset.name || delCode.value) + '" (' + delCode.value + ')?';
+            fsDeleteModal.hidden = false;
+          });
+        });
+        document.getElementById('fsDelClose')?.addEventListener('click', closeModals);
+        document.getElementById('fsDelCancel')?.addEventListener('click', closeModals);
+        fsDeleteModal.addEventListener('click', e => { if (e.target === fsDeleteModal) closeModals(); });
+      }
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closeModals();
+      });
+
+      const bindFilter = (inputId, tableId) => {
+        const input = document.getElementById(inputId);
+        const table = document.getElementById(tableId);
+        if (!input || !table) return;
+        input.addEventListener('input', () => {
+          const q = input.value.trim().toLowerCase();
+          table.querySelectorAll('tbody tr').forEach(row => {
+            row.style.display = !q || (row.dataset.search || '').includes(q) ? '' : 'none';
+          });
+        });
+      };
+      bindFilter('fsItemSearch', 'fsItemsTable');
+      bindFilter('fsOrderSearch', 'fsOrdersTable');
+    }
+
+    const grpSearch = document.getElementById('grpSearch');
+    const grpTable = document.getElementById('grpTable');
+    if (grpSearch && grpTable) {
+      grpSearch.addEventListener('input', () => {
+        const q = grpSearch.value.trim().toLowerCase();
+        grpTable.querySelectorAll('tbody tr').forEach(row => {
+          row.style.display = !q || (row.dataset.search || '').includes(q) ? '' : 'none';
+        });
+      });
+    }
+    const grpLeaveModal = document.getElementById('grpLeaveModal');
+    if (grpLeaveModal) {
+      const jidInput = document.getElementById('grpLeaveJid');
+      const leaveText = document.getElementById('grpLeaveText');
+      const closeLeave = () => { grpLeaveModal.hidden = true; };
+      document.querySelectorAll('.js-grp-leave').forEach(btn => {
+        btn.addEventListener('click', () => {
+          jidInput.value = btn.dataset.jid || '';
+          leaveText.textContent = 'Bot akan keluar dari grup "' + (btn.dataset.name || jidInput.value) + '".';
+          grpLeaveModal.hidden = false;
+        });
+      });
+      document.getElementById('grpLeaveClose')?.addEventListener('click', closeLeave);
+      document.getElementById('grpLeaveCancel')?.addEventListener('click', closeLeave);
+      grpLeaveModal.addEventListener('click', e => { if (e.target === grpLeaveModal) closeLeave(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLeave(); });
+    }
+  })();
+</script>
+</body>
+</html>`
+}

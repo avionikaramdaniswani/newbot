@@ -1,0 +1,597 @@
+import { randomBytes } from 'node:crypto'
+import { jidNormalizedUser, normalizeMessageContent } from '@itsliaaa/baileys'
+import { profileIdentity } from './profile.js'
+
+const rupiah = new Intl.NumberFormat('id-ID')
+const formatPrice = value => 'Rp' + rupiah.format(value)
+const CLAIM_TTL_MS = 5 * 60_000
+
+function phoneJid(value) {
+  const digits = (value ?? '').replace(/^\+/, '')
+  return /^[1-9]\d{7,14}$/.test(digits) ? digits + '@s.whatsapp.net' : undefined
+}
+
+function formatRemaining(ms) {
+  if (ms <= 0) return 'Berakhir'
+  const totalMinutes = Math.ceil(ms / 60000)
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  if (hours > 0 && minutes > 0) return `${hours} jam ${minutes} menit`
+  if (hours > 0) return `${hours} jam`
+  return `${minutes} menit`
+}
+
+async function isBotOwner(socket, message, ownerNumber) {
+  const owner = phoneJid(ownerNumber)
+  if (!owner) return false
+  const chat = message.key.remoteJid
+  const inGroup = chat.endsWith('@g.us')
+  const author = new Set(
+    (inGroup ? [message.key.participant, message.key.participantAlt] : [chat, message.key.remoteJidAlt])
+      .filter(Boolean)
+      .map(jidNormalizedUser)
+  )
+  if (author.has(owner)) return true
+  const lid = [...author].find(id => id.endsWith('@lid'))
+  if (!lid) return false
+  const mapped = await socket.signalRepository?.lidMapping?.getPNForLID(lid).catch(() => undefined)
+  return Boolean(mapped && jidNormalizedUser(mapped) === owner)
+}
+
+function extractTextAndAction(message) {
+  const body = normalizeMessageContent(message.message)
+  const text = (
+    body?.conversation ??
+    body?.extendedTextMessage?.text ??
+    body?.imageMessage?.caption ??
+    body?.videoMessage?.caption ??
+    ''
+  ).trim()
+
+  let buttonId =
+    body?.buttonsResponseMessage?.selectedButtonId ??
+    body?.templateButtonReplyMessage?.selectedId ??
+    body?.listResponseMessage?.singleSelectReply?.selectedRowId
+
+  if (!buttonId && body?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson) {
+    try {
+      buttonId = JSON.parse(body.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson).id
+    } catch {}
+  }
+
+  return { text, buttonId: typeof buttonId === 'string' ? buttonId.trim() : '' }
+}
+
+function senderJid(message) {
+  const key = message.key
+  const chat = key.remoteJid
+  const raw = chat.endsWith('@g.us')
+    ? key.participantAlt || key.participant || chat
+    : key.remoteJidAlt || chat
+  return jidNormalizedUser(raw)
+}
+
+function parseUserServer(text) {
+  const labeled = text.match(/(?:user\s*id|id)\s*[:=\s]\s*([a-z0-9_-]{3,32})[\s,|/;\n]+(?:server|zone)\s*[:=\s]\s*([a-z0-9_-]{1,20})/i)
+  if (labeled) return { userId: labeled[1], server: labeled[2] }
+
+  const paren = text.match(/^([a-z0-9_-]{3,32})\s*\(\s*([a-z0-9_-]{1,20})\s*\)$/i)
+  if (paren) return { userId: paren[1], server: paren[2] }
+
+  const plain = text.match(/^([a-z0-9_-]{3,32})[\s,|/;\n]+([a-z0-9_-]{1,20})$/i)
+  if (plain) return { userId: plain[1], server: plain[2] }
+
+  return null
+}
+
+export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases, getOwnerNumber, getPublicUrl }) {
+  const resolveOwner = () => (typeof getOwnerNumber === 'function' ? getOwnerNumber() : getOwnerNumber)
+  const resolvePublicUrl = () => (typeof getPublicUrl === 'function' ? getPublicUrl() : getPublicUrl || '').replace(/\/+$/, '')
+
+  const pendingClaims = new Map()
+  const byUserKey = new Map()
+
+  function removeClaim(token) {
+    const claim = pendingClaims.get(token)
+    if (!claim) return
+    pendingClaims.delete(token)
+    if (byUserKey.get(claim.userKey) === token) byUserKey.delete(claim.userKey)
+  }
+
+  function getValidClaim(token) {
+    const claim = pendingClaims.get(token)
+    if (!claim) return null
+    if (claim.expiresAt <= Date.now()) {
+      removeClaim(token)
+      return null
+    }
+    return claim
+  }
+
+  async function getClaim(token) {
+    const claim = getValidClaim(token)
+    if (!claim) return null
+    const now = Date.now()
+    const item = await flashSales.findOne({ code: claim.code, active: true, stock: { $gt: 0 }, endsAt: { $gt: now } })
+    if (!item) return null
+    return { claim, item }
+  }
+
+  async function completeClaim({ token, userId, server, socket, active, quoted }) {
+    const claim = getValidClaim(token)
+    if (!claim) return { error: 'Sesi klaim sudah berakhir. Ulangi dengan `.fs beli <kode>`.' }
+
+    const cleanId = String(userId ?? '').trim()
+    const cleanServer = String(server ?? '').trim()
+    if (!cleanId || !cleanServer) return { error: 'User ID dan Server wajib diisi.' }
+
+    const now = Date.now()
+    const updated = await flashSales.findOneAndUpdate(
+      { code: claim.code, active: true, stock: { $gt: 0 }, endsAt: { $gt: now } },
+      { $inc: { stock: -1 } },
+      { returnDocument: 'after' }
+    )
+    if (!updated) {
+      removeClaim(token)
+      return { error: `Flash sale \`${claim.code}\` sudah habis atau berakhir.` }
+    }
+
+    const paidProfile = await profiles.findOneAndUpdate(
+      { _id: claim.lid, saldo: { $gte: updated.salePrice } },
+      { $inc: { saldo: -updated.salePrice } },
+      { returnDocument: 'after' }
+    )
+    if (!paidProfile) {
+      await flashSales.updateOne({ code: claim.code }, { $inc: { stock: 1 } }).catch(() => {})
+      removeClaim(token)
+      return { error: `Saldo tidak mencukupi. Dibutuhkan *${formatPrice(updated.salePrice)}*.` }
+    }
+
+    const orderId = 'FS-' + randomBytes(3).toString('hex').toUpperCase()
+    const order = {
+      orderId,
+      code: updated.code,
+      itemName: updated.name,
+      price: updated.salePrice,
+      userId: cleanId,
+      server: cleanServer,
+      buyerJid: claim.buyer,
+      buyerPhone: claim.buyerPhone,
+      buyerLid: claim.lid,
+      chat: claim.originChat,
+      status: 'pending',
+      createdAt: now
+    }
+
+    try {
+      await flashSaleOrders.insertOne(order)
+    } catch (error) {
+      await flashSales.updateOne({ code: claim.code }, { $inc: { stock: 1 } }).catch(() => {})
+      await profiles.updateOne({ _id: claim.lid }, { $inc: { saldo: updated.salePrice } }).catch(() => {})
+      throw error
+    }
+
+    removeClaim(token)
+
+    if (active() && socket) {
+      await socket.sendMessage(
+        claim.buyer,
+        {
+          text: [
+            '*Klaim Flash Sale Berhasil!*',
+            '────────────────',
+            `ID Order: \`${order.orderId}\``,
+            `Item: *${order.itemName}*`,
+            `Harga: *${formatPrice(order.price)}*`,
+            `User ID: \`${order.userId}\``,
+            `Server: \`${order.server}\``,
+            `Sisa Saldo: *${formatPrice(paidProfile.saldo)}*`,
+            `Sisa Stok: ${updated.stock}`,
+            '',
+            'Simpan ID Order ini dan tunggu konfirmasi dari admin.'
+          ].join('\n')
+        },
+        quoted && claim.originChat === claim.buyer ? { quoted } : undefined
+      ).catch(() => {})
+
+      if (claim.originChat !== claim.buyer) {
+        await socket.sendMessage(claim.originChat, {
+          text: `*Flash Sale!* @${claim.buyer.split('@')[0]} berhasil klaim *${order.itemName}* (Sisa stok: ${updated.stock}).`,
+          mentions: [claim.buyer]
+        }).catch(() => {})
+      }
+    }
+
+    return { order, stock: updated.stock }
+  }
+
+  async function startClaim({ code, chat, socket, message, active, reply }) {
+    const now = Date.now()
+    const item = await flashSales.findOne({ code, active: true, stock: { $gt: 0 }, endsAt: { $gt: now } })
+    if (!item) {
+      return reply({ text: `Flash sale \`${code}\` sudah habis, berakhir, atau tidak ditemukan.` })
+    }
+
+    const lid = await profileIdentity(message.key, socket.signalRepository?.lidMapping, aliases)
+    if (!lid) {
+      return reply({ text: 'Identitas WhatsApp belum terpetakan. Ketik `.profile` terlebih dahulu lalu coba lagi.' })
+    }
+    const profile = await profiles.findOne({ _id: lid })
+    const balance = profile?.saldo ?? 0
+    if (balance < item.salePrice) {
+      return reply({
+        text: [
+          'Saldo tidak mencukupi untuk klaim item ini.',
+          `Saldo kamu: *${formatPrice(balance)}*`,
+          `Dibutuhkan: *${formatPrice(item.salePrice)}*`
+        ].join('\n')
+      })
+    }
+
+    const buyer = senderJid(message)
+    const buyerPhone = buyer.replace(/@s\.whatsapp\.net$/, '')
+    const inGroup = chat.endsWith('@g.us')
+    const userKey = buyer
+    const oldToken = byUserKey.get(userKey)
+    if (oldToken) removeClaim(oldToken)
+
+    const token = randomBytes(12).toString('hex')
+    pendingClaims.set(token, {
+      token,
+      code: item.code,
+      originChat: chat,
+      buyer,
+      buyerPhone,
+      lid,
+      userKey,
+      expiresAt: now + CLAIM_TTL_MS
+    })
+    byUserKey.set(userKey, token)
+
+    const publicUrl = resolvePublicUrl()
+    const formUrl = /^https?:\/\//i.test(publicUrl) ? `${publicUrl}/fs-claim?token=${token}` : ''
+    const promptLines = [
+      `*Form Klaim · ${item.name}*`,
+      '────────────────',
+      `Harga: *${formatPrice(item.salePrice)}* · Stok: ${item.stock}`,
+      '',
+      formUrl
+        ? 'Klik tombol *Isi Form & Klaim* di bawah, atau langsung balas chat ini dengan *User ID* dan *Server*.'
+        : 'Balas pesan ini dengan *User ID* dan *Server* kamu (berlaku 5 menit).',
+      'Contoh format chat:',
+      '`12345678 1234`'
+    ]
+    const promptText = promptLines.join('\n')
+
+    const sendDm = content => active() && socket.sendMessage(buyer, content, inGroup ? undefined : { quoted: message })
+    try {
+      if (formUrl) {
+        await sendDm({
+          text: promptText,
+          footer: 'Isi via WebView atau balas chat',
+          nativeFlow: [
+            { text: 'Isi Form & Klaim', url: formUrl, useWebview: true },
+            { text: 'Batal', id: 'fs:cancel' }
+          ]
+        })
+      } else {
+        await sendDm({
+          text: promptText,
+          footer: 'Ketik .fs batal untuk membatalkan',
+          buttons: [{ text: 'Batal', id: 'fs:cancel' }]
+        })
+      }
+    } catch {
+      try {
+        await sendDm({ text: promptText })
+      } catch {
+        removeClaim(token)
+        if (inGroup) {
+          return reply({ text: `@${buyer.split('@')[0]} gagal mengirim form ke chat pribadi. Chat bot secara pribadi dulu lalu ketik \`.fs beli ${item.code}\`.`, mentions: [buyer] })
+        }
+        return
+      }
+    }
+
+    if (inGroup) {
+      return reply({
+        text: `@${buyer.split('@')[0]} form klaim *${item.name}* sudah dikirim ke chat pribadi (DM) kamu.`,
+        mentions: [buyer]
+      })
+    }
+  }
+
+  async function handleFlashSale({ socket, message, active }) {
+    if (!active()) return
+    const chat = message.key?.remoteJid
+    if (!chat) return
+
+    const { text, buttonId } = extractTextAndAction(message)
+    const reply = content => active() && socket.sendMessage(chat, content, { quoted: message })
+
+    const buyer = senderJid(message)
+    const userKey = buyer
+
+    if (buttonId === 'fs:cancel') {
+      const token = byUserKey.get(userKey)
+      if (!token) return
+      removeClaim(token)
+      return reply({ text: 'Klaim flash sale dibatalkan.' })
+    }
+
+    if (buttonId.startsWith('fs:')) {
+      const [, action, rawCode] = buttonId.split(':')
+      const code = rawCode?.toLowerCase()
+      if (!code) return
+      if (action === 'buy') return startClaim({ code, chat, socket, message, active, reply })
+      if (action === 'detail') return showDetail({ code, flashSales, reply })
+      return
+    }
+
+    const isCommand = /^\.fs(?:\s|$)/i.test(text)
+    if (!isCommand) {
+      if (!text || text.startsWith('.')) return
+      const pendingToken = byUserKey.get(userKey)
+      if (!pendingToken || !getValidClaim(pendingToken)) return
+      const parsed = parseUserServer(text)
+      if (!parsed) {
+        return reply({ text: 'Format belum terbaca. Kirim *User ID* dan *Server* dipisah spasi, contoh: `12345678 1234` (atau ketik `.fs batal`).' })
+      }
+      const result = await completeClaim({
+        token: pendingToken,
+        userId: parsed.userId,
+        server: parsed.server,
+        socket,
+        active,
+        quoted: message
+      })
+      if (result.error) return reply({ text: result.error })
+      return
+    }
+
+    const argsText = text.replace(/^\.fs\s*/i, '').trim()
+    if (!argsText) {
+      return showActiveList({ flashSales, reply })
+    }
+
+    const [subRaw, ...rest] = argsText.split(/\s+/)
+    const sub = subRaw.toLowerCase()
+    const restText = rest.join(' ').trim()
+
+    if (sub === 'batal' || sub === 'cancel') {
+      const token = byUserKey.get(userKey)
+      if (!token) return reply({ text: 'Tidak ada proses klaim yang aktif.' })
+      removeClaim(token)
+      return reply({ text: 'Klaim flash sale dibatalkan.' })
+    }
+
+    if (sub === 'help' || sub === 'bantuan') {
+      const owner = await isBotOwner(socket, message, resolveOwner())
+      const lines = [
+        '*Panduan Flash Sale (.fs)*',
+        '────────────────',
+        '.fs · lihat daftar flash sale aktif',
+        '.fs beli <kode> · klaim item flash sale',
+        '.fs detail <kode> · lihat detail item',
+        '.fs batal · batalkan pengisian form klaim'
+      ]
+      if (owner) {
+        lines.push(
+          '',
+          '*Perintah Owner*',
+          '.fs add <kode> | <nama> | <harga_normal> | <harga_fs> | <stok> | <durasi_menit> [| <deskripsi>]',
+          '.fs off <kode> · nonaktifkan item',
+          '.fs del <kode> · hapus item',
+          '.fs orders [kode] · lihat daftar klaim terbaru'
+        )
+      }
+      return reply({ text: lines.join('\n') })
+    }
+
+    if (sub === 'beli' || sub === 'buy' || sub === 'klaim') {
+      const code = rest[0]?.toLowerCase()
+      if (!code) return reply({ text: 'Contoh: `.fs beli <kode>`' })
+      return startClaim({ code, chat, socket, message, active, reply })
+    }
+
+    if (sub === 'detail' || sub === 'info') {
+      const code = rest[0]?.toLowerCase()
+      if (!code) return reply({ text: 'Contoh: `.fs detail <kode>`' })
+      return showDetail({ code, flashSales, reply })
+    }
+
+    if (['add', 'tambah', 'off', 'stop', 'del', 'hapus', 'orders', 'order'].includes(sub)) {
+      const owner = await isBotOwner(socket, message, resolveOwner())
+      if (!owner) return reply({ text: 'Perintah ini hanya untuk owner bot.' })
+
+      if (sub === 'add' || sub === 'tambah') {
+        const parts = restText.split('|').map(part => part.trim())
+        if (parts.length < 6) {
+          return reply({
+            text: [
+              'Format salah.',
+              'Gunakan: `.fs add <kode> | <nama> | <harga_normal> | <harga_fs> | <stok> | <durasi_menit> [| <deskripsi>]`',
+              'Contoh: `.fs add nitro | Nitro 1 Bulan | 150000 | 75000 | 5 | 60 | Garansi 30 hari`'
+            ].join('\n')
+          })
+        }
+
+        const [rawCode, name, normalStr, saleStr, stockStr, durationStr, ...descParts] = parts
+        const code = rawCode.toLowerCase()
+        if (!/^[a-z0-9_-]{2,24}$/.test(code)) {
+          return reply({ text: 'Kode item harus 2-24 karakter (huruf, angka, `-`, atau `_`).' })
+        }
+
+        const normalPrice = Number(normalStr.replace(/\D/g, ''))
+        const salePrice = Number(saleStr.replace(/\D/g, ''))
+        const stock = Number.parseInt(stockStr, 10)
+        const durationMinutes = Number.parseInt(durationStr, 10)
+        const description = descParts.join(' | ').trim()
+
+        if (!name || !Number.isFinite(normalPrice) || normalPrice <= 0 || !Number.isFinite(salePrice) || salePrice <= 0) {
+          return reply({ text: 'Nama, harga normal, dan harga flash sale harus valid.' })
+        }
+        if (!Number.isInteger(stock) || stock <= 0) {
+          return reply({ text: 'Stok harus berupa angka bulat lebih dari 0.' })
+        }
+        if (!Number.isInteger(durationMinutes) || durationMinutes <= 0) {
+          return reply({ text: 'Durasi (menit) harus berupa angka bulat lebih dari 0.' })
+        }
+
+        const now = Date.now()
+        const endsAt = now + durationMinutes * 60_000
+        await flashSales.updateOne(
+          { code },
+          {
+            $set: {
+              code,
+              name,
+              normalPrice,
+              salePrice,
+              stock,
+              initialStock: stock,
+              description,
+              active: true,
+              createdAt: now,
+              endsAt
+            }
+          },
+          { upsert: true }
+        )
+
+        return reply({
+          text: [
+            '*Flash Sale Ditambahkan*',
+            '────────────────',
+            `Kode: \`${code}\``,
+            `Produk: *${name}*`,
+            `Harga: ~${formatPrice(normalPrice)}~ → *${formatPrice(salePrice)}*`,
+            `Stok: ${stock}`,
+            `Durasi: ${durationMinutes} menit`,
+            ...(description ? [`Info: ${description}`] : [])
+          ].join('\n')
+        })
+      }
+
+      if (sub === 'off' || sub === 'stop') {
+        const code = rest[0]?.toLowerCase()
+        if (!code) return reply({ text: 'Contoh: `.fs off <kode>`' })
+        const res = await flashSales.updateOne({ code }, { $set: { active: false } })
+        if (!res.matchedCount) return reply({ text: `Kode \`${code}\` tidak ditemukan.` })
+        return reply({ text: `Flash sale \`${code}\` dinonaktifkan.` })
+      }
+
+      if (sub === 'del' || sub === 'hapus') {
+        const code = rest[0]?.toLowerCase()
+        if (!code) return reply({ text: 'Contoh: `.fs del <kode>`' })
+        const res = await flashSales.deleteOne({ code })
+        if (!res.deletedCount) return reply({ text: `Kode \`${code}\` tidak ditemukan.` })
+        return reply({ text: `Flash sale \`${code}\` dihapus.` })
+      }
+
+      if (sub === 'orders' || sub === 'order') {
+        const code = rest[0]?.toLowerCase()
+        const filter = code ? { code } : {}
+        const orders = await flashSaleOrders.find(filter).sort({ createdAt: -1 }).limit(15).toArray()
+        if (!orders.length) {
+          return reply({ text: code ? `Belum ada klaim untuk \`${code}\`.` : 'Belum ada klaim flash sale.' })
+        }
+        const lines = [
+          `*Daftar Klaim Flash Sale${code ? ` (${code})` : ''}*`,
+          '────────────────',
+          ...orders.map((o, i) => {
+            const account = o.userId ? ` · ID: ${o.userId} (${o.server})` : ''
+            return `${i + 1}. \`${o.orderId}\` · *${o.itemName}* (${formatPrice(o.price)})${account} · ${o.buyerPhone} [${o.status}]`
+          })
+        ]
+        return reply({ text: lines.join('\n') })
+      }
+    }
+
+    return reply({ text: 'Perintah tidak dikenali. Ketik `.fs help` untuk melihat panduan.' })
+  }
+
+  return { handleFlashSale, getClaim, completeClaim }
+}
+
+async function showActiveList({ flashSales, reply }) {
+  const now = Date.now()
+  const items = await flashSales
+    .find({ active: true, stock: { $gt: 0 }, endsAt: { $gt: now } })
+    .sort({ endsAt: 1 })
+    .limit(10)
+    .toArray()
+
+  if (!items.length) {
+    return reply({ text: 'Belum ada *Flash Sale* yang aktif saat ini.' })
+  }
+
+  const lines = [
+    '*FLASH SALE AKTIF*',
+    '────────────────',
+    ...items.flatMap(item => [
+      `• *${item.name}* (\`${item.code}\`)`,
+      `  ~${formatPrice(item.normalPrice)}~ → *${formatPrice(item.salePrice)}*`,
+      `  Stok: ${item.stock} · Sisa waktu: ${formatRemaining(item.endsAt - now)}`,
+      ...(item.description ? [`  _${item.description}_`] : []),
+      ''
+    ]),
+    'Ketik `.fs beli <kode>` untuk klaim.'
+  ]
+
+  const bodyText = lines.join('\n')
+
+  try {
+    await reply({
+      text: bodyText,
+      footer: 'Flash Sale · Stok terbatas',
+      nativeFlow: [
+        {
+          text: 'Pilih Item Flash Sale',
+          sections: [
+            {
+              title: 'Promo Aktif',
+              rows: items.map(item => ({
+                title: `${item.name} · ${formatPrice(item.salePrice)}`,
+                description: `Stok ${item.stock} · Sisa ${formatRemaining(item.endsAt - now)}`,
+                id: `fs:buy:${item.code}`
+              }))
+            }
+          ]
+        }
+      ]
+    })
+  } catch {
+    await reply({ text: bodyText })
+  }
+}
+
+async function showDetail({ code, flashSales, reply }) {
+  const now = Date.now()
+  const item = await flashSales.findOne({ code })
+  if (!item) return reply({ text: `Item flash sale \`${code}\` tidak ditemukan.` })
+
+  const available = item.active && item.stock > 0 && item.endsAt > now
+  const text = [
+    `*${item.name}* (\`${item.code}\`)`,
+    '────────────────',
+    `Harga Normal: ~${formatPrice(item.normalPrice)}~`,
+    `Harga Flash Sale: *${formatPrice(item.salePrice)}*`,
+    `Stok Tersisa: ${item.stock}`,
+    `Status: ${available ? `Aktif (${formatRemaining(item.endsAt - now)})` : 'Tidak aktif / habis'}`,
+    ...(item.description ? ['', item.description] : []),
+    ...(available ? ['', `Ketik \`.fs beli ${item.code}\` untuk klaim.`] : [])
+  ].join('\n')
+
+  if (!available) return reply({ text })
+
+  try {
+    await reply({
+      text,
+      footer: 'Klik tombol di bawah untuk klaim',
+      buttons: [{ text: `Beli ${formatPrice(item.salePrice)}`, id: `fs:buy:${item.code}` }]
+    })
+  } catch {
+    await reply({ text })
+  }
+}
