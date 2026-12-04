@@ -60,17 +60,18 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
   const fsNotice = fsNotices[flashSalesData?.fsSaved] ?? ''
 
   const fsItemRows = fsItems.map(item => {
-    const expired = item.endsAt <= now
+    const isUnlimited = item.endsAt == null
+    const expired = !isUnlimited && item.endsAt <= now
     const statusLabel = !item.active ? 'Nonaktif' : item.stock <= 0 ? 'Habis' : expired ? 'Berakhir' : 'Aktif'
     const isLive = item.active && item.stock > 0 && !expired
-    const minsLeft = Math.max(1, Math.ceil((item.endsAt - now) / 60000))
+    const minsLeft = isUnlimited ? 0 : Math.max(1, Math.ceil((item.endsAt - now) / 60000))
     const fieldsList = Array.isArray(item.formFields) ? item.formFields : ['User ID', 'Server']
     const fieldsStr = fieldsList.join(', ')
     return `<tr data-search="${escape((item.code + ' ' + item.name + ' ' + (item.description || '')).toLowerCase())}">
       <td><div class="cell-main"><strong>${escape(item.name)}</strong><code class="mono-tag">${escape(item.code)}</code></div><div class="cell-sub">Form: ${fieldsStr ? escape(fieldsStr) : 'Tanpa form'}${item.description ? ' · ' + escape(item.description) : ''}</div></td>
       <td class="num"><span class="strike">Rp${rupiah.format(item.normalPrice)}</span> <strong>Rp${rupiah.format(item.salePrice)}</strong></td>
       <td class="num">${item.stock}<div class="cell-sub">Maks ${item.maxPerUser ?? 1}x/user</div></td>
-      <td><span class="pill ${isLive ? 'pill-ok' : 'pill-muted'}">${statusLabel}</span>${isLive ? `<div class="cell-sub">${minsLeft}m lagi</div>` : ''}</td>
+      <td><span class="pill ${isLive ? 'pill-ok' : 'pill-muted'}">${statusLabel}</span>${isLive ? `<div class="cell-sub">${isUnlimited ? 'Unlimited' : `${minsLeft}m lagi`}</div>` : ''}</td>
       <td class="actions-cell">
         <button type="button" class="btn btn-ghost btn-xs js-fs-edit"
           data-code="${escape(item.code)}"
@@ -323,7 +324,7 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
           <div><label for="fs-normal">Harga Normal (Rp)</label><input id="fs-normal" name="normalPrice" type="number" min="1" placeholder="150000" required></div>
           <div><label for="fs-sale">Harga Flash Sale (Rp)</label><input id="fs-sale" name="salePrice" type="number" min="1" placeholder="75000" required></div>
           <div><label for="fs-stock">Stok</label><input id="fs-stock" name="stock" type="number" min="1" placeholder="5" required></div>
-          <div><label for="fs-duration">Durasi (menit)</label><input id="fs-duration" name="durationMinutes" type="number" min="1" placeholder="60" required></div>
+          <div><label for="fs-duration">Durasi (menit, 0 = Unlimited)</label><input id="fs-duration" name="durationMinutes" type="number" min="0" placeholder="0 = Unlimited" required></div>
           <div><label for="fs-maxuser">Maks Klaim / User</label><input id="fs-maxuser" name="maxPerUser" type="number" min="1" value="1" required></div>
           <div><label for="fs-desc">Deskripsi (opsional)</label><input id="fs-desc" name="description" type="text" placeholder="Garansi full 30 hari"></div>
           <div class="full"><label for="fs-fields">Kolom Form (pisahkan dengan koma, kosongkan jika tanpa form)</label><input id="fs-fields" name="formFields" type="text" placeholder="User ID, Server" value="User ID, Server"></div>

@@ -207,18 +207,19 @@ export function registerWebRoutes({
       !Number.isFinite(normalPrice) || normalPrice <= 0 ||
       !Number.isFinite(salePrice) || salePrice <= 0 ||
       !Number.isInteger(stock) || stock <= 0 ||
-      !Number.isInteger(durationMinutes) || durationMinutes <= 0 ||
+      !Number.isInteger(durationMinutes) || durationMinutes < 0 ||
       !Number.isInteger(maxPerUser) || maxPerUser <= 0
     ) {
       return reply.redirect('/?view=flashsale&fs=invalid')
     }
     const now = Date.now()
+    const endsAt = durationMinutes === 0 ? null : now + durationMinutes * 60_000
     await flashSales.updateOne(
       { code },
       {
         $set: {
           code, name, normalPrice, salePrice, stock, initialStock: stock,
-          maxPerUser, formFields, description, active: true, createdAt: now, endsAt: now + durationMinutes * 60_000
+          maxPerUser, formFields, description, active: true, createdAt: now, endsAt
         }
       },
       { upsert: true }

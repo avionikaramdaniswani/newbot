@@ -6,13 +6,16 @@ const rupiah = new Intl.NumberFormat('id-ID')
 const formatPrice = value => 'Rp' + rupiah.format(value)
 const CLAIM_TTL_MS = 5 * 60_000
 const getMaxPerUser = item => (Number.isInteger(item?.maxPerUser) && item.maxPerUser > 0 ? item.maxPerUser : 1)
+const activeEndsFilter = now => ({ $or: [{ endsAt: null }, { endsAt: { $gt: now } }] })
 
 function phoneJid(value) {
   const digits = (value ?? '').replace(/^\+/, '')
   return /^[1-9]\d{7,14}$/.test(digits) ? digits + '@s.whatsapp.net' : undefined
 }
 
-function formatRemaining(ms) {
+function formatRemaining(endsAt, now = Date.now()) {
+  if (endsAt == null) return 'Unlimited'
+  const ms = endsAt - now
   if (ms <= 0) return 'Berakhir'
   const totalMinutes = Math.ceil(ms / 60000)
   const hours = Math.floor(totalMinutes / 60)
@@ -128,7 +131,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     const claim = getValidClaim(token)
     if (!claim) return null
     const now = Date.now()
-    const item = await flashSales.findOne({ code: claim.code, active: true, stock: { $gt: 0 }, endsAt: { $gt: now } })
+    const item = await flashSales.findOne({ code: claim.code, active: true, stock: { $gt: 0 }, ...activeEndsFilter(now) })
     if (!item) return null
     return { claim, item }
   }
@@ -144,7 +147,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     }
 
     const now = Date.now()
-    const currentItem = await flashSales.findOne({ code: claim.code, active: true, stock: { $gt: 0 }, endsAt: { $gt: now } })
+    const currentItem = await flashSales.findOne({ code: claim.code, active: true, stock: { $gt: 0 }, ...activeEndsFilter(now) })
     if (!currentItem) {
       removeClaim(token)
       return { error: `Flash sale \`${claim.code}\` sudah habis atau berakhir.` }
@@ -161,7 +164,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     }
 
     const updated = await flashSales.findOneAndUpdate(
-      { code: claim.code, active: true, stock: { $gt: 0 }, endsAt: { $gt: now } },
+      { code: claim.code, active: true, stock: { $gt: 0 }, ...activeEndsFilter(now) },
       { $inc: { stock: -1 } },
       { returnDocument: 'after' }
     )
@@ -318,7 +321,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
 
   async function startClaim({ code, chat, socket, message, active, reply }) {
     const now = Date.now()
-    const item = await flashSales.findOne({ code, active: true, stock: { $gt: 0 }, endsAt: { $gt: now } })
+    const item = await flashSales.findOne({ code, active: true, stock: { $gt: 0 }, ...activeEndsFilter(now) })
     if (!item) {
       return reply({ text: `Flash sale \`${code}\` sudah habis, berakhir, atau tidak ditemukan.` })
     }
@@ -610,12 +613,12 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
         if (!Number.isInteger(stock) || stock <= 0) {
           return reply({ text: 'Stok harus berupa angka bulat lebih dari 0.' })
         }
-        if (!Number.isInteger(durationMinutes) || durationMinutes <= 0) {
-          return reply({ text: 'Durasi (menit) harus berupa angka bulat lebih dari 0.' })
+        if (!Number.isInteger(durationMinutes) || durationMinutes < 0) {
+          return reply({ text: 'Durasi (menit) harus berupa angka bulat 0 atau lebih (0 = Unlimited).' })
         }
 
         const now = Date.now()
-        const endsAt = now + durationMinutes * 60_000
+        const endsAt = durationMinutes === 0 ? null : now + durationMinutes * 60_000
         await flashSales.updateOne(
           { code },
           {
@@ -645,7 +648,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
             `Harga: ~${formatPrice(normalPrice)}~ → *${formatPrice(salePrice)}*`,
             `Stok: ${stock}`,
             `Maks/User: ${maxPerUser}x`,
-            `Durasi: ${durationMinutes} menit`,
+            `Durasi: ${durationMinutes === 0 ? 'Unlimited' : `${durationMinutes} menit`}`,
             ...(description ? [`Info: ${description}`] : [])
           ].join('\n')
         })
@@ -698,7 +701,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
 async function showActiveList({ flashSales, reply }) {
   const now = Date.now()
   const items = await flashSales
-    .find({ active: true, stock: { $gt: 0 }, endsAt: { $gt: now } })
+    .find({ active: true, stock: { $gt: 0 }, ...activeEndsFilter(now) })
     .sort({ endsAt: 1 })
     .limit(10)
     .toArray()
@@ -716,7 +719,7 @@ async function showActiveList({ flashSales, reply }) {
       `Harga Flash Sale: *${formatPrice(item.salePrice)}*`,
       `Stok: ${item.stock}`,
       `Batas: ${getMaxPerUser(item)}x / user`,
-      `Sisa Waktu: ${formatRemaining(item.endsAt - now)}`,
+      `Sisa Waktu: ${formatRemaining(item.endsAt, now)}`,
       ...(item.description ? [`Info: _${item.description}_`] : []),
       ''
     ]),
@@ -738,7 +741,7 @@ async function showActiveList({ flashSales, reply }) {
               title: 'Promo Aktif',
               rows: items.map(item => ({
                 title: `${item.name} · ${formatPrice(item.salePrice)}`,
-                description: `Stok ${item.stock} · Sisa ${formatRemaining(item.endsAt - now)}`,
+                description: `Stok ${item.stock} · ${formatRemaining(item.endsAt, now)}`,
                 id: `fs:buy:${item.code}`
               }))
             }
@@ -756,14 +759,14 @@ async function showDetail({ code, flashSales, reply }) {
   const item = await flashSales.findOne({ code })
   if (!item) return reply({ text: `Item flash sale \`${code}\` tidak ditemukan.` })
 
-  const available = item.active && item.stock > 0 && item.endsAt > now
+  const available = item.active && item.stock > 0 && (item.endsAt == null || item.endsAt > now)
   const text = [
     `*${item.name}* (\`${item.code}\`)`,
     '────────────────',
     `Harga Normal: ~${formatPrice(item.normalPrice)}~`,
     `Harga Flash Sale: *${formatPrice(item.salePrice)}*`,
     `Stok Tersisa: ${item.stock}`,
-    `Status: ${available ? `Aktif (${formatRemaining(item.endsAt - now)})` : 'Tidak aktif / habis'}`,
+    `Status: ${available ? `Aktif (${formatRemaining(item.endsAt, now)})` : 'Tidak aktif / habis'}`,
     ...(item.description ? ['', item.description] : []),
     ...(available ? ['', `Ketik \`.fs beli ${item.code}\` untuk klaim.`] : [])
   ].join('\n')
