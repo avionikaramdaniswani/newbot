@@ -69,16 +69,62 @@ function lettering(font, text, x, y, size, fill) {
   }
 }
 
-export function rememberQuoteAuthor({ key, pushName }) {
+export function rememberQuoteAuthor({ key, pushName }, quoteAuthors) {
   const id = key?.id
   const chat = key?.remoteJid
-  if (!id || !chat || !pushName?.trim()) return
-  names.set(JSON.stringify([chat, id]), pushName.trim())
+  const cleanName = pushName?.trim()
+  if (!id || !chat || !cleanName) return
+  names.set(JSON.stringify([chat, id]), cleanName)
   if (names.size > 2000) names.delete(names.keys().next().value)
   const addresses = chat.endsWith('@g.us') ? [key.participant, key.participantAlt]
     : key.fromMe ? [] : [chat, key.remoteJidAlt]
-  for (const address of addresses.filter(Boolean)) authors.set(jidNormalizedUser(address), pushName.trim())
+  const toSave = []
+  for (const address of addresses.filter(Boolean)) {
+    const jid = jidNormalizedUser(address)
+    if (authors.get(jid) !== cleanName) toSave.push(jid)
+    authors.set(jid, cleanName)
+  }
   while (authors.size > 2000) authors.delete(authors.keys().next().value)
+  if (quoteAuthors && toSave.length) {
+    const now = Date.now()
+    quoteAuthors.bulkWrite(
+      toSave.map(jid => ({
+        updateOne: {
+          filter: { _id: jid },
+          update: { $set: { name: cleanName, updatedAt: now } },
+          upsert: true
+        }
+      })),
+      { ordered: false }
+    ).catch(() => {})
+  }
+}
+
+export function rememberQuoteContacts(contacts, quoteAuthors) {
+  if (!Array.isArray(contacts) || !contacts.length) return
+  const ops = []
+  const now = Date.now()
+  for (const contact of contacts) {
+    const cleanName = (contact.notify || contact.name || contact.verifiedName || '').trim()
+    if (!cleanName) continue
+    for (const raw of [contact.id, contact.lid, contact.phoneNumber].filter(Boolean)) {
+      const jid = jidNormalizedUser(raw)
+      if (authors.get(jid) !== cleanName) {
+        ops.push({
+          updateOne: {
+            filter: { _id: jid },
+            update: { $set: { name: cleanName, updatedAt: now } },
+            upsert: true
+          }
+        })
+      }
+      authors.set(jid, cleanName)
+    }
+  }
+  while (authors.size > 2000) authors.delete(authors.keys().next().value)
+  if (quoteAuthors && ops.length) {
+    quoteAuthors.bulkWrite(ops, { ordered: false }).catch(() => {})
+  }
 }
 
 export async function renderQuote(text, author, avatar) {
@@ -116,15 +162,17 @@ export async function renderQuote(text, author, avatar) {
   return addStickerMetadata(sticker)
 }
 
-export async function handleQuoteSticker({ socket, message, profiles, aliases, active }) {
+export async function handleQuoteSticker({ socket, message, profiles, aliases, quoteAuthors, active }) {
   const context = message.message?.extendedTextMessage?.contextInfo
   const quoted = context?.quotedMessage
   const command = message.message?.conversation ?? message.message?.extendedTextMessage?.text ?? ''
-  const ownText = command.trim().match(/^\.qc\s+([\s\S]+)$/i)?.[1]?.trim()
+  const trimmedCmd = command.trim()
+  const customName = quoted ? trimmedCmd.match(/^\.qc\s+-n\s+([\s\S]+)$/i)?.[1]?.trim() : undefined
+  const ownText = customName ? undefined : trimmedCmd.match(/^\.qc\s+([\s\S]+)$/i)?.[1]?.trim()
   const text = ownText || (quoted?.conversation ?? quoted?.extendedTextMessage?.text)?.trim()
   const jid = message.key.remoteJid
   if (!text) {
-    if (active()) await socket.sendMessage(jid, { text: 'Ketik .qc teks kamu atau balas pesan teks dengan .qc.' }, { quoted: message })
+    if (active()) await socket.sendMessage(jid, { text: 'Ketik .qc teks kamu atau balas pesan teks dengan .qc (atau .qc -n Nama).' }, { quoted: message })
     return
   }
   const isGroup = jid.endsWith('@g.us')
@@ -158,10 +206,13 @@ export async function handleQuoteSticker({ socket, message, profiles, aliases, a
   }
 
   const ids = [...idSet]
-  let author = (ownText ? message.pushName?.trim() : names.get(JSON.stringify([jid, context.stanzaId])))
+  let author = customName
+    || (ownText ? message.pushName?.trim() : names.get(JSON.stringify([jid, context.stanzaId])))
     || ids.map(id => authors.get(id)).find(Boolean)
-    || groupMember?.notify?.trim()
-    || groupMember?.name?.trim()
+  if (!author && quoteAuthors && ids.length) {
+    const cached = await quoteAuthors.findOne({ _id: { $in: ids } }).catch(() => null)
+    author = cached?.name?.trim()
+  }
   if (!author && profiles && ids.length) {
     const profile = await profiles.findOne({ _id: { $in: ids } }).catch(() => null)
     author = profile?.name?.trim()

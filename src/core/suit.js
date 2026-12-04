@@ -2,12 +2,45 @@ import { randomUUID } from 'node:crypto'
 import { jidNormalizedUser, normalizeMessageContent } from '@itsliaaa/baileys'
 
 const options = ['gunting', 'batu', 'kertas']
+const WIN_COIN = 20
+const TAX_RATE = 0.05
+const WIN_TAX = Math.round(WIN_COIN * TAX_RATE)
+const WIN_NET = WIN_COIN - WIN_TAX
+const LOSE_COIN = 8
 const addresses = (...ids) => ids.filter(Boolean).map(jidNormalizedUser)
 
-export function createSuit(socket, active) {
+export function createSuit(socket, active, { profiles, aliases } = {}) {
   const games = new Map()
   const send = (jid, content) => active() && socket.sendMessage(jid, content)
   const tag = id => '@' + id.split('@')[0]
+
+  async function resolveLid(ids) {
+    const direct = ids.find(id => id.endsWith('@lid'))
+    if (direct) return direct
+    const pn = ids.find(id => id.endsWith('@s.whatsapp.net'))
+    if (!pn) return
+    const fromAlias = aliases ? (await aliases.findOne({ _id: pn }).catch(() => null))?.lid : undefined
+    const mapped = fromAlias || await socket.signalRepository?.lidMapping?.getLIDForPN(pn).catch(() => undefined)
+    return mapped ? jidNormalizedUser(mapped) : undefined
+  }
+
+  async function adjustCoin(ids, delta) {
+    if (!profiles) return
+    const lid = await resolveLid(ids)
+    if (!lid) return
+    await profiles.findOneAndUpdate(
+      { _id: lid },
+      [{
+        $set: {
+          createdAt: { $ifNull: ['$createdAt', '$$NOW'] },
+          name: { $ifNull: ['$name', 'Pengguna WhatsApp'] },
+          saldo: { $ifNull: ['$saldo', 0] },
+          coin: { $add: [{ $ifNull: ['$coin', 0] }, delta] }
+        }
+      }],
+      { upsert: true }
+    ).catch(() => {})
+  }
   function close(game) {
     clearTimeout(game.timer)
     games.delete(game.chat)
@@ -115,10 +148,27 @@ export function createSuit(socket, active) {
     if (!first || !second) return send(chat, { text: '*Pilihan terkunci*\nKamu memilih *' + pick + '*. Menunggu lawan.' })
     close(game)
     const [a, b] = game.players.map(ids => ids[0])
-    const winner = options[(options.indexOf(first) + 2) % 3] === second ? a : b
+    if (first === second) {
+      return send(game.chat, {
+        text: ['*Hasil Suit*', '────────────────', tag(a) + ' · ' + first, tag(b) + ' · ' + second, '*Seri!* (0 coin)'].join('\n'),
+        mentions: [a, b]
+      })
+    }
+    const aWins = options[(options.indexOf(first) + 2) % 3] === second
+    const winner = aWins ? a : b
+    const loser = aWins ? b : a
+    const winnerIds = aWins ? game.players[0] : game.players[1]
+    const loserIds = aWins ? game.players[1] : game.players[0]
+    await Promise.all([adjustCoin(winnerIds, WIN_NET), adjustCoin(loserIds, -LOSE_COIN)])
     return send(game.chat, {
-      text: ['*Hasil Suit*', '────────────────', tag(a) + ' · ' + first, tag(b) + ' · ' + second,
-        first === second ? '*Seri!*' : '*Pemenang* · ' + tag(winner)].join('\n'),
+      text: [
+        '*Hasil Suit*',
+        '────────────────',
+        tag(a) + ' · ' + first,
+        tag(b) + ' · ' + second,
+        `*Pemenang* · ${tag(winner)} (+${WIN_NET} coin, tax 5%)`,
+        `*Kalah* · ${tag(loser)} (-${LOSE_COIN} coin)`
+      ].join('\n'),
       mentions: [a, b]
     })
   }

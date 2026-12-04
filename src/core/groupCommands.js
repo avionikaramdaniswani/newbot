@@ -48,29 +48,86 @@ export async function handleGroupCommand({ socket, message, command, active, own
   if (!active()) return
 
   if (name === 'menu') {
-    const rows = ['*Menu SeaBot*', '────────────────', '*Stiker*',
-      '.s / .sticker · foto atau video', '.qc [teks] · stiker kutipan',
-      '.meme atas | bawah', '.brat teks', '.bratvid teks', '.wm paket | pembuat',
-      '', '*Info*', '.profile', '.inviteinfo <link/kode>']
+    const rows = [
+      '*Menu SeaBot*',
+      '────────────────',
+      '╭─ *Shop & Ekonomi*',
+      '│ ▸ .fs → flash sale aktif',
+      '│ ▸ .kurs → kurs coin live',
+      '│ ▸ .convert <jml> → ke saldo',
+      '╰───────────────',
+      '',
+      '╭─ *Game*',
+      '│ ▸ .tebakbom → game 9 kotak',
+      ...(inGroup ? [
+        '│ ▸ .suit @tag → main suit',
+        '│ ▸ .spyfail → buat lobi',
+        '│ ▸ .joinspy → gabung lobi',
+        '│ ▸ .startspy → mulai game',
+        '│ ▸ .spyboard → papan skor'
+      ] : []),
+      '╰───────────────',
+      '',
+      '╭─ *Stiker*',
+      '│ ▸ .s / .sticker → stiker',
+      '│ ▸ .qc [teks] → kutipan',
+      '│ ▸ .meme a | b → meme',
+      '│ ▸ .brat teks → brat',
+      '│ ▸ .bratvid teks → brat vid',
+      '│ ▸ .wm pkg | author → wm',
+      '╰───────────────',
+      '',
+      '╭─ *Info*',
+      '│ ▸ .profile → saldo & coin',
+      '│ ▸ .inviteinfo → info link',
+      ...(inGroup ? ['│ ▸ .group → status grup'] : []),
+      '╰───────────────'
+    ]
     if (inGroup) {
-      rows.push('.group', '', '*Game grup*', '.spyfail · buat lobi', '.joinspy · gabung', '.startspy · mulai', '.spyboard · peringkat grup')
       const metadata = await socket.groupMetadata(chat).catch(() => null)
       const admin = metadata?.participants?.some(member =>
         ['admin', 'superadmin'].includes(member.admin) &&
         [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id => author.has(jidNormalizedUser(id))))
-      if (admin) rows.push('', '*Admin grup*', '.rvo · sakelar RVO', '.groupstory [caption]',
-        '.link / .resetlink', '.add <nomor> / .kick @anggota',
-        '.promote @anggota / .demote @admin', '.requests / .approve <nomor>',
-        '.setname / .setdesc / .setphoto / .delphoto / .setlabel',
-        '.close / .open / .lock / .unlock',
-        '.addmode admin|all · .approval on|off · .timer 24h|7d|90d|off')
+      if (admin) {
+        rows.push(
+          '',
+          '╭─ *Admin Grup*',
+          '│ ▸ .rvo → sakelar RVO',
+          '│ ▸ .groupstory → story grup',
+          '│ ▸ .link / .resetlink',
+          '│ ▸ .add / .kick',
+          '│ ▸ .promote / .demote',
+          '│ ▸ .requests / .approve',
+          '│ ▸ .setname / .setdesc',
+          '│ ▸ .setphoto / .delphoto',
+          '│ ▸ .setlabel → label grup',
+          '│ ▸ .close / .open',
+          '│ ▸ .lock / .unlock',
+          '│ ▸ .addmode admin|all',
+          '│ ▸ .approval on|off',
+          '│ ▸ .timer 24h|7d|90d|off',
+          '╰───────────────'
+        )
+      }
     }
     const owner = phoneJid(ownerNumber ?? '')
     const lid = [...author].find(id => id.endsWith('@lid'))
     const mapped = owner && lid && !author.has(owner)
       ? await socket.signalRepository?.lidMapping?.getPNForLID(lid).catch(() => undefined) : undefined
     if (owner && (author.has(owner) || jidNormalizedUser(mapped) === owner)) {
-      rows.push('', '*Owner bot*', ...(inGroup ? ['.leave'] : ['.grouplist', '.join <link/kode>', '.creategroup <nomor> <nama>']))
+      rows.push(
+        '',
+        '╭─ *Owner Bot*',
+        '│ ▸ .fs add/off/del/orders',
+        ...(inGroup
+          ? ['│ ▸ .leave → keluar grup']
+          : [
+              '│ ▸ .grouplist → daftar grup',
+              '│ ▸ .join <kode> → masuk grup',
+              '│ ▸ .creategroup <no> <nama>'
+            ]),
+        '╰───────────────'
+      )
     }
     return reply(rows.join('\n'))
   }

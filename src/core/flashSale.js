@@ -5,6 +5,7 @@ import { profileIdentity } from './profile.js'
 const rupiah = new Intl.NumberFormat('id-ID')
 const formatPrice = value => 'Rp' + rupiah.format(value)
 const CLAIM_TTL_MS = 5 * 60_000
+const getMaxPerUser = item => (Number.isInteger(item?.maxPerUser) && item.maxPerUser > 0 ? item.maxPerUser : 1)
 
 function phoneJid(value) {
   const digits = (value ?? '').replace(/^\+/, '')
@@ -126,6 +127,22 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     if (!cleanId || !cleanServer) return { error: 'User ID dan Server wajib diisi.' }
 
     const now = Date.now()
+    const currentItem = await flashSales.findOne({ code: claim.code, active: true, stock: { $gt: 0 }, endsAt: { $gt: now } })
+    if (!currentItem) {
+      removeClaim(token)
+      return { error: `Flash sale \`${claim.code}\` sudah habis atau berakhir.` }
+    }
+    const maxPerUser = getMaxPerUser(currentItem)
+    const usedCount = await flashSaleOrders.countDocuments({
+      code: claim.code,
+      status: { $in: ['pending', 'paid', 'done'] },
+      $or: [{ buyerLid: claim.lid }, { buyerJid: claim.buyer }]
+    })
+    if (usedCount >= maxPerUser) {
+      removeClaim(token)
+      return { error: `Batas klaim kamu untuk \`${claim.code}\` sudah tercapai (maksimal ${maxPerUser}x per user).` }
+    }
+
     const updated = await flashSales.findOneAndUpdate(
       { code: claim.code, active: true, stock: { $gt: 0 }, endsAt: { $gt: now } },
       { $inc: { stock: -1 } },
@@ -295,6 +312,16 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     if (!lid) {
       return reply({ text: 'Identitas WhatsApp belum terpetakan. Ketik `.profile` terlebih dahulu lalu coba lagi.' })
     }
+    const buyer = senderJid(message)
+    const maxPerUser = getMaxPerUser(item)
+    const usedCount = await flashSaleOrders.countDocuments({
+      code: item.code,
+      status: { $in: ['pending', 'paid', 'done'] },
+      $or: [{ buyerLid: lid }, { buyerJid: buyer }]
+    })
+    if (usedCount >= maxPerUser) {
+      return reply({ text: `Batas klaim kamu untuk \`${item.code}\` sudah tercapai (maksimal ${maxPerUser}x per user).` })
+    }
     const profile = await profiles.findOne({ _id: lid })
     const balance = profile?.saldo ?? 0
     if (balance < item.salePrice) {
@@ -307,7 +334,6 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
       })
     }
 
-    const buyer = senderJid(message)
     const buyerPhone = buyer.replace(/@s\.whatsapp\.net$/, '')
     const inGroup = chat.endsWith('@g.us')
     const userKey = buyer
@@ -330,9 +356,11 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     const publicUrl = resolvePublicUrl()
     const formUrl = /^https?:\/\//i.test(publicUrl) ? `${publicUrl}/fs-claim?token=${token}` : ''
     const promptLines = [
-      `*Form Klaim · ${item.name}*`,
+      '*Form Klaim*',
       '────────────────',
-      `Harga: *${formatPrice(item.salePrice)}* · Stok: ${item.stock}`,
+      `Item: *${item.name}*`,
+      `Harga: *${formatPrice(item.salePrice)}*`,
+      `Stok: ${item.stock}`,
       '',
       formUrl
         ? 'Klik tombol *Isi Form & Klaim* di bawah, atau langsung balas chat ini dengan *User ID* dan *Server*.'
@@ -463,7 +491,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
         lines.push(
           '',
           '*Perintah Owner*',
-          '.fs add <kode> | <nama> | <harga_normal> | <harga_fs> | <stok> | <durasi_menit> [| <deskripsi>]',
+          '.fs add <kode> | <nama> | <harga_normal> | <harga_fs> | <stok> | <durasi_menit> [| <maks_user>] [| <deskripsi>]',
           '.fs off <kode> · nonaktifkan item',
           '.fs del <kode> · hapus item',
           '.fs orders [kode] · lihat daftar klaim terbaru',
@@ -521,13 +549,13 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
           return reply({
             text: [
               'Format salah.',
-              'Gunakan: `.fs add <kode> | <nama> | <harga_normal> | <harga_fs> | <stok> | <durasi_menit> [| <deskripsi>]`',
-              'Contoh: `.fs add nitro | Nitro 1 Bulan | 150000 | 75000 | 5 | 60 | Garansi 30 hari`'
+              'Gunakan: `.fs add <kode> | <nama> | <harga_normal> | <harga_fs> | <stok> | <durasi_menit> [| <maks_user>] [| <deskripsi>]`',
+              'Contoh: `.fs add nitro | Nitro 1 Bulan | 150000 | 75000 | 5 | 60 | 1 | Garansi 30 hari`'
             ].join('\n')
           })
         }
 
-        const [rawCode, name, normalStr, saleStr, stockStr, durationStr, ...descParts] = parts
+        const [rawCode, name, normalStr, saleStr, stockStr, durationStr, ...extraParts] = parts
         const code = rawCode.toLowerCase()
         if (!/^[a-z0-9_-]{2,24}$/.test(code)) {
           return reply({ text: 'Kode item harus 2-24 karakter (huruf, angka, `-`, atau `_`).' })
@@ -537,7 +565,13 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
         const salePrice = Number(saleStr.replace(/\D/g, ''))
         const stock = Number.parseInt(stockStr, 10)
         const durationMinutes = Number.parseInt(durationStr, 10)
-        const description = descParts.join(' | ').trim()
+        let maxPerUser = 1
+        let descList = extraParts
+        if (extraParts.length && /^[1-9]\d*$/.test(extraParts[0])) {
+          maxPerUser = Number.parseInt(extraParts[0], 10)
+          descList = extraParts.slice(1)
+        }
+        const description = descList.join(' | ').trim()
 
         if (!name || !Number.isFinite(normalPrice) || normalPrice <= 0 || !Number.isFinite(salePrice) || salePrice <= 0) {
           return reply({ text: 'Nama, harga normal, dan harga flash sale harus valid.' })
@@ -561,6 +595,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
               salePrice,
               stock,
               initialStock: stock,
+              maxPerUser,
               description,
               active: true,
               createdAt: now,
@@ -578,6 +613,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
             `Produk: *${name}*`,
             `Harga: ~${formatPrice(normalPrice)}~ → *${formatPrice(salePrice)}*`,
             `Stok: ${stock}`,
+            `Maks/User: ${maxPerUser}x`,
             `Durasi: ${durationMinutes} menit`,
             ...(description ? [`Info: ${description}`] : [])
           ].join('\n')
@@ -610,10 +646,13 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
         const lines = [
           `*Daftar Klaim Flash Sale${code ? ` (${code})` : ''}*`,
           '────────────────',
-          ...orders.map((o, i) => {
-            const account = o.userId ? ` · ID: ${o.userId} (${o.server})` : ''
-            return `${i + 1}. \`${o.orderId}\` · *${o.itemName}* (${formatPrice(o.price)})${account} · ${o.buyerPhone} [${o.status}]`
-          })
+          ...orders.flatMap((o, i) => [
+            `*${i + 1}. \`${o.orderId}\`* [${o.status}]`,
+            `Item: ${o.itemName} (${formatPrice(o.price)})`,
+            ...(o.userId ? [`Akun: ${o.userId} (${o.server})`] : []),
+            `Pembeli: ${o.buyerPhone}`,
+            ''
+          ])
         ]
         return reply({ text: lines.join('\n') })
       }
@@ -640,13 +679,17 @@ async function showActiveList({ flashSales, reply }) {
   const lines = [
     '*FLASH SALE AKTIF*',
     '────────────────',
-    ...items.flatMap(item => [
-      `• *${item.name}* (\`${item.code}\`)`,
-      `  ~${formatPrice(item.normalPrice)}~ → *${formatPrice(item.salePrice)}*`,
-      `  Stok: ${item.stock} · Sisa waktu: ${formatRemaining(item.endsAt - now)}`,
-      ...(item.description ? [`  _${item.description}_`] : []),
+    ...items.flatMap((item, index) => [
+      `*${index + 1}. ${item.name}* (\`${item.code}\`)`,
+      `Harga Normal: ~${formatPrice(item.normalPrice)}~`,
+      `Harga Flash Sale: *${formatPrice(item.salePrice)}*`,
+      `Stok: ${item.stock}`,
+      `Batas: ${getMaxPerUser(item)}x / user`,
+      `Sisa Waktu: ${formatRemaining(item.endsAt - now)}`,
+      ...(item.description ? [`Info: _${item.description}_`] : []),
       ''
     ]),
+    '────────────────',
     'Ketik `.fs beli <kode>` untuk klaim.'
   ]
 

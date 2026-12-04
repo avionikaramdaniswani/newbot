@@ -13,7 +13,7 @@ import { showSpyStats } from './core/spyStats.js'
 import { handleGroupCommand, parseGroupCommand } from './core/groupCommands.js'
 import { handleSticker } from './core/sticker.js'
 import { handleStickerExtra } from './core/stickerExtras.js'
-import { handleQuoteSticker, rememberQuoteAuthor } from './core/quoteSticker.js'
+import { handleQuoteSticker, rememberQuoteAuthor, rememberQuoteContacts } from './core/quoteSticker.js'
 import { createFlashSale } from './core/flashSale.js'
 import { createCoinMarket } from './core/coinMarket.js'
 import { createTebakBom } from './core/tebakBom.js'
@@ -38,6 +38,7 @@ const groups = db.collection('groups')
 const session = db.collection('wa_session_android_test')
 const profiles = db.collection('profiles')
 const aliases = db.collection('profile_aliases')
+const quoteAuthors = db.collection('quote_authors')
 const flashSales = db.collection('flash_sales')
 const flashSaleOrders = db.collection('flash_sale_orders')
 const settings = db.collection('settings')
@@ -243,13 +244,15 @@ app.post('/flash-sale/add', async (request, reply) => {
   const salePrice = Number(request.body?.salePrice)
   const stock = Number.parseInt(String(request.body?.stock ?? ''), 10)
   const durationMinutes = Number.parseInt(String(request.body?.durationMinutes ?? ''), 10)
+  const maxPerUser = Number.parseInt(String(request.body?.maxPerUser ?? '1'), 10)
   const description = String(request.body?.description ?? '').trim()
   if (
     !/^[a-z0-9_-]{2,24}$/.test(code) || !name ||
     !Number.isFinite(normalPrice) || normalPrice <= 0 ||
     !Number.isFinite(salePrice) || salePrice <= 0 ||
     !Number.isInteger(stock) || stock <= 0 ||
-    !Number.isInteger(durationMinutes) || durationMinutes <= 0
+    !Number.isInteger(durationMinutes) || durationMinutes <= 0 ||
+    !Number.isInteger(maxPerUser) || maxPerUser <= 0
   ) {
     return reply.redirect('/?view=flashsale&fs=invalid')
   }
@@ -259,7 +262,7 @@ app.post('/flash-sale/add', async (request, reply) => {
     {
       $set: {
         code, name, normalPrice, salePrice, stock, initialStock: stock,
-        description, active: true, createdAt: now, endsAt: now + durationMinutes * 60_000
+        maxPerUser, description, active: true, createdAt: now, endsAt: now + durationMinutes * 60_000
       }
     },
     { upsert: true }
@@ -356,7 +359,7 @@ async function start() {
     })
     socket = sock
     const spyfail = createSpyfail(sock, () => socket === sock && !stopping, log, { profiles, aliases, results: spyResults })
-    const suit = createSuit(sock, () => socket === sock && !stopping)
+    const suit = createSuit(sock, () => socket === sock && !stopping, { profiles, aliases })
     const rvoQueue = new Map()
     let requested = false
     sock.ev.on('creds.update', () => {
@@ -365,6 +368,8 @@ async function start() {
         sock.end(new Error('Penyimpanan sesi gagal'))
       })
     })
+    sock.ev.on('contacts.upsert', list => rememberQuoteContacts(list, quoteAuthors))
+    sock.ev.on('contacts.update', list => rememberQuoteContacts(list, quoteAuthors))
     sock.ev.on('messages.upsert', ({ type, messages }) => {
       if (socket !== sock || stopping) return
       for (const message of messages) {
@@ -373,7 +378,7 @@ async function start() {
           spyfail(message).catch(() => log.warn('Gagal memproses pesan Spyfail'))
         }
       }
-      for (const message of messages) rememberQuoteAuthor(message)
+      for (const message of messages) rememberQuoteAuthor(message, quoteAuthors)
       for (const message of messages) {
         if (!message.key?.remoteJid?.endsWith('@g.us')) continue
         log.info({
@@ -437,7 +442,7 @@ async function start() {
             seen.add(id)
             if (seen.size > 5000) seen.delete(seen.values().next().value)
             const handler = extra ? handleStickerExtra : quoteCommand ? handleQuoteSticker : handleSticker
-            handler({ socket: sock, message, command: extra, profiles, aliases, active: () => socket === sock && !stopping })
+            handler({ socket: sock, message, command: extra, profiles, aliases, quoteAuthors, active: () => socket === sock && !stopping })
               .catch(() => log.warn('Gagal membalas perintah stiker'))
             continue
           }

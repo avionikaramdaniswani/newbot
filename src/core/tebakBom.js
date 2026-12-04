@@ -2,10 +2,10 @@ import { randomBytes } from 'node:crypto'
 import { normalizeMessageContent } from '@itsliaaa/baileys'
 import { profileIdentity } from './profile.js'
 
-const BOMBS_COUNT = 4
+const BOMBS_COUNT = 2
 const SAFE_COUNT = 9 - BOMBS_COUNT
 const PENALTY = 30
-const REWARDS = [10, 25, 45, 80, 125]
+const REWARDS = [5, 15, 30, 50, 75, 100, 125]
 const TURN_TIMEOUT_MS = 45_000
 const COOLDOWN_MS = 5_000
 
@@ -168,12 +168,12 @@ export function createTebakBom({ profiles, aliases }) {
 
       return reply({
         text: [
-          '*Tebak Bom (9 Kotak · 4 Bom)*',
+          `*Tebak Bom (9 Kotak · ${BOMBS_COUNT} Bom)*`,
           '────────────────',
           renderGrid(game),
           '',
           `Balas dengan angka *1–9* untuk membuka kotak.`,
-          `Hadiah: 10 → 25 → 45 → 80 → *125 coin*`,
+          `Hadiah: 5 → 15 → 30 → 50 → 75 → 100 → *125 coin*`,
           `Kena bom: *-${PENALTY} coin* (bisa minus)`
         ].join('\n')
       })
@@ -241,7 +241,7 @@ export function createTebakBom({ profiles, aliases }) {
           '────────────────',
           renderGrid(game, true),
           '',
-          'Semua 5 kotak aman berhasil dibuka!',
+          `Semua ${SAFE_COUNT} kotak aman berhasil dibuka!`,
           `Hadiah Maksimal: *+${currentReward} coin*`,
           `Coin sekarang: *${rupiah.format(newCoin)} coin*`
         ].join('\n')
