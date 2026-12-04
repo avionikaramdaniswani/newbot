@@ -53,6 +53,7 @@ export async function handleGroupCommand({ socket, message, command, active, own
       '────────────────',
       '╭─ *Shop & Ekonomi*',
       '│ ▸ .fs → flash sale aktif',
+      '│ ▸ .daily → klaim coin 12j',
       '│ ▸ .kurs → kurs coin live',
       '│ ▸ .convert <jml> → ke saldo',
       '╰───────────────',

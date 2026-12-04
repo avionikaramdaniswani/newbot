@@ -72,17 +72,32 @@ function senderJid(message) {
   return jidNormalizedUser(raw)
 }
 
-function parseUserServer(text) {
-  const labeled = text.match(/(?:user\s*id|id)\s*[:=\s]\s*([a-z0-9_-]{3,32})[\s,|/;\n]+(?:server|zone)\s*[:=\s]\s*([a-z0-9_-]{1,20})/i)
-  if (labeled) return { userId: labeled[1], server: labeled[2] }
+function getFormFields(item) {
+  if (Array.isArray(item?.formFields)) return item.formFields
+  return ['User ID', 'Server']
+}
 
-  const paren = text.match(/^([a-z0-9_-]{3,32})\s*\(\s*([a-z0-9_-]{1,20})\s*\)$/i)
-  if (paren) return { userId: paren[1], server: paren[2] }
-
-  const plain = text.match(/^([a-z0-9_-]{3,32})[\s,|/;\n]+([a-z0-9_-]{1,20})$/i)
-  if (plain) return { userId: plain[1], server: plain[2] }
-
+function parseFormReply(text, fields) {
+  if (!fields.length) return []
+  const trimmed = text.trim()
+  if (!trimmed) return null
+  if (fields.length === 1) return [trimmed]
+  const byPipeOrLine = trimmed.split(/\s*(?:\||\r?\n)\s*/).map(s => s.trim()).filter(Boolean)
+  if (byPipeOrLine.length >= fields.length) return byPipeOrLine.slice(0, fields.length)
+  if (fields.length === 2) {
+    const paren = trimmed.match(/^(.+?)\s*\(\s*([^)]+)\s*\)$/)
+    if (paren) return [paren[1].trim(), paren[2].trim()]
+    const bySpace = trimmed.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean)
+    if (bySpace.length >= 2) return [bySpace[0], bySpace.slice(1).join(' ')]
+  }
   return null
+}
+
+function formatOrderFields(order) {
+  const entries = Array.isArray(order?.formData) && order.formData.length
+    ? order.formData
+    : (order?.userId ? [{ label: 'User ID', value: order.userId }, { label: 'Server', value: order.server || '-' }] : [])
+  return entries.map(f => `${f.label}: \`${f.value}\``)
 }
 
 export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases, getOwnerNumber, getPublicUrl }) {
@@ -118,13 +133,15 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     return { claim, item }
   }
 
-  async function completeClaim({ token, userId, server, socket, active, quoted }) {
+  async function completeClaim({ token, formValues = [], socket, active, quoted }) {
     const claim = getValidClaim(token)
     if (!claim) return { error: 'Sesi klaim sudah berakhir. Ulangi dengan `.fs beli <kode>`.' }
 
-    const cleanId = String(userId ?? '').trim()
-    const cleanServer = String(server ?? '').trim()
-    if (!cleanId || !cleanServer) return { error: 'User ID dan Server wajib diisi.' }
+    const fields = Array.isArray(claim.fields) ? claim.fields : []
+    const cleanValues = fields.map((_, i) => String(formValues[i] ?? '').trim())
+    if (fields.length && cleanValues.some(v => !v)) {
+      return { error: `Semua kolom wajib diisi (${fields.join(', ')}).` }
+    }
 
     const now = Date.now()
     const currentItem = await flashSales.findOne({ code: claim.code, active: true, stock: { $gt: 0 }, endsAt: { $gt: now } })
@@ -164,14 +181,14 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
       return { error: `Saldo tidak mencukupi. Dibutuhkan *${formatPrice(updated.salePrice)}*.` }
     }
 
+    const formData = fields.map((label, i) => ({ label, value: cleanValues[i] }))
     const orderId = 'FS-' + randomBytes(3).toString('hex').toUpperCase()
     const order = {
       orderId,
       code: updated.code,
       itemName: updated.name,
       price: updated.salePrice,
-      userId: cleanId,
-      server: cleanServer,
+      formData,
       buyerJid: claim.buyer,
       buyerPhone: claim.buyerPhone,
       buyerLid: claim.lid,
@@ -200,8 +217,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
             `ID Order: \`${order.orderId}\``,
             `Item: *${order.itemName}*`,
             `Harga: *${formatPrice(order.price)}*`,
-            `User ID: \`${order.userId}\``,
-            `Server: \`${order.server}\``,
+            ...formatOrderFields(order),
             `Sisa Saldo: *${formatPrice(paidProfile.saldo)}*`,
             `Sisa Stok: ${updated.stock}`,
             '',
@@ -226,8 +242,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
           `ID Order: \`${order.orderId}\``,
           `Item: *${order.itemName}* (\`${order.code}\`)`,
           `Harga: *${formatPrice(order.price)}*`,
-          `User ID: \`${order.userId}\``,
-          `Server: \`${order.server}\``,
+          ...formatOrderFields(order),
           `Pembeli: @${claim.buyer.split('@')[0]} (+${order.buyerPhone})`,
           `Sisa Stok: ${updated.stock}`,
           '',
@@ -282,7 +297,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
             '────────────────',
             `ID Order: \`${order.orderId}\``,
             `Item: *${order.itemName}*`,
-            ...(order.userId ? [`User ID: \`${order.userId}\``, `Server: \`${order.server}\``] : []),
+            ...formatOrderFields(order),
             '',
             'Pesanan kamu sudah selesai dan masuk, silakan dicek ya!'
           ].join('\n')
@@ -340,6 +355,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     const oldToken = byUserKey.get(userKey)
     if (oldToken) removeClaim(oldToken)
 
+    const fields = getFormFields(item)
     const token = randomBytes(12).toString('hex')
     pendingClaims.set(token, {
       token,
@@ -348,13 +364,26 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
       buyer,
       buyerPhone,
       lid,
+      fields,
       userKey,
       expiresAt: now + CLAIM_TTL_MS
     })
+
+    if (!fields.length) {
+      const result = await completeClaim({ token, formValues: [], socket, active, quoted: message })
+      if (result.error) return reply({ text: result.error })
+      if (inGroup) {
+        return reply({ text: `@${buyer.split('@')[0]} klaim *${item.name}* berhasil! Bukti order dikirim ke DM.`, mentions: [buyer] })
+      }
+      return
+    }
+
     byUserKey.set(userKey, token)
 
     const publicUrl = resolvePublicUrl()
     const formUrl = /^https?:\/\//i.test(publicUrl) ? `${publicUrl}/fs-claim?token=${token}` : ''
+    const fieldLabels = fields.map(f => `*${f}*`).join(' dan ')
+    const exampleText = fields.length === 1 ? '`contoh_isian`' : '`' + fields.map((_, i) => `data${i + 1}`).join(' | ') + '`'
     const promptLines = [
       '*Form Klaim*',
       '────────────────',
@@ -363,10 +392,10 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
       `Stok: ${item.stock}`,
       '',
       formUrl
-        ? 'Klik tombol *Isi Form & Klaim* di bawah, atau langsung balas chat ini dengan *User ID* dan *Server*.'
-        : 'Balas pesan ini dengan *User ID* dan *Server* kamu (berlaku 5 menit).',
+        ? `Klik tombol *Isi Form & Klaim* di bawah, atau langsung balas chat ini dengan ${fieldLabels}.`
+        : `Balas pesan ini dengan ${fieldLabels} kamu (berlaku 5 menit).`,
       'Contoh format chat:',
-      '`12345678 1234`'
+      exampleText
     ]
     const promptText = promptLines.join('\n')
 
@@ -451,15 +480,17 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     if (!isCommand) {
       if (!text || text.startsWith('.')) return
       const pendingToken = byUserKey.get(userKey)
-      if (!pendingToken || !getValidClaim(pendingToken)) return
-      const parsed = parseUserServer(text)
+      const activeClaim = pendingToken && getValidClaim(pendingToken)
+      if (!activeClaim) return
+      const fields = Array.isArray(activeClaim.fields) ? activeClaim.fields : []
+      const parsed = parseFormReply(text, fields)
       if (!parsed) {
-        return reply({ text: 'Format belum terbaca. Kirim *User ID* dan *Server* dipisah spasi, contoh: `12345678 1234` (atau ketik `.fs batal`).' })
+        const example = fields.length === 1 ? '`contoh_isian`' : '`' + fields.map((_, i) => `data${i + 1}`).join(' | ') + '`'
+        return reply({ text: `Format belum terbaca. Kirim ${fields.map(f => `*${f}*`).join(' | ')}, contoh: ${example} (atau ketik \`.fs batal\`).` })
       }
       const result = await completeClaim({
         token: pendingToken,
-        userId: parsed.userId,
-        server: parsed.server,
+        formValues: parsed,
         socket,
         active,
         quoted: message
@@ -649,7 +680,7 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
           ...orders.flatMap((o, i) => [
             `*${i + 1}. \`${o.orderId}\`* [${o.status}]`,
             `Item: ${o.itemName} (${formatPrice(o.price)})`,
-            ...(o.userId ? [`Akun: ${o.userId} (${o.server})`] : []),
+            ...formatOrderFields(o),
             `Pembeli: ${o.buyerPhone}`,
             ''
           ])

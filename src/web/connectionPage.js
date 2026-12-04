@@ -64,8 +64,10 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
     const statusLabel = !item.active ? 'Nonaktif' : item.stock <= 0 ? 'Habis' : expired ? 'Berakhir' : 'Aktif'
     const isLive = item.active && item.stock > 0 && !expired
     const minsLeft = Math.max(1, Math.ceil((item.endsAt - now) / 60000))
+    const fieldsList = Array.isArray(item.formFields) ? item.formFields : ['User ID', 'Server']
+    const fieldsStr = fieldsList.join(', ')
     return `<tr data-search="${escape((item.code + ' ' + item.name + ' ' + (item.description || '')).toLowerCase())}">
-      <td><div class="cell-main"><strong>${escape(item.name)}</strong><code class="mono-tag">${escape(item.code)}</code></div>${item.description ? `<div class="cell-sub">${escape(item.description)}</div>` : ''}</td>
+      <td><div class="cell-main"><strong>${escape(item.name)}</strong><code class="mono-tag">${escape(item.code)}</code></div><div class="cell-sub">Form: ${fieldsStr ? escape(fieldsStr) : 'Tanpa form'}${item.description ? ' · ' + escape(item.description) : ''}</div></td>
       <td class="num"><span class="strike">Rp${rupiah.format(item.normalPrice)}</span> <strong>Rp${rupiah.format(item.salePrice)}</strong></td>
       <td class="num">${item.stock}<div class="cell-sub">Maks ${item.maxPerUser ?? 1}x/user</div></td>
       <td><span class="pill ${isLive ? 'pill-ok' : 'pill-muted'}">${statusLabel}</span>${isLive ? `<div class="cell-sub">${minsLeft}m lagi</div>` : ''}</td>
@@ -78,6 +80,7 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
           data-stock="${item.stock}"
           data-duration="${minsLeft}"
           data-maxuser="${item.maxPerUser ?? 1}"
+          data-fields="${escape(fieldsStr)}"
           data-desc="${escape(item.description ?? '')}">Edit</button>
         <form method="POST" action="/flash-sale/toggle"><input type="hidden" name="code" value="${escape(item.code)}"><input type="hidden" name="active" value="${item.active ? '0' : '1'}"><button type="submit" class="btn btn-ghost btn-xs">${item.active ? 'Matikan' : 'Aktifkan'}</button></form>
         <button type="button" class="btn btn-danger-ghost btn-xs js-fs-del" data-code="${escape(item.code)}" data-name="${escape(item.name)}">Hapus</button>
@@ -87,15 +90,19 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
 
   const fsOrderRows = fsOrders.map(order => {
     const isFinal = order.status === 'done' || order.status === 'cancelled'
-    const formCell = order.userId
-      ? `<div class="cell-main"><code class="mono-tag">ID: ${escape(order.userId)}</code><code class="mono-tag">Server: ${escape(order.server || '-')}</code></div>`
+    const formEntries = Array.isArray(order.formData) && order.formData.length
+      ? order.formData
+      : (order.userId ? [{ label: 'User ID', value: order.userId }, { label: 'Server', value: order.server || '-' }] : [])
+    const formCell = formEntries.length
+      ? `<div class="cell-main">${formEntries.map(f => `<code class="mono-tag">${escape(f.label)}: ${escape(f.value)}</code>`).join('')}</div>`
       : '<span class="muted">—</span>'
+    const formSearch = formEntries.map(f => f.value).join(' ')
     const actionCell = isFinal
       ? `<span class="muted" style="font-size:12px">Terkunci</span><button type="button" class="btn btn-danger-ghost btn-xs js-fs-order-del" data-order-id="${escape(order.orderId)}">Hapus</button>`
       : `<form method="POST" action="/flash-sale/order-status"><input type="hidden" name="orderId" value="${escape(order.orderId)}"><input type="hidden" name="status" value="done"><button type="submit" class="btn btn-ghost btn-xs">Selesai</button></form>
          <form method="POST" action="/flash-sale/order-status"><input type="hidden" name="orderId" value="${escape(order.orderId)}"><input type="hidden" name="status" value="cancelled"><button type="submit" class="btn btn-danger-ghost btn-xs">Batal</button></form>
          <button type="button" class="btn btn-danger-ghost btn-xs js-fs-order-del" data-order-id="${escape(order.orderId)}">Hapus</button>`
-    return `<tr data-search="${escape((order.orderId + ' ' + order.itemName + ' ' + order.code + ' ' + order.buyerPhone + ' ' + (order.userId || '') + ' ' + (order.server || '')).toLowerCase())}">
+    return `<tr data-search="${escape((order.orderId + ' ' + order.itemName + ' ' + order.code + ' ' + order.buyerPhone + ' ' + formSearch).toLowerCase())}">
       <td><code class="mono-tag">${escape(order.orderId)}</code><div class="cell-sub">${formatTime.format(order.createdAt)} WIB</div></td>
       <td><strong>${escape(order.itemName)}</strong><div class="cell-sub">Rp${rupiah.format(order.price)} · ${escape(order.code)}</div></td>
       <td>${escape(order.buyerPhone)}</td>
@@ -319,6 +326,7 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
           <div><label for="fs-duration">Durasi (menit)</label><input id="fs-duration" name="durationMinutes" type="number" min="1" placeholder="60" required></div>
           <div><label for="fs-maxuser">Maks Klaim / User</label><input id="fs-maxuser" name="maxPerUser" type="number" min="1" value="1" required></div>
           <div><label for="fs-desc">Deskripsi (opsional)</label><input id="fs-desc" name="description" type="text" placeholder="Garansi full 30 hari"></div>
+          <div class="full"><label for="fs-fields">Kolom Form (pisahkan dengan koma, kosongkan jika tanpa form)</label><input id="fs-fields" name="formFields" type="text" placeholder="User ID, Server" value="User ID, Server"></div>
           <div class="full modal-foot">
             <button type="button" class="btn btn-ghost" id="fsModalCancel">Batal</button>
             <button type="submit" class="btn btn-primary" id="fsSubmitBtn">Simpan Item</button>
@@ -578,6 +586,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
       const stockInput = document.getElementById('fs-stock');
       const durationInput = document.getElementById('fs-duration');
       const maxUserInput = document.getElementById('fs-maxuser');
+      const fieldsInput = document.getElementById('fs-fields');
       const descInput = document.getElementById('fs-desc');
       const titleEl = document.getElementById('fsModalTitle');
       const submitBtn = document.getElementById('fsSubmitBtn');
@@ -592,6 +601,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
         document.getElementById('fsForm').reset();
         codeInput.readOnly = false;
         maxUserInput.value = '1';
+        fieldsInput.value = 'User ID, Server';
         titleEl.textContent = 'Tambah Item Flash Sale';
         submitBtn.textContent = 'Simpan Item';
         fsModal.hidden = false;
@@ -607,6 +617,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
         stockInput.value = btn.dataset.stock || '';
         durationInput.value = btn.dataset.duration || '';
         maxUserInput.value = btn.dataset.maxuser || '1';
+        fieldsInput.value = btn.dataset.fields ?? '';
         descInput.value = btn.dataset.desc || '';
         titleEl.textContent = 'Edit Item (' + codeInput.value + ')';
         submitBtn.textContent = 'Update Item';

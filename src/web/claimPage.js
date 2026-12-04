@@ -4,6 +4,9 @@ const escape = value => String(value ?? '').replace(/[&<>"]/g, char => ({ '&': '
 export function claimPage({ token, item, order, error }) {
   let body = ''
   if (order) {
+    const formEntries = Array.isArray(order.formData) && order.formData.length
+      ? order.formData
+      : (order.userId ? [{ label: 'User ID', value: order.userId }, { label: 'Server', value: order.server || '-' }] : [])
     body = `<section class="panel">
       <div class="panel-head">
         <div>
@@ -17,8 +20,7 @@ export function claimPage({ token, item, order, error }) {
           <div><span>ID Order</span><code class="mono-tag">${escape(order.orderId)}</code></div>
           <div><span>Item</span><strong>${escape(order.itemName)}</strong></div>
           <div><span>Harga</span><strong class="num">Rp${rupiah.format(order.price)}</strong></div>
-          <div><span>User ID</span><code class="mono-tag">${escape(order.userId)}</code></div>
-          <div><span>Server</span><code class="mono-tag">${escape(order.server)}</code></div>
+          ${formEntries.map(f => `<div><span>${escape(f.label)}</span><code class="mono-tag">${escape(f.value)}</code></div>`).join('')}
         </div>
         <p class="hint">Kamu boleh menutup halaman ini dan kembali ke WhatsApp.</p>
       </div>
@@ -37,6 +39,12 @@ export function claimPage({ token, item, order, error }) {
       </div>
     </section>`
   } else {
+    const fields = Array.isArray(item.formFields) ? item.formFields : ['User ID', 'Server']
+    const inputsHtml = fields.map((label, i) => `
+      <div>
+        <label for="f-${i}">${escape(label)}</label>
+        <input id="f-${i}" name="field_${i}" type="text" placeholder="Masukkan ${escape(label)}" required ${i === 0 ? 'autofocus' : ''}>
+      </div>`).join('')
     body = `<section class="panel">
       <div class="panel-head">
         <div>
@@ -52,14 +60,7 @@ export function claimPage({ token, item, order, error }) {
         </div>
         <form class="form-stack" method="POST" action="/fs-claim">
           <input type="hidden" name="token" value="${escape(token)}">
-          <div>
-            <label for="userId">User ID</label>
-            <input id="userId" name="userId" type="text" placeholder="Contoh: 12345678" required autofocus>
-          </div>
-          <div>
-            <label for="server">Server</label>
-            <input id="server" name="server" type="text" placeholder="Contoh: 1234" required>
-          </div>
+          ${inputsHtml}
           <button type="submit" class="btn btn-primary">Klaim Sekarang</button>
         </form>
       </div>
