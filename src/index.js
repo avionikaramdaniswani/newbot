@@ -480,5 +480,6 @@ const savedSettings = await settings.findOne({ _id: 'bot_settings' }).catch(() =
 if (savedSettings?.ownerNumber) ownerNumber = savedSettings.ownerNumber
 if (savedSettings?.publicUrl) publicUrl = savedSettings.publicUrl
 await coinMarket.init()
-await app.listen({ port: Number(process.env.PORT || 3000), host: process.env.DYNO ? '0.0.0.0' : '127.0.0.1' })
+const host = process.env.HOST || (process.env.DYNO || process.env.PORT || process.platform === 'linux' ? '0.0.0.0' : '127.0.0.1')
+await app.listen({ port: Number(process.env.PORT || 3000), host })
 await start()
