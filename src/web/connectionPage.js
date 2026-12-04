@@ -24,7 +24,7 @@ const icons = {
 const iconSvg = (name, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? ''}</svg>`
 
-export function connectionPage({ status, image, code, view, activity, ownerNumber = '', publicUrl = '', saved, flashSalesData, groupsData, coinMarket }) {
+export function connectionPage({ status, image, code, view, activity, ownerNumber = '', publicUrl = '', saved, flashSalesData, groupsData, usersData, coinMarket }) {
   const page = Object.hasOwn(pages, view) ? view : 'dashboard'
   const [title, description] = pages[page]
   const online = status === 'Terhubung'
@@ -128,6 +128,30 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
     </tr>`
   }).join('')
 
+  const usrNotices = {
+    updated: '<div class="alert alert-ok">Data pengguna berhasil diperbarui.</div>',
+    deleted: '<div class="alert alert-ok">Pengguna berhasil dihapus.</div>',
+    invalid: '<div class="alert alert-err">Data tidak valid. Nama wajib diisi, saldo minimal 0, dan coin berupa angka bulat.</div>'
+  }
+  const usrItems = usersData?.items ?? []
+  const usrNotice = usrNotices[usersData?.notice] ?? ''
+  const usrRows = usrItems.map(u => `<tr data-search="${escape((u.name + ' ' + u.phone + ' ' + u.lid).toLowerCase())}">
+    <td><strong>${escape(u.name)}</strong><div class="cell-sub"><code class="mono-tag">${escape(u.lid)}</code></div></td>
+    <td class="num">${u.phone ? '+' + escape(u.phone) : '<span class="muted">—</span>'}</td>
+    <td class="num"><strong>Rp${rupiah.format(u.saldo)}</strong></td>
+    <td class="num">${rupiah.format(u.coin)} coin</td>
+    <td class="actions-cell">
+      <button type="button" class="btn btn-ghost btn-xs js-usr-edit"
+        data-lid="${escape(u.lid)}"
+        data-name="${escape(u.name)}"
+        data-saldo="${u.saldo}"
+        data-coin="${u.coin}">Edit</button>
+      <button type="button" class="btn btn-danger-ghost btn-xs js-usr-del"
+        data-lid="${escape(u.lid)}"
+        data-name="${escape(u.name)}">Hapus</button>
+    </td>
+  </tr>`).join('')
+
   const logRows = activity.events.map(({ time, name, sender, group, preview }) =>
     `<div class="feed-row">
       <div class="feed-meta">
@@ -208,7 +232,51 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
         </form>
       </div>
     </div>`,
-    pengguna: '<section class="panel"><div class="panel-head"><div><h2>Daftar Pengguna</h2><p>Data pengguna tersimpan di MongoDB (<code>profiles</code>).</p></div></div><div class="empty">Tabel pencarian pengguna tersedia setelah modul direktori diaktifkan.</div></section>',
+    pengguna: `${usrNotice}
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Daftar Pengguna</h2><p>Kelola nama, saldo, dan coin pengguna dari MongoDB.</p></div>
+        <div class="head-actions">
+          <input type="search" class="search-input" id="usrSearch" placeholder="Cari nama, nomor, atau ID..." aria-label="Cari pengguna">
+          <span class="mono-tag">${usrItems.length} pengguna</span>
+        </div>
+      </div>
+      ${usrRows ? `<div class="table-wrap"><table id="usrTable"><thead><tr><th>Pengguna</th><th>Nomor</th><th class="num">Saldo</th><th class="num">Coin</th><th></th></tr></thead><tbody>${usrRows}</tbody></table></div>` : '<div class="empty">Belum ada pengguna yang terdaftar (`.profile`).</div>'}
+    </section>
+    <div class="modal-backdrop" id="usrModal" hidden>
+      <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="usrModalTitle">
+        <div class="modal-head">
+          <h3 id="usrModalTitle">Edit Pengguna</h3>
+          <button type="button" class="icon-btn" id="usrModalClose" aria-label="Tutup modal">&times;</button>
+        </div>
+        <form class="form-stack modal-body" method="POST" action="/users/edit">
+          <input type="hidden" name="lid" id="usr-lid">
+          <div><label for="usr-name">Nama</label><input id="usr-name" name="name" type="text" maxlength="80" required></div>
+          <div><label for="usr-saldo">Saldo (Rp)</label><input id="usr-saldo" name="saldo" type="number" min="0" required></div>
+          <div><label for="usr-coin">Coin</label><input id="usr-coin" name="coin" type="number" required></div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-ghost" id="usrModalCancel">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="usrDeleteModal" hidden>
+      <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="usrDelTitle">
+        <div class="modal-head">
+          <h3 id="usrDelTitle">Hapus Pengguna?</h3>
+          <button type="button" class="icon-btn" id="usrDelClose" aria-label="Tutup modal">&times;</button>
+        </div>
+        <form class="modal-body" method="POST" action="/users/delete">
+          <input type="hidden" name="lid" id="usrDelLid">
+          <p class="muted" id="usrDelText">Apakah Anda yakin ingin menghapus pengguna ini?</p>
+          <div class="modal-foot" style="margin-top:16px">
+            <button type="button" class="btn btn-ghost" id="usrDelCancel">Batal</button>
+            <button type="submit" class="btn btn-danger">Ya, Hapus</button>
+          </div>
+        </form>
+      </div>
+    </div>`,
 
     flashsale: `${fsNotice}
     <section class="panel">
@@ -588,6 +656,59 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
       document.getElementById('grpLeaveCancel')?.addEventListener('click', closeLeave);
       grpLeaveModal.addEventListener('click', e => { if (e.target === grpLeaveModal) closeLeave(); });
       document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLeave(); });
+    }
+
+    const usrSearch = document.getElementById('usrSearch');
+    const usrTable = document.getElementById('usrTable');
+    if (usrSearch && usrTable) {
+      usrSearch.addEventListener('input', () => {
+        const q = usrSearch.value.trim().toLowerCase();
+        usrTable.querySelectorAll('tbody tr').forEach(row => {
+          row.style.display = !q || (row.dataset.search || '').includes(q) ? '' : 'none';
+        });
+      });
+    }
+    const usrModal = document.getElementById('usrModal');
+    const usrDeleteModal = document.getElementById('usrDeleteModal');
+    if (usrModal || usrDeleteModal) {
+      const closeUsrModals = () => {
+        if (usrModal) usrModal.hidden = true;
+        if (usrDeleteModal) usrDeleteModal.hidden = true;
+      };
+      if (usrModal) {
+        const lidIn = document.getElementById('usr-lid');
+        const nameIn = document.getElementById('usr-name');
+        const saldoIn = document.getElementById('usr-saldo');
+        const coinIn = document.getElementById('usr-coin');
+        document.querySelectorAll('.js-usr-edit').forEach(btn => {
+          btn.addEventListener('click', () => {
+            lidIn.value = btn.dataset.lid || '';
+            nameIn.value = btn.dataset.name || '';
+            saldoIn.value = btn.dataset.saldo || '0';
+            coinIn.value = btn.dataset.coin || '0';
+            usrModal.hidden = false;
+            nameIn.focus();
+          });
+        });
+        document.getElementById('usrModalClose')?.addEventListener('click', closeUsrModals);
+        document.getElementById('usrModalCancel')?.addEventListener('click', closeUsrModals);
+        usrModal.addEventListener('click', e => { if (e.target === usrModal) closeUsrModals(); });
+      }
+      if (usrDeleteModal) {
+        const delLid = document.getElementById('usrDelLid');
+        const delText = document.getElementById('usrDelText');
+        document.querySelectorAll('.js-usr-del').forEach(btn => {
+          btn.addEventListener('click', () => {
+            delLid.value = btn.dataset.lid || '';
+            delText.textContent = 'Apakah Anda yakin ingin menghapus pengguna "' + (btn.dataset.name || delLid.value) + '"? Data saldo dan coin akan terhapus permanen.';
+            usrDeleteModal.hidden = false;
+          });
+        });
+        document.getElementById('usrDelClose')?.addEventListener('click', closeUsrModals);
+        document.getElementById('usrDelCancel')?.addEventListener('click', closeUsrModals);
+        usrDeleteModal.addEventListener('click', e => { if (e.target === usrDeleteModal) closeUsrModals(); });
+      }
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') closeUsrModals(); });
     }
   })();
 </script>

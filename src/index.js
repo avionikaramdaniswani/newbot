@@ -121,9 +121,55 @@ app.get('/', async (request, reply) => {
       notice: request.query.grp
     }
   }
+  let usersData
+  if (view === 'pengguna') {
+    const [userDocs, aliasDocs] = await Promise.all([
+      profiles.find({}).sort({ createdAt: -1 }).limit(100).toArray(),
+      aliases.find({}).toArray()
+    ])
+    const phoneByLid = new Map(aliasDocs.map(a => [a.lid, String(a._id || '').replace(/@s\.whatsapp\.net$/, '')]))
+    usersData = {
+      items: userDocs.map(u => ({
+        lid: u._id,
+        name: u.name || 'Pengguna WhatsApp',
+        phone: phoneByLid.get(u._id) || '',
+        saldo: Number(u.saldo ?? 0),
+        coin: Number(u.coin ?? 0),
+        createdAt: u.createdAt
+      })),
+      notice: request.query.usr
+    }
+  }
   return reply.type('text/html').send(connectionPage({
-    status, image, code, view, activity: { today, events }, ownerNumber, publicUrl, saved: request.query.saved, flashSalesData, groupsData, coinMarket: coinMarket.getState()
+    status, image, code, view, activity: { today, events }, ownerNumber, publicUrl, saved: request.query.saved, flashSalesData, groupsData, usersData, coinMarket: coinMarket.getState()
   }))
+})
+app.post('/users/edit', async (request, reply) => {
+  if (!isAuthorized(request)) {
+    return reply.header('WWW-Authenticate', 'Basic realm="Admin bot"').code(401).send('Login admin diperlukan.')
+  }
+  const lid = String(request.body?.lid ?? '').trim()
+  const name = String(request.body?.name ?? '').trim().slice(0, 80)
+  const saldo = Number.parseInt(String(request.body?.saldo ?? ''), 10)
+  const coin = Number.parseInt(String(request.body?.coin ?? ''), 10)
+  if (!lid || !name || !Number.isInteger(saldo) || saldo < 0 || !Number.isInteger(coin)) {
+    return reply.redirect('/?view=pengguna&usr=invalid')
+  }
+  await profiles.updateOne({ _id: lid }, { $set: { name, saldo, coin } })
+  return reply.redirect('/?view=pengguna&usr=updated')
+})
+app.post('/users/delete', async (request, reply) => {
+  if (!isAuthorized(request)) {
+    return reply.header('WWW-Authenticate', 'Basic realm="Admin bot"').code(401).send('Login admin diperlukan.')
+  }
+  const lid = String(request.body?.lid ?? '').trim()
+  if (lid) {
+    await Promise.all([
+      profiles.deleteOne({ _id: lid }),
+      aliases.deleteMany({ lid })
+    ])
+  }
+  return reply.redirect('/?view=pengguna&usr=deleted')
 })
 app.post('/groups/rvo', async (request, reply) => {
   if (!isAuthorized(request)) {

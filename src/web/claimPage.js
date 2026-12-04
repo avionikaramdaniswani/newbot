@@ -4,39 +4,65 @@ const escape = value => String(value ?? '').replace(/[&<>"]/g, char => ({ '&': '
 export function claimPage({ token, item, order, error }) {
   let body = ''
   if (order) {
-    body = `<section class="card">
-      <span class="badge ok">Berhasil</span>
-      <h1>Klaim Flash Sale Berhasil</h1>
-      <p>Order kamu sudah masuk dan konfirmasi telah dikirim ke WhatsApp.</p>
-      <div class="summary">
-        <div><span>ID Order</span><strong>${escape(order.orderId)}</strong></div>
-        <div><span>Item</span><strong>${escape(order.itemName)}</strong></div>
-        <div><span>Harga</span><strong>Rp${rupiah.format(order.price)}</strong></div>
-        <div><span>User ID</span><strong>${escape(order.userId)}</strong></div>
-        <div><span>Server</span><strong>${escape(order.server)}</strong></div>
+    body = `<section class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="pill pill-ok"><span class="dot"></span>Berhasil</span>
+          <h1>Klaim Flash Sale Berhasil</h1>
+        </div>
       </div>
-      <p class="hint">Kamu boleh menutup halaman ini dan kembali ke chat WhatsApp.</p>
+      <div class="panel-body">
+        <p class="muted">Pembayaran saldo berhasil diproses dan konfirmasi telah dikirim ke WhatsApp.</p>
+        <div class="summary">
+          <div><span>ID Order</span><code class="mono-tag">${escape(order.orderId)}</code></div>
+          <div><span>Item</span><strong>${escape(order.itemName)}</strong></div>
+          <div><span>Harga</span><strong class="num">Rp${rupiah.format(order.price)}</strong></div>
+          <div><span>User ID</span><code class="mono-tag">${escape(order.userId)}</code></div>
+          <div><span>Server</span><code class="mono-tag">${escape(order.server)}</code></div>
+        </div>
+        <p class="hint">Kamu boleh menutup halaman ini dan kembali ke WhatsApp.</p>
+      </div>
     </section>`
   } else if (error || !item) {
-    body = `<section class="card">
-      <span class="badge err">Tidak Tersedia</span>
-      <h1>Form Tidak Berlaku</h1>
-      <p>${escape(error || 'Sesi klaim sudah berakhir atau item flash sale habis.')}</p>
-      <p class="hint">Kembali ke WhatsApp lalu ketik <code>.fs</code> untuk melihat promo aktif.</p>
+    body = `<section class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="pill pill-err"><span class="dot"></span>Tidak Tersedia</span>
+          <h1>Form Tidak Berlaku</h1>
+        </div>
+      </div>
+      <div class="panel-body">
+        <p class="muted">${escape(error || 'Sesi klaim sudah berakhir atau item flash sale habis.')}</p>
+        <p class="hint" style="margin-top:12px">Kembali ke WhatsApp lalu ketik <code class="mono-tag">.fs</code> untuk melihat promo aktif.</p>
+      </div>
     </section>`
   } else {
-    body = `<section class="card">
-      <span class="badge">Flash Sale</span>
-      <h1>${escape(item.name)}</h1>
-      <p class="price"><s>Rp${rupiah.format(item.normalPrice)}</s> <strong>Rp${rupiah.format(item.salePrice)}</strong> · Stok: ${item.stock}</p>
-      <form method="POST" action="/fs-claim">
-        <input type="hidden" name="token" value="${escape(token)}">
-        <label for="userId">User ID</label>
-        <input id="userId" name="userId" type="text" placeholder="Contoh: 12345678" required autofocus>
-        <label for="server">Server</label>
-        <input id="server" name="server" type="text" placeholder="Contoh: 1234" required>
-        <button type="submit">Klaim Sekarang</button>
-      </form>
+    body = `<section class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="pill pill-warn"><span class="dot"></span>Flash Sale</span>
+          <h1>${escape(item.name)}</h1>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="price-bar num">
+          <span class="strike">Rp${rupiah.format(item.normalPrice)}</span>
+          <strong>Rp${rupiah.format(item.salePrice)}</strong>
+          <span class="mono-tag">Stok: ${item.stock}</span>
+        </div>
+        <form class="form-stack" method="POST" action="/fs-claim">
+          <input type="hidden" name="token" value="${escape(token)}">
+          <div>
+            <label for="userId">User ID</label>
+            <input id="userId" name="userId" type="text" placeholder="Contoh: 12345678" required autofocus>
+          </div>
+          <div>
+            <label for="server">Server</label>
+            <input id="server" name="server" type="text" placeholder="Contoh: 1234" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Klaim Sekarang</button>
+        </form>
+      </div>
     </section>`
   }
 
@@ -47,26 +73,54 @@ export function claimPage({ token, item, order, error }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Klaim Flash Sale · SeaBot</title>
 <style>
+  :root {
+    --bg: #f4f4f5;
+    --surface: #ffffff;
+    --border: #e4e4e7;
+    --text: #09090b;
+    --muted: #71717a;
+    --primary: #18181b;
+    --primary-hover: #27272a;
+  }
   * { box-sizing: border-box }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 18px; background: #fffaf6; color: #2e241e; font: 16px/1.5 Inter, system-ui, sans-serif }
-  .card { width: min(100%, 420px); background: #fff; border: 1px solid #f1e2d8; border-radius: 20px; padding: 24px; box-shadow: 0 10px 28px #78391710 }
-  h1 { margin: 10px 0 6px; font-size: 1.4rem; line-height: 1.2 }
-  p { margin: 0 0 14px; color: #66554a }
-  .price strong { color: #783917; font-size: 1.15rem }
-  .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #ffedd7; color: #79451e; font-size: .82rem; font-weight: 700 }
-  .badge.ok { background: #edf6e9; color: #2d6438 }
-  .badge.err { background: #fdecec; color: #8c2626 }
-  form { display: grid; gap: 10px; margin-top: 12px }
-  label { font-weight: 600; font-size: .92rem }
-  input { padding: 11px 12px; border: 1px solid #e4cfc1; border-radius: 10px; font: inherit; background: #fffaf6; color: #2e241e }
-  button { margin-top: 6px; padding: 12px 16px; border: 0; border-radius: 10px; background: #783917; color: #fff; font: inherit; font-weight: 700; cursor: pointer }
-  button:hover { background: #5f2c11 }
-  .summary { display: grid; gap: 8px; padding: 14px; border-radius: 12px; background: #fffaf6; border: 1px solid #f1e2d8; margin: 12px 0 }
-  .summary div { display: flex; justify-content: space-between; gap: 12px }
-  .summary span { color: #66554a }
-  .hint { font-size: .88rem; margin-top: 12px }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--bg); color: var(--text); font: 13.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; -webkit-font-smoothing: antialiased }
+  .wrap { width: min(100%, 420px); display: grid; gap: 12px }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; color: var(--text); padding: 0 2px }
+  .brand-dot { width: 22px; height: 22px; border-radius: 6px; background: #09090b; color: #fafafa; display: grid; place-items: center; font-weight: 800; font-size: 12px }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden }
+  .panel-head { padding: 16px 18px; border-bottom: 1px solid var(--border) }
+  .panel-head h1 { margin: 8px 0 0; font-size: 17px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25 }
+  .panel-body { padding: 18px }
+  .muted { margin: 0; color: var(--muted) }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; border: 1px solid transparent }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor }
+  .pill-ok { background: #ecfdf5; color: #047857; border-color: #a7f3d0 }
+  .pill-warn { background: #fffbeb; color: #b45309; border-color: #fde68a }
+  .pill-err { background: #fef2f2; color: #b91c1c; border-color: #fecaca }
+  .mono-tag { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; padding: 2px 6px; border-radius: 4px; background: #f4f4f5; border: 1px solid var(--border); color: var(--text) }
+  .num { font-variant-numeric: tabular-nums }
+  .price-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border) }
+  .price-bar strong { font-size: 16px }
+  .strike { color: var(--muted); text-decoration: line-through; font-size: 12.5px }
+  .form-stack { display: grid; gap: 12px }
+  .form-stack > div { display: grid; gap: 5px }
+  label { font-weight: 500; font-size: 12.5px }
+  input { width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 6px; font: inherit; background: #fff; color: var(--text); transition: border-color .12s, box-shadow .12s }
+  input:focus { outline: 0; border-color: #18181b; box-shadow: 0 0 0 2px rgba(24,24,27,.1) }
+  .btn { width: 100%; padding: 9px 14px; border: 0; border-radius: 6px; font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; transition: background .12s }
+  .btn-primary { background: var(--primary); color: #fff; margin-top: 4px }
+  .btn-primary:hover { background: var(--primary-hover) }
+  .summary { display: grid; gap: 8px; padding: 12px 14px; border-radius: 6px; background: #fafafa; border: 1px solid var(--border); margin: 14px 0 }
+  .summary div { display: flex; justify-content: space-between; align-items: center; gap: 12px }
+  .summary span { color: var(--muted); font-size: 12.5px }
+  .hint { margin: 0; font-size: 12px; color: var(--muted) }
 </style>
 </head>
-<body>${body}</body>
+<body>
+  <div class="wrap">
+    <div class="brand"><span class="brand-dot" aria-hidden="true">S</span>SeaBot Flash Sale</div>
+    ${body}
+  </div>
+</body>
 </html>`
 }

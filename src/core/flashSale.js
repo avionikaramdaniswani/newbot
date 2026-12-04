@@ -200,6 +200,24 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
           mentions: [claim.buyer]
         }).catch(() => {})
       }
+
+      const ownerJid = phoneJid(resolveOwner())
+      if (ownerJid) {
+        await socket.sendMessage(ownerJid, {
+          text: [
+            '*Notifikasi Order Flash Sale*',
+            '────────────────',
+            `ID Order: \`${order.orderId}\``,
+            `Item: *${order.itemName}* (\`${order.code}\`)`,
+            `Harga: *${formatPrice(order.price)}*`,
+            `User ID: \`${order.userId}\``,
+            `Server: \`${order.server}\``,
+            `Pembeli: @${claim.buyer.split('@')[0]} (+${order.buyerPhone})`,
+            `Sisa Stok: ${updated.stock}`
+          ].join('\n'),
+          mentions: [claim.buyer]
+        }).catch(() => {})
+      }
     }
 
     return { order, stock: updated.stock }
