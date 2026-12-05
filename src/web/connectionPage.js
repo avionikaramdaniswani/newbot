@@ -123,33 +123,41 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
   }
   const grpItems = groupsData?.items ?? []
   const grpNotice = grpNotices[groupsData?.notice] ?? ''
-  const grpRows = grpItems.map(g => {
-    const chatBadge = g.announce === null
-      ? '<span class="pill pill-muted">Offline</span>'
-      : g.announce
-        ? '<span class="pill pill-warn">Tutup</span>'
-        : '<span class="pill pill-ok">Terbuka</span>'
-    return `<tr data-search="${escape((g.subject + ' ' + g.id).toLowerCase())}">
-      <td><strong>${escape(g.subject)}</strong><div class="cell-sub"><code class="mono-tag">${escape(g.id)}</code></div></td>
-      <td class="num">${g.size === null ? '—' : g.size}</td>
-      <td>${chatBadge}</td>
-      <td><span class="pill ${g.rvo ? 'pill-ok' : 'pill-muted'}">${g.rvo ? 'Aktif' : 'Nonaktif'}</span></td>
-      <td><form method="POST" action="/groups/moderation">
-        <input type="hidden" name="jid" value="${escape(g.id)}">
-        <button type="submit" name="antiDelete" value="${g.antiDelete ? '0' : '1'}" class="btn btn-ghost btn-xs" aria-pressed="${Boolean(g.antiDelete)}">${g.antiDelete ? 'Aktif' : 'Nonaktif'}</button>
-      </form></td>
-      <td><form method="POST" action="/groups/moderation">
-        <input type="hidden" name="jid" value="${escape(g.id)}">
-        <input type="number" name="warnLimit" value="${escape(String(g.warnLimit ?? 3))}" min="1" max="100" required aria-label="Batas Warn untuk ${escape(g.subject)}" style="width:4rem">
-        <button type="submit" class="btn btn-ghost btn-xs">Simpan</button>
-      </form></td>
-      <td class="actions-cell">
-        <form method="POST" action="/groups/rvo"><input type="hidden" name="jid" value="${escape(g.id)}"><input type="hidden" name="rvo" value="${g.rvo ? '0' : '1'}"><button type="submit" class="btn btn-ghost btn-xs">${g.rvo ? 'RVO Off' : 'RVO On'}</button></form>
-        ${g.live ? `<form method="POST" action="/groups/setting"><input type="hidden" name="jid" value="${escape(g.id)}"><input type="hidden" name="setting" value="${g.announce ? 'not_announcement' : 'announcement'}"><button type="submit" class="btn btn-ghost btn-xs">${g.announce ? 'Buka Grup' : 'Tutup Grup'}</button></form>
-        <button type="button" class="btn btn-danger-ghost btn-xs js-grp-leave" data-jid="${escape(g.id)}" data-name="${escape(g.subject)}">Keluar</button>` : ''}
-      </td>
-    </tr>`
-  }).join('')
+  const groupLink = (id, tab) => '?view=grup&group=' + encodeURIComponent(id) + '&tab=' + tab
+  const selectedGroup = grpItems.find(group => group.id === groupsData?.selected)
+  const tabs = { ringkasan: 'Ringkasan', moderasi: 'Moderasi', pengaturan: 'Pengaturan' }
+  const groupTab = Object.hasOwn(tabs, groupsData?.tab ?? '') ? groupsData.tab : 'ringkasan'
+  const grpRows = grpItems.map(g => `<tr data-search="${escape((g.subject + ' ' + g.id).toLowerCase())}">
+    <td><strong>${escape(g.subject)}</strong></td>
+    <td class="num">${g.size ?? '—'}</td>
+    <td><a class="btn btn-ghost btn-xs" href="${escape(groupLink(g.id, 'ringkasan'))}">Lihat</a></td>
+  </tr>`).join('')
+
+  function groupDetail(g) {
+    const jid = `<input type="hidden" name="jid" value="${escape(g.id)}">`
+    const row = (title, description, control) => `<div class="group-detail-row"><div><strong>${title}</strong><p class="muted">${description}</p></div>${control}</div>`
+    const toggle = (action, name, enabled) => `<form method="POST" action="${action}">${jid}
+      <button class="btn btn-ghost btn-xs" name="${name}" value="${enabled ? '0' : '1'}">${enabled ? 'Nonaktifkan' : 'Aktifkan'}</button></form>`
+    const chat = !g.live ? 'Offline' : g.announce ? 'Hanya admin' : 'Terbuka'
+    const panels = {
+      ringkasan: row('ID grup', escape(g.id), '') + row('Anggota', escape(g.size ?? 'Belum tersedia'), '')
+        + row('Status chat', chat, ''),
+      moderasi: row('RVO', g.rvo ? 'Aktif' : 'Nonaktif', toggle('/groups/rvo', 'rvo', g.rvo))
+        + row('Anti-delete', g.antiDelete ? 'Aktif' : 'Nonaktif', toggle('/groups/moderation', 'antiDelete', g.antiDelete))
+        + row('Batas Warn', 'Jumlah peringatan sebelum admin diberi tahu.', `<form method="POST" action="/groups/moderation">${jid}
+          <input class="group-warn-input" type="number" name="warnLimit" value="${escape(g.warnLimit ?? 3)}" min="1" max="100" required aria-label="Batas Warn">
+          <button class="btn btn-primary btn-xs">Simpan</button></form>`),
+      pengaturan: g.live ? row('Izin kirim pesan', chat, `<form method="POST" action="/groups/setting">${jid}
+          <button class="btn btn-ghost btn-xs" name="setting" value="${g.announce ? 'not_announcement' : 'announcement'}">${g.announce ? 'Buka Chat' : 'Tutup Chat'}</button></form>`)
+        + row('Keanggotaan bot', 'Keluarkan SeaBot dari grup ini.', `<button type="button" class="btn btn-danger-ghost btn-xs js-grp-leave" data-jid="${escape(g.id)}" data-name="${escape(g.subject)}">Keluarkan bot</button>`)
+        : '<div class="empty">Pengaturan WhatsApp tersedia saat bot terhubung ke grup.</div>'
+    }
+    return `<section class="panel"><div class="panel-head"><div>
+      <a class="group-back" href="?view=grup">← Kembali ke daftar grup</a><h2>${escape(g.subject)}</h2>
+      </div></div><nav class="group-tabs" aria-label="Detail grup">${Object.entries(tabs).map(([id,label]) =>
+        `<a href="${escape(groupLink(g.id,id))}" ${id === groupTab ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
+      </nav><div class="group-detail">${panels[groupTab]}</div></section>`
+  }
 
   const usrNotices = {
     updated: '<div class="alert alert-ok">Data pengguna berhasil diperbarui.</div>',
@@ -229,16 +237,16 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
 
     log: logPanel,
     grup: `${grpNotice}
-    <section class="panel">
+    ${selectedGroup ? groupDetail(selectedGroup) : `<section class="panel">
       <div class="panel-head">
-        <div><h2>Daftar Grup WhatsApp</h2><p>Kelola status chat, RVO, Anti-delete, dan batas Warn per grup.</p></div>
+        <div><h2>Daftar Grup WhatsApp</h2><p>Pilih grup untuk membuka detail dan pengaturannya.</p></div>
         <div class="head-actions">
           <input type="search" class="search-input" id="grpSearch" placeholder="Cari nama atau ID grup..." aria-label="Cari grup">
           <span class="mono-tag">${grpItems.length} grup</span>
         </div>
       </div>
-      ${grpRows ? `<div class="table-wrap"><table id="grpTable"><thead><tr><th>Grup</th><th class="num">Anggota</th><th>Chat</th><th>RVO</th><th>Anti-delete</th><th>Batas Warn</th><th></th></tr></thead><tbody>${grpRows}</tbody></table></div>` : '<div class="empty">Belum ada grup. Pastikan WhatsApp sudah terhubung.</div>'}
-    </section>
+      ${grpRows ? `<div class="table-wrap"><table id="grpTable"><thead><tr><th>Grup</th><th class="num">Anggota</th><th>Aksi</th></tr></thead><tbody>${grpRows}</tbody></table></div>` : '<div class="empty">Belum ada grup. Pastikan WhatsApp sudah terhubung.</div>'}
+    </section>`}
     <div class="modal-backdrop" id="grpLeaveModal" hidden>
       <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="grpLeaveTitle">
         <div class="modal-head">
@@ -417,6 +425,14 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
     --primary-hover: #873a15;
     --side-w: 240px;
   }
+  .group-back { display: inline-block; margin-bottom: 9px; color: var(--primary); font-weight: 650 }
+  nav.group-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--border) }
+  nav.group-tabs a { width: auto; padding: 8px 12px; border-radius: 8px }
+  .group-detail { padding: 0 18px }
+  .group-detail-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 0 }
+  .group-detail-row + .group-detail-row { border-top: 1px solid var(--border) }
+  .group-detail-row form { display: flex; align-items: center; gap: 8px }
+  .group-detail-row .group-warn-input { width: 5rem }
   * { box-sizing: border-box }
   body { margin: 0; background: var(--bg); color: var(--text); font: 13.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; -webkit-font-smoothing: antialiased }
   .shell { display: flex; min-height: 100vh }

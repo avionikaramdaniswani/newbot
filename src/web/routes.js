@@ -4,6 +4,9 @@ import { connectionPage } from './connectionPage.js'
 import { claimPage } from './claimPage.js'
 
 const digest = value => createHash('sha256').update(value).digest()
+const groupView = (notice, jid, tab) => '/?' + new URLSearchParams({
+  view: 'grup', grp: notice, ...(jid ? { group: jid, tab } : {})
+})
 
 export function registerWebRoutes({
   app,
@@ -75,7 +78,9 @@ export function registerWebRoutes({
         }))
       groupsData = {
         items: [...liveList, ...offlineList].sort((a, b) => a.subject.localeCompare(b.subject, 'id')),
-        notice: request.query.grp
+        notice: request.query.grp,
+        selected: request.query.group,
+        tab: request.query.tab
       }
     }
 
@@ -134,7 +139,7 @@ export function registerWebRoutes({
     if (jid.endsWith('@g.us')) {
       await groups.updateOne({ _id: jid }, { $set: { rvo } }, { upsert: true })
     }
-    return reply.redirect('/?view=grup&grp=rvo')
+    return reply.redirect(groupView('rvo', jid, 'moderasi'))
   })
 
   app.post('/groups/moderation', async (request, reply) => {
@@ -144,7 +149,7 @@ export function registerWebRoutes({
     const validToggle = antiDelete === '0' || antiDelete === '1'
     const validLimit = typeof warnLimit === 'string' && /^(?:[1-9]|[1-9]\d|100)$/.test(warnLimit)
     if (!validJid || validToggle === validLimit || (antiDelete !== undefined && warnLimit !== undefined)) {
-      return reply.redirect('/?view=grup&grp=moderation_error')
+      return reply.redirect(groupView('moderation_error', validJid ? jid : '', 'moderasi'))
     }
     if (validToggle) {
       await groups.updateOne({ _id: jid }, {
@@ -153,7 +158,7 @@ export function registerWebRoutes({
     } else {
       await groups.updateOne({ _id: jid }, { $set: { warnLimit: Number(warnLimit) } }, { upsert: true })
     }
-    return reply.redirect('/?view=grup&grp=moderation')
+    return reply.redirect(groupView('moderation', jid, 'moderasi'))
   })
 
   app.post('/groups/setting', async (request, reply) => {
@@ -162,13 +167,13 @@ export function registerWebRoutes({
     const jid = String(request.body?.jid ?? '').trim()
     const setting = String(request.body?.setting ?? '').trim()
     if (!socket || status !== 'Terhubung' || !jid.endsWith('@g.us') || !['announcement', 'not_announcement'].includes(setting)) {
-      return reply.redirect('/?view=grup&grp=err')
+      return reply.redirect(groupView('err', jid, 'pengaturan'))
     }
     try {
       await socket.groupSettingUpdate(jid, setting)
-      return reply.redirect('/?view=grup&grp=setting')
+      return reply.redirect(groupView('setting', jid, 'pengaturan'))
     } catch {
-      return reply.redirect('/?view=grup&grp=err')
+      return reply.redirect(groupView('err', jid, 'pengaturan'))
     }
   })
 
@@ -177,13 +182,13 @@ export function registerWebRoutes({
     const { socket, status } = getRuntimeState()
     const jid = String(request.body?.jid ?? '').trim()
     if (!socket || status !== 'Terhubung' || !jid.endsWith('@g.us')) {
-      return reply.redirect('/?view=grup&grp=err')
+      return reply.redirect(groupView('err', jid, 'pengaturan'))
     }
     try {
       await socket.groupLeave(jid)
       return reply.redirect('/?view=grup&grp=left')
     } catch {
-      return reply.redirect('/?view=grup&grp=err')
+      return reply.redirect(groupView('err', jid, 'pengaturan'))
     }
   })
 
