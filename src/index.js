@@ -58,8 +58,8 @@ let attempts = 0
 let stopping = false
 let writes = Promise.resolve()
 
-const shop = createShop({ profiles, aliases, getPublicUrl: () => publicUrl })
-registerShopRoutes(app, shop)
+const shop = createShop({ getPublicUrl: () => publicUrl })
+registerShopRoutes(app)
 registerWebRoutes({
   app,
   adminToken: ADMIN_TOKEN,
