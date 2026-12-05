@@ -36,7 +36,7 @@ export function attachAntiDelete({ sock, groups, active, log, markSeen }) {
           if (!active()) return
           if (!admin) return sock.sendMessage(jid, { text: 'Hanya admin grup yang bisa mengubah anti-delete.' }, { quoted: message })
           const group = await groups.findOneAndUpdate({ _id: jid }, [{
-            $set: { antiDelete: { $not: [{ $ifNull: ['$antiDelete', false] }] } }
+            $set: { antiDelete: { $not: [{ $ifNull: ['$antiDelete', false] }] }, antiDeleteChangedAt: '$$NOW' }
           }], { upsert: true, returnDocument: 'after' })
           if (!group.antiDelete) {
             for (const [entryId, entry] of cache) if (entry.key.remoteJid === jid) cache.delete(entryId)
@@ -46,11 +46,12 @@ export function attachAntiDelete({ sock, groups, active, log, markSeen }) {
             : '*Anti-delete nonaktif.*' }, { quoted: message })
           return
         }
-        if (!(await groups.findOne({ _id: jid, antiDelete: true }))) return
+        const settings = await groups.findOne({ _id: jid, antiDelete: true })
+        if (!settings) return
         const now = Date.now()
         for (const [entryId, entry] of cache) if (entry.expires <= now) cache.delete(entryId)
         if (cache.has(id)) return
-        cache.set(id, { key, text: text.slice(0, 4096), expires: now + retention })
+        cache.set(id, { key, text: text.slice(0, 4096), expires: now + retention, revision: Number(settings.antiDeleteChangedAt ?? 0) })
         if (cache.size > 1000) cache.delete(cache.keys().next().value)
       })
     }
@@ -65,7 +66,9 @@ export function attachAntiDelete({ sock, groups, active, log, markSeen }) {
         const original = cache.get(id)
         cache.delete(id)
         if (!original || original.expires <= Date.now() || !active()) return
-        await sock.sendMessage(key.remoteJid, { text: '*Pesan ditarik*\n' + original.text }, {
+        const settings = await groups.findOne({ _id: key.remoteJid, antiDelete: true })
+        if (!settings || Number(settings.antiDeleteChangedAt ?? 0) !== original.revision || !active()) return
+        await sock.sendMessage(key.remoteJid, { text: '*Terdeteksi pesan dihapus*\n────────────────\n' + original.text }, {
           quoted: { key: original.key, message: { conversation: original.text } }
         })
       })

@@ -115,6 +115,8 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
 
   const grpNotices = {
     rvo: '<div class="alert alert-ok">Pengaturan RVO grup diperbarui.</div>',
+    moderation: '<div class="alert alert-ok">Pengaturan moderasi grup diperbarui.</div>',
+    moderation_error: '<div class="alert alert-err">Pengaturan tidak valid. Batas Warn harus antara 1 dan 100.</div>',
     setting: '<div class="alert alert-ok">Pengaturan chat grup diperbarui.</div>',
     left: '<div class="alert alert-ok">Bot berhasil keluar dari grup.</div>',
     err: '<div class="alert alert-err">Aksi gagal. Pastikan bot terhubung dan menjadi admin grup.</div>'
@@ -132,6 +134,15 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
       <td class="num">${g.size === null ? '—' : g.size}</td>
       <td>${chatBadge}</td>
       <td><span class="pill ${g.rvo ? 'pill-ok' : 'pill-muted'}">${g.rvo ? 'Aktif' : 'Nonaktif'}</span></td>
+      <td><form method="POST" action="/groups/moderation">
+        <input type="hidden" name="jid" value="${escape(g.id)}">
+        <button type="submit" name="antiDelete" value="${g.antiDelete ? '0' : '1'}" class="btn btn-ghost btn-xs" aria-pressed="${Boolean(g.antiDelete)}">${g.antiDelete ? 'Aktif' : 'Nonaktif'}</button>
+      </form></td>
+      <td><form method="POST" action="/groups/moderation">
+        <input type="hidden" name="jid" value="${escape(g.id)}">
+        <input type="number" name="warnLimit" value="${escape(String(g.warnLimit ?? 3))}" min="1" max="100" required aria-label="Batas Warn untuk ${escape(g.subject)}" style="width:4rem">
+        <button type="submit" class="btn btn-ghost btn-xs">Simpan</button>
+      </form></td>
       <td class="actions-cell">
         <form method="POST" action="/groups/rvo"><input type="hidden" name="jid" value="${escape(g.id)}"><input type="hidden" name="rvo" value="${g.rvo ? '0' : '1'}"><button type="submit" class="btn btn-ghost btn-xs">${g.rvo ? 'RVO Off' : 'RVO On'}</button></form>
         ${g.live ? `<form method="POST" action="/groups/setting"><input type="hidden" name="jid" value="${escape(g.id)}"><input type="hidden" name="setting" value="${g.announce ? 'not_announcement' : 'announcement'}"><button type="submit" class="btn btn-ghost btn-xs">${g.announce ? 'Buka Grup' : 'Tutup Grup'}</button></form>
@@ -220,13 +231,13 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
     grup: `${grpNotice}
     <section class="panel">
       <div class="panel-head">
-        <div><h2>Daftar Grup WhatsApp</h2><p>Kelola RVO, status chat grup, atau keluarkan bot dari grup.</p></div>
+        <div><h2>Daftar Grup WhatsApp</h2><p>Kelola status chat, RVO, Anti-delete, dan batas Warn per grup.</p></div>
         <div class="head-actions">
           <input type="search" class="search-input" id="grpSearch" placeholder="Cari nama atau ID grup..." aria-label="Cari grup">
           <span class="mono-tag">${grpItems.length} grup</span>
         </div>
       </div>
-      ${grpRows ? `<div class="table-wrap"><table id="grpTable"><thead><tr><th>Grup</th><th class="num">Anggota</th><th>Chat</th><th>RVO</th><th></th></tr></thead><tbody>${grpRows}</tbody></table></div>` : '<div class="empty">Belum ada grup. Pastikan WhatsApp sudah terhubung.</div>'}
+      ${grpRows ? `<div class="table-wrap"><table id="grpTable"><thead><tr><th>Grup</th><th class="num">Anggota</th><th>Chat</th><th>RVO</th><th>Anti-delete</th><th>Batas Warn</th><th></th></tr></thead><tbody>${grpRows}</tbody></table></div>` : '<div class="empty">Belum ada grup. Pastikan WhatsApp sudah terhubung.</div>'}
     </section>
     <div class="modal-backdrop" id="grpLeaveModal" hidden>
       <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="grpLeaveTitle">

@@ -56,6 +56,8 @@ export function registerWebRoutes({
         size: g.size ?? g.participants?.length ?? 0,
         announce: Boolean(g.announce),
         rvo: Boolean(savedMap.get(g.id)?.rvo),
+        antiDelete: Boolean(savedMap.get(g.id)?.antiDelete),
+        warnLimit: savedMap.get(g.id)?.warnLimit ?? 3,
         live: true
       }))
       const liveIds = new Set(liveList.map(g => g.id))
@@ -67,6 +69,8 @@ export function registerWebRoutes({
           size: null,
           announce: null,
           rvo: Boolean(doc.rvo),
+          antiDelete: Boolean(doc.antiDelete),
+          warnLimit: doc.warnLimit ?? 3,
           live: false
         }))
       groupsData = {
@@ -131,6 +135,25 @@ export function registerWebRoutes({
       await groups.updateOne({ _id: jid }, { $set: { rvo } }, { upsert: true })
     }
     return reply.redirect('/?view=grup&grp=rvo')
+  })
+
+  app.post('/groups/moderation', async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    const { jid, antiDelete, warnLimit } = request.body ?? {}
+    const validJid = typeof jid === 'string' && /^\d+(?:-\d+)?@g\.us$/.test(jid)
+    const validToggle = antiDelete === '0' || antiDelete === '1'
+    const validLimit = typeof warnLimit === 'string' && /^(?:[1-9]|[1-9]\d|100)$/.test(warnLimit)
+    if (!validJid || validToggle === validLimit || (antiDelete !== undefined && warnLimit !== undefined)) {
+      return reply.redirect('/?view=grup&grp=moderation_error')
+    }
+    if (validToggle) {
+      await groups.updateOne({ _id: jid }, {
+        $set: { antiDelete: antiDelete === '1' }, $currentDate: { antiDeleteChangedAt: true }
+      }, { upsert: true })
+    } else {
+      await groups.updateOne({ _id: jid }, { $set: { warnLimit: Number(warnLimit) } }, { upsert: true })
+    }
+    return reply.redirect('/?view=grup&grp=moderation')
   })
 
   app.post('/groups/setting', async (request, reply) => {
