@@ -1,6 +1,8 @@
 import Fastify from 'fastify'
 import pino from 'pino'
 import { registerWebRoutes } from './web/routes.js'
+import { registerShopRoutes } from './web/shopRoutes.js'
+import { createShop } from './core/shop.js'
 import { attachBotHandlers } from './core/botDispatcher.js'
 import { createFlashSale } from './core/flashSale.js'
 import { createCoinMarket } from './core/coinMarket.js'
@@ -56,6 +58,8 @@ let attempts = 0
 let stopping = false
 let writes = Promise.resolve()
 
+const shop = createShop({ profiles, aliases, getPublicUrl: () => publicUrl })
+registerShopRoutes(app, shop)
 registerWebRoutes({
   app,
   adminToken: ADMIN_TOKEN,
@@ -113,7 +117,7 @@ async function start() {
         log.info({ count }, 'Pesan masuk')
       },
       collections: { groups, profiles, aliases, spyResults, quoteAuthors },
-      modules: { flashSale, coinMarket, tebakBom, daily },
+      modules: { flashSale, coinMarket, tebakBom, daily, shop },
       getOwnerNumber: () => ownerNumber
     })
     sock.ev.on('connection.update', async update => {

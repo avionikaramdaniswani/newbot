@@ -21,7 +21,7 @@ export function attachBotHandlers({
   events,
   onMessageCount,
   collections: { groups, profiles, aliases, spyResults, quoteAuthors },
-  modules: { flashSale, coinMarket, tebakBom, daily },
+  modules: { flashSale, coinMarket, tebakBom, daily, shop },
   getOwnerNumber
 }) {
   const spyfail = createSpyfail(sock, active, log, { profiles, aliases, results: spyResults })
@@ -91,6 +91,12 @@ export function attachBotHandlers({
 
         const body = message.message
         const text = body?.imageMessage?.caption ?? body?.videoMessage?.caption ?? body?.conversation ?? body?.extendedTextMessage?.text
+        if (text?.trim().toLowerCase() === '.shop') {
+          if (markSeen('shop:' + JSON.stringify([key.remoteJid, key.id]))) {
+            shop.open(sock, message, active).catch(() => log.warn('Gagal membuka Shop'))
+          }
+          continue
+        }
         const statsCommand = text?.trim().toLowerCase()
         if (statsCommand === '.spyboard' || statsCommand === '.spystats') {
           if (!markSeen('spystats:' + JSON.stringify([key.remoteJid, key.id]))) continue

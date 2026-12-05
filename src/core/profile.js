@@ -1,4 +1,5 @@
 import { jidNormalizedUser } from '@itsliaaa/baileys'
+import { shopItems } from './shop.js'
 
 export async function profileIdentity(key, mapping, aliases) {
   const group = key.remoteJid.endsWith('@g.us')
@@ -45,6 +46,8 @@ export async function replyWithProfile({ socket, message, profiles, aliases, act
       '────────────────',
       '',
       '│ *Username*  ·  ' + profile.name,
+      ...(shopItems[profile.shopEquipped?.title]?.kind === 'title'
+        ? ['│ *Gelar*  ·  ' + shopItems[profile.shopEquipped.title].name] : []),
       '│ *Nomor*  ·  ' + (phone ? '+' + phone : 'Belum tersedia'),
       '│ *Tag*  ·  @' + mention.split('@')[0],
       '│ *Bergabung*  ·  ' + joined,

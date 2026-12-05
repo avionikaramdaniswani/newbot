@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { jidNormalizedUser } from '@itsliaaa/baileys'
 import { addStickerMetadata } from './sticker.js'
+import { shopItems } from './shop.js'
+import { profileIdentity } from './profile.js'
 
 const xml = value => value.replace(/[&<>]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char])
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
@@ -127,7 +129,7 @@ export function rememberQuoteContacts(contacts, quoteAuthors) {
   }
 }
 
-export async function renderQuote(text, author, avatar) {
+export async function renderQuote(text, author, avatar, theme) {
   const maxChars = 28
   const lines = text.split(/\r?\n/).flatMap(line => {
     const chars = graphemes(line)
@@ -150,11 +152,11 @@ export async function renderQuote(text, author, avatar) {
   const lineStep = 35
   const height = 62 + shown.length * lineStep
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${left + width + 4}" height="${height + 8}">
-    <rect x="${left}" y="4" width="${width}" height="${height}" rx="25" fill="#fffdf9"/>
+    <rect x="${left}" y="4" width="${width}" height="${height}" rx="25" fill="${theme?.bubble ?? '#fffdf9'}"/>
     ${avatar ? `<defs><clipPath id="avatar"><circle cx="33" cy="33" r="29"/></clipPath></defs>
       <image x="4" y="4" width="58" height="58" clip-path="url(#avatar)" href="data:image/png;base64,${avatar.toString('base64')}"/>` : ''}
-    ${lettering(bold, label, left + 24, 40, 24, '#b84a14')}
-    ${shown.map((line, i) => lettering(regular, line, left + 24, 75 + i * lineStep, 26, '#252220')).join('')}
+    ${lettering(bold, label, left + 24, 40, 24, theme?.accent ?? '#b84a14')}
+    ${shown.map((line, i) => lettering(regular, line, left + 24, 75 + i * lineStep, 26, theme?.ink ?? '#252220')).join('')}
   </svg>`
   const sticker = await sharp(Buffer.from(svg))
     .resize(512, 512, { fit: 'contain', background: '#00000000' })
@@ -241,6 +243,9 @@ export async function handleQuoteSticker({ socket, message, profiles, aliases, q
     const initial = author.match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase() || '?'
     avatar = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"><rect width="72" height="72" fill="#f4c6a5"/><text x="36" y="49" text-anchor="middle" font-family="sans-serif" font-size="36" fill="#71371d">${xml(initial)}</text></svg>`)).png().toBuffer()
   }
-  const sticker = await renderQuote(text.slice(0, 1000), author, avatar)
+  const lid = await profileIdentity(message.key, socket.signalRepository?.lidMapping, aliases).catch(() => undefined)
+  const buyer = lid ? await profiles?.findOne({ _id: lid }).catch(() => null) : null
+  const theme = shopItems[buyer?.shopEquipped?.quote]
+  const sticker = await renderQuote(text.slice(0, 1000), author, avatar, theme?.kind === 'quote' ? theme : undefined)
   if (active()) await socket.sendMessage(jid, { sticker }, { quoted: message })
 }

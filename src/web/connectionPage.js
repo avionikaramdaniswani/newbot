@@ -404,17 +404,17 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
 <title>${title} · SeaBot</title>
 <style>
   :root {
-    --bg: #f4f4f5;
+    --bg: #fff8f2;
     --surface: #ffffff;
-    --border: #e4e4e7;
-    --text: #09090b;
-    --muted: #71717a;
-    --side-bg: #09090b;
-    --side-hover: #18181b;
-    --side-active: #27272a;
-    --side-text: #a1a1aa;
-    --primary: #18181b;
-    --primary-hover: #27272a;
+    --border: #efd9ca;
+    --text: #362118;
+    --muted: #70594e;
+    --side-bg: #ffffff;
+    --side-hover: #fff2e8;
+    --side-active: #ffe0c9;
+    --side-text: #634735;
+    --primary: #a3451f;
+    --primary-hover: #873a15;
     --side-w: 240px;
   }
   * { box-sizing: border-box }
@@ -422,12 +422,12 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
   .shell { display: flex; min-height: 100vh }
   aside {
     position: sticky; top: 0; height: 100vh; width: var(--side-w); flex-shrink: 0;
-    background: var(--side-bg); color: #fafafa; padding: 14px 10px;
+    background: var(--side-bg); color: var(--text); padding: 14px 10px; border-right: 1px solid var(--border);
     display: flex; flex-direction: column; gap: 16px; transition: width .18s ease, transform .2s ease; z-index: 40;
   }
   body.collapsed aside { width: 62px }
   .brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px; font-weight: 700; font-size: 14px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden }
-  .brand-dot { width: 24px; height: 24px; flex-shrink: 0; border-radius: 6px; background: #fafafa; color: #09090b; display: grid; place-items: center; font-weight: 800; font-size: 13px }
+  .brand-dot { width: 24px; height: 24px; flex-shrink: 0; border-radius: 6px; background: #ffe0c9; color: #873a15; display: grid; place-items: center; font-weight: 800; font-size: 13px }
   nav { display: grid; gap: 14px; overflow-y: auto }
   .nav-group { display: grid; gap: 2px }
   .nav-heading { padding: 0 10px 4px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: #52525b; white-space: nowrap; overflow: hidden }
@@ -437,8 +437,8 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
     transition: background .12s, color .12s;
   }
   nav a svg { flex-shrink: 0 }
-  nav a:hover { background: var(--side-hover); color: #fafafa }
-  nav a[aria-current] { background: var(--side-active); color: #ffffff }
+  nav a:hover { background: var(--side-hover); color: var(--primary-hover) }
+  nav a[aria-current] { background: var(--side-active); color: var(--primary-hover) }
   body.collapsed .brand-text, body.collapsed .nav-label, body.collapsed .nav-heading { opacity: 0; width: 0; height: 0; padding: 0; overflow: hidden; pointer-events: none }
   .main-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column }
   .topbar {

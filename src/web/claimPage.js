@@ -75,13 +75,13 @@ export function claimPage({ token, item, order, error }) {
 <title>Klaim Flash Sale · SeaBot</title>
 <style>
   :root {
-    --bg: #f4f4f5;
+    --bg: #fff8f2;
     --surface: #ffffff;
-    --border: #e4e4e7;
-    --text: #09090b;
-    --muted: #71717a;
-    --primary: #18181b;
-    --primary-hover: #27272a;
+    --border: #efd9ca;
+    --text: #362118;
+    --muted: #70594e;
+    --primary: #a3451f;
+    --primary-hover: #873a15;
   }
   * { box-sizing: border-box }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--bg); color: var(--text); font: 13.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; -webkit-font-smoothing: antialiased }
