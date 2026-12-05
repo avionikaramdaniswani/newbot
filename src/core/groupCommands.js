@@ -4,8 +4,9 @@ const ownerCommands = new Set(['grouplist', 'creategroup', 'join', 'leave'])
 const groupCommands = new Set([
   'link', 'resetlink', 'add', 'kick', 'promote', 'demote', 'requests', 'approve',
   'setname', 'setdesc', 'setphoto', 'delphoto', 'close', 'open', 'lock', 'unlock',
-  'addmode', 'timer', 'approval', 'setlabel', 'hidetag'
+  'addmode', 'timer', 'approval', 'setlabel', 'hidetag', 'warn', 'setwarn', 'delwarn'
 ])
+const warnCommands = new Set(['warn', 'cekwarn', 'setwarn', 'delwarn'])
 const memberActions = { add: 'add', kick: 'remove', promote: 'promote', demote: 'demote' }
 const groupSettings = { close: 'announcement', open: 'not_announcement', lock: 'locked', unlock: 'unlocked' }
 const timers = { '24h': 86400, '7d': 604800, '90d': 7776000, off: 0 }
@@ -16,7 +17,7 @@ export function parseGroupCommand(message) {
   const match = text?.trim().match(/^\.([a-z]+)(?:\s+([\s\S]+))?$/i)
   if (!match) return
   const name = match[1].toLowerCase()
-  if (ownerCommands.has(name) || groupCommands.has(name) || name === 'inviteinfo' || name === 'menu') {
+  if (ownerCommands.has(name) || groupCommands.has(name) || warnCommands.has(name) || name === 'inviteinfo' || name === 'menu') {
     return { name, args: match[2]?.trim() ?? '' }
   }
 }
@@ -36,7 +37,7 @@ function memberResult(result) {
   return code === '200' ? 'Perubahan anggota berhasil.' : 'Perubahan anggota ditolak WhatsApp (kode ' + code + ').'
 }
 
-export async function handleGroupCommand({ socket, message, command, active, ownerNumber }) {
+export async function handleGroupCommand({ socket, message, command, active, ownerNumber, groups }) {
   const { name, args } = command
   const chat = message.key.remoteJid
   const inGroup = chat.endsWith('@g.us')
@@ -100,6 +101,7 @@ export async function handleGroupCommand({ socket, message, command, active, own
           '│ ▸ .hidetag <pesan> → tag semua',
           '│ ▸ .groupstory → story grup',
           '│ ▸ .link / .resetlink',
+          '│ ▸ .warn / .delwarn @anggota · .setwarn <batas>',
           '│ ▸ .add / .kick',
           '│ ▸ .promote / .demote',
           '│ ▸ .requests / .approve',
@@ -167,6 +169,10 @@ export async function handleGroupCommand({ socket, message, command, active, own
   }
 
   if (!active()) return
+  if (warnCommands.has(name)) {
+    if (!inGroup) return reply('Pakai perintah Warn di grup.')
+    return handleWarn({ name, args, chat, context, author, groupMeta, groups, socket, message, active, reply })
+  }
   if (name === 'hidetag') {
     const quoted = context?.quotedMessage
     const text = (
@@ -267,4 +273,55 @@ export async function handleGroupCommand({ socket, message, command, active, own
     if (name === 'setlabel') await socket.updateMemberLabel(chat, args)
   }
   return reply('Pengaturan grup diperbarui.')
+}
+
+async function handleWarn({ name, args, chat, context, author, groupMeta, groups, socket, message, active, reply }) {
+  const filter = { _id: chat }
+  if (name === 'setwarn') {
+    if (!args) {
+      const settings = await groups.findOne(filter)
+      return reply('Batas warn grup · ' + (settings?.warnLimit ?? 3))
+    }
+    if (!/^(?:[1-9]|[1-9]\d|100)$/.test(args)) return reply('Pakai .setwarn <angka 1–100>.')
+    await groups.updateOne(filter, { $set: { warnLimit: Number(args) } }, { upsert: true })
+    return reply('Batas warn grup sekarang · ' + args)
+  }
+
+  const tagged = context?.mentionedJid ?? []
+  const quotedAuthor = context?.stanzaId && context.participant
+  if (tagged.length > 1) return reply('Pilih satu anggota saja.')
+  const target = tagged[0] || quotedAuthor
+  if (args && (!tagged.length || !/^@\d+$/.test(args))) return reply('Pakai .' + name + ' @anggota atau balas pesannya tanpa teks tambahan.')
+  if (!target && (name !== 'cekwarn' || context?.stanzaId)) {
+    return reply('Tag anggota atau balas pesannya dengan .' + name + '.')
+  }
+  const metadata = groupMeta ?? await socket.groupMetadata(chat)
+  const addresses = target ? new Set([jidNormalizedUser(target)]) : author
+  const member = metadata.participants.find(person =>
+    [person.id, person.lid, person.phoneNumber].filter(Boolean)
+      .some(id => addresses.has(jidNormalizedUser(id))))
+  if (!member) return reply('Anggota grup tidak ditemukan.')
+  if (!active()) return
+  const id = jidNormalizedUser(member.lid || member.id)
+  const encoded = Buffer.from(id).toString('hex')
+  const path = 'warnCounts.' + encoded
+  let settings
+  if (name === 'warn') {
+    settings = await groups.findOneAndUpdate(filter, { $inc: { [path]: 1 } }, { upsert: true, returnDocument: 'after' })
+  } else if (name === 'delwarn') {
+    settings = await groups.findOneAndUpdate(filter, { $unset: { [path]: '' } }, { returnDocument: 'after' })
+  } else {
+    settings = await groups.findOne(filter)
+  }
+  const count = settings?.warnCounts?.[encoded] ?? 0
+  const limit = settings?.warnLimit ?? 3
+  const title = { warn: 'Peringatan Grup', delwarn: 'Warn Direset', cekwarn: 'Status Warn' }[name]
+  const admins = name === 'warn' && count === limit ? metadata.participants
+    .filter(person => ['admin', 'superadmin'].includes(person.admin))
+    .map(person => jidNormalizedUser(person.id)).filter(Boolean) : []
+  const tag = jid => '@' + jid.split('@')[0]
+  const text = ['*' + title + '*', '────────────────',
+    '│ *Anggota* · ' + tag(id), '│ *Warn* · ' + count + '/' + limit]
+  if (admins.length) text.push('', 'Batas tercapai. Mohon tinjau · ' + admins.map(tag).join(' '))
+  if (active()) await socket.sendMessage(chat, { text: text.join('\n'), mentions: [...new Set([id, ...admins])] }, { quoted: message })
 }

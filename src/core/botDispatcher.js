@@ -72,7 +72,7 @@ export function attachBotHandlers({
         const command = parseGroupCommand(message)
         if (command) {
           if (!markSeen('group:' + JSON.stringify([key.remoteJid, key.id]))) continue
-          handleGroupCommand({ socket: sock, message, command, active, ownerNumber: getOwnerNumber() })
+          handleGroupCommand({ socket: sock, message, command, active, ownerNumber: getOwnerNumber(), groups })
             .catch(async () => {
               log.warn({ command: command.name }, 'Perintah manajemen grup gagal')
               if (active()) await sock.sendMessage(key.remoteJid, { text: 'Perintah gagal. Periksa izin bot dan pengaturan grup.' }, { quoted: message })
