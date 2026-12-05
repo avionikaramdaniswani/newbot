@@ -87,7 +87,7 @@ export async function handleRvo({ socket, message, groups, active, log, allowTog
   if (type === 'audio') outgoing.ptt = Boolean(original.ptt)
   else if (original.caption) outgoing.caption = original.caption
   try {
-    await socket.sendMessage(jid, outgoing)
+    await socket.sendMessage(jid, outgoing, { quoted: message })
   } catch {
     if (active()) await socket.sendMessage(jid, { text: 'RVO mendeteksi media sekali lihat, tetapi gagal mengirim ulang.' }, { quoted: message })
   } finally {
