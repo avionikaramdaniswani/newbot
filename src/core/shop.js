@@ -37,21 +37,24 @@ export function createShop({ profiles, aliases, getPublicUrl }) {
       const reply = text => active() && socket.sendMessage(chat, { text }, { quoted: message })
       const base = URL.canParse(getPublicUrl()) ? new URL(getPublicUrl()) : null
       if (base?.protocol !== 'https:') return reply('Alamat web Shop belum diatur oleh admin SeaBot.')
-      const lid = await profileIdentity(message.key, socket.signalRepository?.lidMapping, aliases)
-      if (!lid || !/^\d+@lid$/.test(lid)) return reply('Identitas akun belum tersedia. Coba .profile di chat pribadi.')
-      if (!active()) return
-      const value = Buffer.from(lid).toString('base64url') + '.' + (Date.now() + 600000)
       const url = new URL('/shop', base)
-      url.searchParams.set('access', value + '.' + sign(value).toString('hex'))
-      const recipient = group ? lid : chat
-      const text = '*SeaBot Shop*\nBuka toko untuk memakai coin. Link pribadi ini berlaku 10 menit.\n' + url.href
-      try {
-        await socket.sendMessage(recipient, { text, buttons: [{ text: 'Buka Shop', url: url.href, useWebview: true }] })
-      } catch {
-        if (!active()) return
-        await socket.sendMessage(recipient, { text })
+      if (!group) {
+        const lid = await profileIdentity(message.key, socket.signalRepository?.lidMapping, aliases)
+        if (!lid || !/^\d+@lid$/.test(lid)) return reply('Identitas akun belum tersedia. Coba .profile di chat pribadi.')
+        const value = Buffer.from(lid).toString('base64url') + '.' + (Date.now() + 600000)
+        url.searchParams.set('access', value + '.' + sign(value).toString('hex'))
       }
-      if (group) return reply('Link Shop dikirim ke chat pribadi.')
+      if (!active()) return
+      const text = '*SeaBot Shop*\n' + (group
+        ? 'Lihat katalog gelar dan tema stiker. Untuk beli, ketik .shop di chat pribadi SeaBot.'
+        : 'Buka toko untuk memakai coin. Link pribadi ini berlaku 10 menit.')
+      try {
+        await socket.sendMessage(chat, { text, footer: 'SeaBot Shop', nativeFlow: [
+          { text: 'Buka Shop', url: url.href, useWebview: true }
+        ] }, { quoted: message })
+      } catch {
+        await reply(text + '\n' + url.href)
+      }
     }
   }
 }

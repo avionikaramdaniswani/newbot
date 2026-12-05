@@ -8,10 +8,11 @@ export function registerShopRoutes(app, shop) {
   app.get('/shop', async (request, reply) => {
     privateResponse(reply)
     const { access, tab, notice, item } = request.query
+    const publicCatalog = access === undefined
     const lid = shop.identify(access)
     const profile = lid ? await shop.profile(lid) : null
-    return reply.code(lid ? 200 : 401).type('text/html').send(shopPage({
-      access: lid ? access : '', profile, collection: tab === 'collection', notice, selected: item
+    return reply.code(lid || publicCatalog ? 200 : 401).type('text/html').send(shopPage({
+      access: lid ? access : '', profile, publicCatalog, collection: tab === 'collection', notice, selected: item
     }))
   })
   app.post('/shop', async (request, reply) => {

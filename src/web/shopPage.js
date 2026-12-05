@@ -11,12 +11,12 @@ const notices = {
   unowned: 'Item ini belum ada di koleksimu.'
 }
 
-export function shopPage({ access, profile, collection, notice, selected }) {
+export function shopPage({ access, profile, publicCatalog, collection, notice, selected }) {
   const token = escape(access ?? '')
   const link = (tab, item = '') => '?access=' + token + (tab ? '&amp;tab=collection' : '') + (item ? '&amp;item=' + item : '')
   const owned = profile?.shopOwned ?? []
   const balance = profile?.coin ?? 0
-  const items = Object.entries(shopItems).filter(([id]) => !collection || owned.includes(id))
+  const items = Object.entries(shopItems).filter(([id]) => publicCatalog || !collection || owned.includes(id))
   const preview = item => item.kind === 'quote'
     ? `<div class="bubble" style="background:${item.bubble};color:${item.ink}"><strong style="color:${item.accent}">Nama kamu</strong><br>Sampai ketemu di grup!</div>`
     : `<span class="title-preview">${item.name}</span>`
@@ -43,6 +43,8 @@ export function shopPage({ access, profile, collection, notice, selected }) {
     <span>${owned.includes(id) ? 'Dimiliki' : coin(entry.price)}</span>
     ${profile.shopEquipped?.[entry.kind] === id ? '<span>Dipakai</span>' : owned.includes(id) ? form(id, 'equip', 'Pakai') : '<a class="button" href="' + link(collection, id) + '">Beli</a>'}</div></article>`).join('') || '<p>Koleksimu masih kosong.</p>'}</div>
   ${item && !owned.includes(selected) ? `<div class="sheet"><article role="dialog" aria-label="Konfirmasi pembelian"><div class="preview">${preview(item)}</div><h2>${item.name}</h2><p>Harga ${coin(item.price)}. ${balance >= item.price ? 'Sisa saldo ' + coin(balance - item.price) + '.' : 'Saldo belum cukup.'}</p>${balance >= item.price ? form(selected, 'buy', 'Konfirmasi beli') : ''}<a href="${link(collection)}">Kembali</a></article></div>` : ''}`
+  : publicCatalog ? `<p class="notice">Untuk membeli item dengan coin, ketik .shop di chat pribadi SeaBot.</p>
+  <div class="grid">${items.map(([, entry]) => `<article><div class="preview">${preview(entry)}</div><h2>${entry.name}</h2><p>${coin(entry.price)}</p></article>`).join('')}</div>`
   : '<p class="notice">Buka link baru lewat .shop di WhatsApp. Jika profilmu belum ada, jalankan .profile dulu.</p>'}
   </main></html>`
 }
