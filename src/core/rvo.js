@@ -34,7 +34,8 @@ export async function handleRvo({ socket, message, groups, active, log, allowTog
       '────────────────',
       '│ *ID*  ·  ' + jid,
       '│ *Anggota*  ·  ' + (count ?? 'Belum tersedia'),
-      '│ *RVO*  ·  ' + (settings?.rvo ? 'Aktif' : 'Nonaktif')
+      '│ *RVO*  ·  ' + (settings?.rvo ? 'Aktif' : 'Nonaktif'),
+      '│ *Anti-delete*  ·  ' + (settings?.antiDelete ? 'Aktif' : 'Nonaktif')
     ].join('\n')
     if (active()) await socket.sendMessage(jid, { text }, { quoted: message })
     return

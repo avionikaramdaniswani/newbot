@@ -1,6 +1,7 @@
 import { messageEntry } from './messageEntry.js'
 import { replyWithProfile } from './profile.js'
 import { handleRvo } from './rvo.js'
+import { attachAntiDelete } from './antiDelete.js'
 import { handleGroupStory } from './groupStory.js'
 import { createSpyfail } from './spyfail.js'
 import { createSuit } from './suit.js'
@@ -38,6 +39,7 @@ export function attachBotHandlers({
     return true
   }
 
+  attachAntiDelete({ sock, groups, active, log, markSeen })
   sock.ev.on('contacts.upsert', list => rememberQuoteContacts(list, quoteAuthors))
   sock.ev.on('contacts.update', list => rememberQuoteContacts(list, quoteAuthors))
 

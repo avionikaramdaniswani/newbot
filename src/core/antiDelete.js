@@ -1,0 +1,74 @@
+import { jidNormalizedUser, proto } from '@itsliaaa/baileys'
+
+const retention = 30 * 60 * 1000
+
+export function attachAntiDelete({ sock, groups, active, log, markSeen }) {
+  const cache = new Map()
+  const pending = new Map()
+  const messageId = key => JSON.stringify([key.remoteJid, key.id])
+  const isGroup = key => key?.remoteJid?.endsWith('@g.us') && key.id && !key.fromMe
+
+  function queue(jid, task) {
+    const next = (pending.get(jid) ?? Promise.resolve()).then(async () => {
+      if (active()) await task()
+    }).catch(() => log.warn('Gagal memproses anti-delete'))
+      .finally(() => { if (pending.get(jid) === next) pending.delete(jid) })
+    pending.set(jid, next)
+  }
+
+  sock.ev.on('messages.upsert', ({ type, messages }) => {
+    if (!active() || type !== 'notify') return
+    for (const message of messages) {
+      const { key, message: body } = message
+      const text = body?.conversation ?? body?.extendedTextMessage?.text
+      if (!isGroup(key) || !text?.trim() || body.ephemeralMessage || body.extendedTextMessage?.contextInfo?.expiration) continue
+      const jid = key.remoteJid
+      const id = messageId(key)
+      queue(jid, async () => {
+        if (text.trim().toLowerCase() === '.antidelete') {
+          if (!markSeen('antidelete:' + id)) return
+          const metadata = await sock.groupMetadata(jid)
+          const sender = [key.participant, key.participantAlt].filter(Boolean).map(jidNormalizedUser)
+          const admin = metadata.participants.some(member =>
+            ['admin', 'superadmin'].includes(member.admin) &&
+            [member.id, member.lid, member.phoneNumber].filter(Boolean)
+              .some(address => sender.includes(jidNormalizedUser(address))))
+          if (!active()) return
+          if (!admin) return sock.sendMessage(jid, { text: 'Hanya admin grup yang bisa mengubah anti-delete.' }, { quoted: message })
+          const group = await groups.findOneAndUpdate({ _id: jid }, [{
+            $set: { antiDelete: { $not: [{ $ifNull: ['$antiDelete', false] }] } }
+          }], { upsert: true, returnDocument: 'after' })
+          if (!group.antiDelete) {
+            for (const [entryId, entry] of cache) if (entry.key.remoteJid === jid) cache.delete(entryId)
+          }
+          if (active()) await sock.sendMessage(jid, { text: group.antiDelete
+            ? '*Anti-delete aktif.* Pesan teks baru yang ditarik dalam 30 menit dapat dikirim ulang.'
+            : '*Anti-delete nonaktif.*' }, { quoted: message })
+          return
+        }
+        if (!(await groups.findOne({ _id: jid, antiDelete: true }))) return
+        const now = Date.now()
+        for (const [entryId, entry] of cache) if (entry.expires <= now) cache.delete(entryId)
+        if (cache.has(id)) return
+        cache.set(id, { key, text: text.slice(0, 4096), expires: now + retention })
+        if (cache.size > 1000) cache.delete(cache.keys().next().value)
+      })
+    }
+  })
+
+  sock.ev.on('messages.update', updates => {
+    if (!active()) return
+    for (const { key, update } of updates) {
+      if (update.messageStubType !== proto.WebMessageInfo.StubType.REVOKE || !key?.remoteJid?.endsWith('@g.us') || !key.id) continue
+      queue(key.remoteJid, async () => {
+        const id = messageId(key)
+        const original = cache.get(id)
+        cache.delete(id)
+        if (!original || original.expires <= Date.now() || !active()) return
+        await sock.sendMessage(key.remoteJid, { text: '*Pesan ditarik*\n' + original.text }, {
+          quoted: { key: original.key, message: { conversation: original.text } }
+        })
+      })
+    }
+  })
+}
