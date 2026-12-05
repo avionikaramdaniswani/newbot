@@ -7,6 +7,9 @@ const digest = value => createHash('sha256').update(value).digest()
 const groupView = (notice, jid, tab) => '/?' + new URLSearchParams({
   view: 'grup', grp: notice, ...(jid ? { group: jid, tab } : {})
 })
+const userSettings = (notice, lid) => '/?' + new URLSearchParams({
+  view: 'pengguna', usr: notice, ...(lid ? { user: lid, tab: 'pengaturan' } : {})
+})
 
 export function registerWebRoutes({
   app,
@@ -86,9 +89,10 @@ export function registerWebRoutes({
 
     let usersData
     if (view === 'pengguna') {
+      const selected = typeof request.query.user === 'string' ? request.query.user : ''
       const [userDocs, aliasDocs] = await Promise.all([
-        profiles.find({}).sort({ createdAt: -1 }).limit(100).toArray(),
-        aliases.find({}).toArray()
+        selected ? profiles.find({ _id: selected }).toArray() : profiles.find({}).sort({ createdAt: -1 }).limit(100).toArray(),
+        aliases.find(selected ? { lid: selected } : {}).toArray()
       ])
       const phoneByLid = new Map(aliasDocs.map(a => [a.lid, String(a._id || '').replace(/@s\.whatsapp\.net$/, '')]))
       usersData = {
@@ -100,7 +104,9 @@ export function registerWebRoutes({
           coin: Number(u.coin ?? 0),
           createdAt: u.createdAt
         })),
-        notice: request.query.usr
+        notice: selected && !userDocs.length ? 'missing' : request.query.usr,
+        selected,
+        tab: request.query.tab
       }
     }
 
@@ -117,10 +123,10 @@ export function registerWebRoutes({
     const saldo = Number.parseInt(String(request.body?.saldo ?? ''), 10)
     const coin = Number.parseInt(String(request.body?.coin ?? ''), 10)
     if (!lid || !name || !Number.isInteger(saldo) || saldo < 0 || !Number.isInteger(coin)) {
-      return reply.redirect('/?view=pengguna&usr=invalid')
+      return reply.redirect(userSettings('invalid', lid))
     }
     await profiles.updateOne({ _id: lid }, { $set: { name, saldo, coin } })
-    return reply.redirect('/?view=pengguna&usr=updated')
+    return reply.redirect(userSettings('updated', lid))
   })
 
   app.post('/users/delete', async (request, reply) => {

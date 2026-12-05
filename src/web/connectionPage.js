@@ -160,28 +160,43 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
   }
 
   const usrNotices = {
+    missing: '<div class="alert alert-err">Pengguna tidak ditemukan. <a href="?view=pengguna">Kembali ke daftar pengguna</a></div>',
     updated: '<div class="alert alert-ok">Data pengguna berhasil diperbarui.</div>',
     deleted: '<div class="alert alert-ok">Pengguna berhasil dihapus.</div>',
     invalid: '<div class="alert alert-err">Data tidak valid. Nama wajib diisi, saldo minimal 0, dan coin berupa angka bulat.</div>'
   }
   const usrItems = usersData?.items ?? []
   const usrNotice = usrNotices[usersData?.notice] ?? ''
+  const userLink = (lid, tab) => '?view=pengguna&user=' + encodeURIComponent(lid) + '&tab=' + tab
+  const selectedUser = usrItems.find(user => user.lid === usersData?.selected)
+  const userTabs = { ringkasan: 'Ringkasan', pengaturan: 'Pengaturan' }
+  const userTab = usersData?.tab === 'pengaturan' ? 'pengaturan' : 'ringkasan'
   const usrRows = usrItems.map(u => `<tr data-search="${escape((u.name + ' ' + u.phone + ' ' + u.lid).toLowerCase())}">
-    <td><strong>${escape(u.name)}</strong><div class="cell-sub"><code class="mono-tag">${escape(u.lid)}</code></div></td>
-    <td class="num">${u.phone ? '+' + escape(u.phone) : '<span class="muted">—</span>'}</td>
-    <td class="num"><strong>Rp${rupiah.format(u.saldo)}</strong></td>
+    <td><strong>${escape(u.name)}</strong></td>
     <td class="num">${rupiah.format(u.coin)} coin</td>
-    <td class="actions-cell">
-      <button type="button" class="btn btn-ghost btn-xs js-usr-edit"
-        data-lid="${escape(u.lid)}"
-        data-name="${escape(u.name)}"
-        data-saldo="${u.saldo}"
-        data-coin="${u.coin}">Edit</button>
-      <button type="button" class="btn btn-danger-ghost btn-xs js-usr-del"
-        data-lid="${escape(u.lid)}"
-        data-name="${escape(u.name)}">Hapus</button>
-    </td>
+    <td><a class="btn btn-ghost btn-xs" href="${escape(userLink(u.lid, 'ringkasan'))}">Lihat</a></td>
   </tr>`).join('')
+
+  function userDetail(u) {
+    const row = (label, value) => `<div class="group-detail-row"><strong>${label}</strong><span>${value}</span></div>`
+    const panels = {
+      ringkasan: row('ID pengguna', escape(u.lid)) + row('Nomor', u.phone ? '+' + escape(u.phone) : 'Belum tersedia')
+        + row('Saldo', 'Rp' + rupiah.format(u.saldo)) + row('Coin', rupiah.format(u.coin) + ' coin'),
+      pengaturan: `<form class="form-stack user-settings" method="POST" action="/users/edit">
+        <input type="hidden" name="lid" value="${escape(u.lid)}">
+        <div><label for="usr-name">Nama</label><input id="usr-name" name="name" value="${escape(u.name)}" maxlength="80" required></div>
+        <div><label for="usr-saldo">Saldo (Rp)</label><input id="usr-saldo" name="saldo" type="number" value="${u.saldo}" min="0" required></div>
+        <div><label for="usr-coin">Coin</label><input id="usr-coin" name="coin" type="number" value="${u.coin}" required></div>
+        <div><button type="submit" class="btn btn-primary">Simpan Perubahan</button></div>
+      </form><div class="group-detail-row"><div><strong>Hapus pengguna</strong><p class="muted">Data profil, saldo, dan coin akan dihapus.</p></div>
+        <button type="button" class="btn btn-danger-ghost btn-xs js-usr-del" data-lid="${escape(u.lid)}" data-name="${escape(u.name)}">Hapus pengguna</button></div>`
+    }
+    return `<section class="panel"><div class="panel-head"><div>
+      <a class="group-back" href="?view=pengguna">← Kembali ke daftar pengguna</a><h2>${escape(u.name)}</h2>
+      </div></div><nav class="group-tabs" aria-label="Detail pengguna">${Object.entries(userTabs).map(([id, label]) =>
+        `<a href="${escape(userLink(u.lid, id))}" ${id === userTab ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
+      </nav><div class="group-detail">${panels[userTab]}</div></section>`
+  }
 
   const logRows = activity.events.map(({ time, name, sender, group, preview }) =>
     `<div class="feed-row">
@@ -264,34 +279,16 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
       </div>
     </div>`,
     pengguna: `${usrNotice}
-    <section class="panel">
+    ${selectedUser ? userDetail(selectedUser) : `<section class="panel">
       <div class="panel-head">
-        <div><h2>Daftar Pengguna</h2><p>Kelola nama, saldo, dan coin pengguna dari MongoDB.</p></div>
+        <div><h2>Daftar Pengguna</h2><p>Pilih pengguna untuk melihat akun dan pengaturannya.</p></div>
         <div class="head-actions">
           <input type="search" class="search-input" id="usrSearch" placeholder="Cari nama, nomor, atau ID..." aria-label="Cari pengguna">
           <span class="mono-tag">${usrItems.length} pengguna</span>
         </div>
       </div>
-      ${usrRows ? `<div class="table-wrap"><table id="usrTable"><thead><tr><th>Pengguna</th><th>Nomor</th><th class="num">Saldo</th><th class="num">Coin</th><th></th></tr></thead><tbody>${usrRows}</tbody></table></div>` : '<div class="empty">Belum ada pengguna yang terdaftar (`.profile`).</div>'}
-    </section>
-    <div class="modal-backdrop" id="usrModal" hidden>
-      <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="usrModalTitle">
-        <div class="modal-head">
-          <h3 id="usrModalTitle">Edit Pengguna</h3>
-          <button type="button" class="icon-btn" id="usrModalClose" aria-label="Tutup modal">&times;</button>
-        </div>
-        <form class="form-stack modal-body" method="POST" action="/users/edit">
-          <input type="hidden" name="lid" id="usr-lid">
-          <div><label for="usr-name">Nama</label><input id="usr-name" name="name" type="text" maxlength="80" required></div>
-          <div><label for="usr-saldo">Saldo (Rp)</label><input id="usr-saldo" name="saldo" type="number" min="0" required></div>
-          <div><label for="usr-coin">Coin</label><input id="usr-coin" name="coin" type="number" required></div>
-          <div class="modal-foot">
-            <button type="button" class="btn btn-ghost" id="usrModalCancel">Batal</button>
-            <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
-          </div>
-        </form>
-      </div>
-    </div>
+      ${usrRows ? `<div class="table-wrap"><table id="usrTable"><thead><tr><th>Pengguna</th><th class="num">Coin</th><th>Aksi</th></tr></thead><tbody>${usrRows}</tbody></table></div>` : '<div class="empty">Belum ada pengguna yang terdaftar (`.profile`).</div>'}
+    </section>`}
     <div class="modal-backdrop" id="usrDeleteModal" hidden>
       <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="usrDelTitle">
         <div class="modal-head">
@@ -433,6 +430,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
   .group-detail-row + .group-detail-row { border-top: 1px solid var(--border) }
   .group-detail-row form { display: flex; align-items: center; gap: 8px }
   .group-detail-row .group-warn-input { width: 5rem }
+  .user-settings { max-width: 460px; padding: 18px 0 }
   * { box-sizing: border-box }
   body { margin: 0; background: var(--bg); color: var(--text); font: 13.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; -webkit-font-smoothing: antialiased }
   .shell { display: flex; min-height: 100vh }
@@ -767,46 +765,23 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
         });
       });
     }
-    const usrModal = document.getElementById('usrModal');
     const usrDeleteModal = document.getElementById('usrDeleteModal');
-    if (usrModal || usrDeleteModal) {
+    if (usrDeleteModal) {
       const closeUsrModals = () => {
-        if (usrModal) usrModal.hidden = true;
-        if (usrDeleteModal) usrDeleteModal.hidden = true;
+        usrDeleteModal.hidden = true;
       };
-      if (usrModal) {
-        const lidIn = document.getElementById('usr-lid');
-        const nameIn = document.getElementById('usr-name');
-        const saldoIn = document.getElementById('usr-saldo');
-        const coinIn = document.getElementById('usr-coin');
-        document.querySelectorAll('.js-usr-edit').forEach(btn => {
-          btn.addEventListener('click', () => {
-            lidIn.value = btn.dataset.lid || '';
-            nameIn.value = btn.dataset.name || '';
-            saldoIn.value = btn.dataset.saldo || '0';
-            coinIn.value = btn.dataset.coin || '0';
-            usrModal.hidden = false;
-            nameIn.focus();
-          });
+      const delLid = document.getElementById('usrDelLid');
+      const delText = document.getElementById('usrDelText');
+      document.querySelectorAll('.js-usr-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          delLid.value = btn.dataset.lid || '';
+          delText.textContent = 'Apakah Anda yakin ingin menghapus pengguna "' + (btn.dataset.name || delLid.value) + '"? Data saldo dan coin akan terhapus permanen.';
+          usrDeleteModal.hidden = false;
         });
-        document.getElementById('usrModalClose')?.addEventListener('click', closeUsrModals);
-        document.getElementById('usrModalCancel')?.addEventListener('click', closeUsrModals);
-        usrModal.addEventListener('click', e => { if (e.target === usrModal) closeUsrModals(); });
-      }
-      if (usrDeleteModal) {
-        const delLid = document.getElementById('usrDelLid');
-        const delText = document.getElementById('usrDelText');
-        document.querySelectorAll('.js-usr-del').forEach(btn => {
-          btn.addEventListener('click', () => {
-            delLid.value = btn.dataset.lid || '';
-            delText.textContent = 'Apakah Anda yakin ingin menghapus pengguna "' + (btn.dataset.name || delLid.value) + '"? Data saldo dan coin akan terhapus permanen.';
-            usrDeleteModal.hidden = false;
-          });
-        });
-        document.getElementById('usrDelClose')?.addEventListener('click', closeUsrModals);
-        document.getElementById('usrDelCancel')?.addEventListener('click', closeUsrModals);
-        usrDeleteModal.addEventListener('click', e => { if (e.target === usrDeleteModal) closeUsrModals(); });
-      }
+      });
+      document.getElementById('usrDelClose')?.addEventListener('click', closeUsrModals);
+      document.getElementById('usrDelCancel')?.addEventListener('click', closeUsrModals);
+      usrDeleteModal.addEventListener('click', e => { if (e.target === usrDeleteModal) closeUsrModals(); });
       document.addEventListener('keydown', e => { if (e.key === 'Escape') closeUsrModals(); });
     }
   })();
