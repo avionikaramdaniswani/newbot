@@ -5,21 +5,57 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
   const orders = db.collection('shop_topup_requests')
   const profiles = db.collection('profiles')
   const aliases = db.collection('profile_aliases')
-  const prices = JSON.parse(env.VIPAYMENT_ML_PRICES || '{}')
-  const priceFor = pack => {
-    const price = Number(prices[pack])
-    return vip.configured && vip.service(pack) && Number.isSafeInteger(price) && price > 0 ? price : 0
+  const settings = db.collection('settings')
+  let cached
+  async function catalog() {
+    const config = await settings.findOne({ _id:'vip_ml_pricing' })
+    if (!vip.configured) return []
+    if (!cached || cached.until < Date.now()) {
+      const result = await vip.services()
+      if (result.result !== true || !Array.isArray(result.data)) throw new Error('Katalog VIPayment gagal dimuat')
+      cached = { until:Date.now()+30000, items:result.data }
+    }
+    return cached.items.flatMap(item => {
+      const cost = Number(item.price?.[config?.tier || 'basic'])
+      if (item.status !== 'available' || !/^Mobile Legends(?: [A-Z])?$/i.test(item.game)
+        || !/^\s*\d[\d.,]*\s+Diamonds?\b/i.test(item.name)
+        || !/^[a-z0-9_-]{1,64}$/i.test(item.code) || !Number.isSafeInteger(cost) || cost <= 0) return []
+      const custom = config?.custom?.find(entry => entry.code === item.code)?.price
+      const price = custom ?? Math.ceil(cost * (1 + (config?.margin ?? 0)/100))
+      return [{ code:item.code, name:item.name, group:item.game, cost, price, sellable:Boolean(config) && price >= cost }]
+    })
   }
 
-  async function pay({ phone, pack, account, checkoutId }) {
+  async function savePricing(body) {
+    const { tier, margin } = body
+    if (!['basic','premium','special'].includes(tier) || margin === '' || !Number.isFinite(Number(margin))
+      || Number(margin) < 0 || Number(margin) > 1000) return false
+    const previous = await settings.findOne({ _id:'vip_ml_pricing' })
+    const overrides = new Map((previous?.custom || []).map(entry => [entry.code, entry.price]))
+    for (const [field, raw] of Object.entries(body)) {
+      if (!field.startsWith('price_')) continue
+      const code = field.slice(6)
+      if (!/^[a-z0-9_-]{1,64}$/i.test(code)) return false
+      if (!raw) overrides.delete(code)
+      else if (!Number.isSafeInteger(Number(raw)) || Number(raw) <= 0) return false
+      else overrides.set(code, Number(raw))
+    }
+    const custom = Array.from(overrides, ([code, price]) => ({ code, price }))
+    await settings.updateOne({ _id:'vip_ml_pricing' }, { $set:{tier,margin:Number(margin),custom} }, {upsert:true})
+    return true
+  }
+
+  async function pay({ phone, pack, account, checkoutId, quotedPrice }) {
     if (!phone) return 'ml_login'
     if (typeof checkoutId !== 'string' || !/^[a-f0-9-]{36}$/.test(checkoutId)) return 'ml_unavailable'
     const target = mobileLegendsTarget(account)
-    const price = priceFor(pack)
+    const product = (await catalog().catch(() => [])).find(item => item.code === pack && item.sellable)
+    const price = product?.price
+    if (price && price !== Number(quotedPrice)) return 'ml_changed'
     if (!price || !target) return 'ml_unavailable'
     const alias = await aliases.findOne({ _id: phone + '@s.whatsapp.net' })
     if (!alias?.lid) return 'ml_balance'
-    const service = vip.service(pack)
+    const service = product.code
     const _id = 'ml:' + createHash('sha256').update(phone + ':' + checkoutId).digest('hex')
     const session = client.startSession()
     let outcome
@@ -29,7 +65,7 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
         const debit = await profiles.updateOne({ _id: alias.lid, saldo: { $gte: price } }, { $inc: { saldo: -price } }, { session })
         if (!debit.modifiedCount) return 'ml_balance'
         await orders.insertOne({
-          _id, game: 'ml', pack, account, phone, verified: true, createdAt: new Date(),
+          _id, game: 'ml', pack: product.name, account, phone, verified: true, createdAt: new Date(),
           status: 'review', paidAmount: price, paidWith: 'saldo', vipService: service
         }, { session })
         return 'paid'
@@ -56,5 +92,5 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
     return 'ml_processing'
   }
 
-  return { pay, priceFor, checkoutId: randomUUID }
+  return { pay, catalog, savePricing, checkoutId: randomUUID }
 }

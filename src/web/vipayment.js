@@ -18,6 +18,7 @@ export function createVipayment(env = process.env, request = fetch) {
 
   return {
     configured, service, nicknameEnabled: configured && Boolean(nicknameCode),
+    services: () => call('services', { filter_status: 'available' }),
     nickname: (target, additional_target) => call('get-nickname', { code: nicknameCode, target, additional_target }),
     order: (service, data_no, data_zone) => call('order', { service, data_no, data_zone }),
     status: trxid => call('status', { trxid })

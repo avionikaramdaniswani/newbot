@@ -19,7 +19,7 @@ export function registerWebRoutes({
   adminToken,
   pairingPhone,
   collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings, catalog, shopOrders },
-  modules: { flashSale, coinMarket, banners },
+  modules: { flashSale, coinMarket, banners, mlCheckout },
   getRuntimeState,
   setOwnerNumber,
   setPublicUrl
@@ -61,6 +61,11 @@ export function registerWebRoutes({
     return reply.redirect('/?view=banner' + (changed ? '' : '&saved=refresh'),303)
   })
 
+  app.post('/admin/catalog/vip', async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    if (!await mlCheckout.savePricing(request.body || {})) return reply.code(400).send('Periksa margin dan harga khusus.')
+    return reply.redirect('/?view=katalog&tab=vip',303)
+  })
   app.post('/admin/catalog', async (request, reply) => {
     if (!requireAuth(request, reply)) return
     const { id, name, currency, category, quantities } = request.body || {}
@@ -156,6 +161,10 @@ export function registerWebRoutes({
     const orderTab = ['topup','flash','riwayat'].includes(tab) ? tab : pendingFlash && !pendingTopup ? 'flash' : 'topup'
     const orders = view === 'pesanan' && orderTab !== 'flash'
       ? await shopOrders.find({status:orderTab === 'riwayat' ? 'done' : { $in:['pending','review','processing','failed'] }}).sort({createdAt:orderTab === 'riwayat' ? -1 : 1}).limit(100).toArray() : []
+    const vipCatalog = view === 'katalog' && tab === 'vip' ? {
+      items: await mlCheckout.catalog().catch(() => null),
+      pricing: await settings.findOne({ _id:'vip_ml_pricing' })
+    } : null
     const products = view === 'katalog' ? await loadCatalog(catalog) : {}
 
     const image = view === 'koneksi' && qr && !pairingPhone ? await QRCode.toDataURL(qr) : null
@@ -232,7 +241,7 @@ export function registerWebRoutes({
     }
 
     return reply.type('text/html').send(connectionPage({
-      bannerIds: view === 'banner' ? await banners.list() : [], vip, pendingTopup, pendingFlash, orders, orderTab, products, tab, status, image, code, view, activity: { today, events }, ownerNumber, publicUrl,
+      bannerIds: view === 'banner' ? await banners.list() : [], vip, vipCatalog, pendingTopup, pendingFlash, orders, orderTab, products, tab, status, image, code, view, activity: { today, events }, ownerNumber, publicUrl,
       saved: request.query.saved, flashSalesData, groupsData, usersData, coinMarket: coinMarket.getState()
     }))
   })

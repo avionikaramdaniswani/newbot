@@ -10,6 +10,7 @@ function readCookie(request, name) {
   return (request.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(name + '='))?.slice(name.length + 1) || ''
 }
 const notices = {
+  ml_changed: 'Harga paket berubah. Periksa harga terbaru sebelum membayar.',
   ml_login: 'Masuk lewat WhatsApp untuk membayar dengan saldo.',
   ml_unavailable: 'Paket belum tersedia untuk pembayaran saldo.',
   ml_balance: 'Saldo tidak cukup atau profil belum terhubung. Cek saldo lewat .profile.',
@@ -33,7 +34,7 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
     const phone = await access.identity(readCookie(request, 'shop_session'))
     const panel = {
       catalog: await getCatalog(),
-      mlPrices: game === 'ml' && mlCheckout ? mlCheckout.priceFor : () => 0,
+      mlPackages: game === 'ml' && mlCheckout ? (await mlCheckout.catalog().catch(() => [])).filter(item => item.sellable) : [],
       checkoutId: game === 'ml' && mlCheckout?.checkoutId(),
       mlOrders: tab === 'profil' && phone && mlCheckout
         ? await access.orders.find({ phone, paidWith:'saldo', game:'ml' }).sort({createdAt:-1}).limit(10).toArray() : [],
@@ -81,7 +82,7 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
     const sessionPhone = await access.identity(readCookie(request,'shop_session'))
     const phone = sessionPhone || normalizePhone(request.body?.phone)
     const products = await getCatalog()
-    if (!phone || !Object.hasOwn(products,game) || !products[game].packs.includes(Number(pack))
+    if (!phone || !Object.hasOwn(products,game) || (game !== 'ml' && !products[game].packs.includes(Number(pack)))
       || typeof account !== 'string' || !/^[a-zA-Z0-9 @()#._-]{1,64}$/.test(account.trim())) {
       return reply.code(400).send('Periksa nomor, nominal, dan ID pemain.')
     }
@@ -89,7 +90,7 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
     if (!await access.quota('order:'+request.ip,20,600000)) return reply.code(429).send('Coba lagi nanti.')
     if (game === 'ml') {
       const notice = mlCheckout ? await mlCheckout.pay({
-        phone: sessionPhone, pack:Number(pack), account:account.trim(), checkoutId:request.body.checkoutId
+        phone: sessionPhone, pack: String(pack).split(':')[0], quotedPrice: String(pack).split(':')[1], account:account.trim(), checkoutId:request.body.checkoutId
       }) : 'ml_unavailable'
       const destination = ['ml_processing','ml_review','ml_existing','ml_login'].includes(notice) ? 'tab=profil' : 'game=ml'
       return reply.redirect('/shop?' + destination + '&notice=' + notice,303)

@@ -67,13 +67,14 @@ const shop = createShop({ getPublicUrl: () => publicUrl })
 const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : null)
 await shopAccess.init()
 const banners = shopBanners(settings)
-registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog), banners, createMlCheckout(mongo, db))
+const mlCheckout = createMlCheckout(mongo, db)
+registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog), banners, mlCheckout)
 registerWebRoutes({
   app,
   adminToken: ADMIN_TOKEN,
   pairingPhone: PAIRING_PHONE,
   collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings, catalog, shopOrders: shopAccess.orders },
-  modules: { flashSale, coinMarket, banners },
+  modules: { flashSale, coinMarket, banners, mlCheckout },
   getRuntimeState: () => ({
     status,
     qr,

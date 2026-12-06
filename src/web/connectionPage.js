@@ -26,7 +26,7 @@ const icons = {
 const iconSvg = (name, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? ''}</svg>`
 
-export function connectionPage({ status, image, code, view, activity, vip, bannerIds = [], pendingTopup = 0, pendingFlash = 0, orders = [], orderTab, products = {}, tab, ownerNumber = '', publicUrl = '', saved, flashSalesData, groupsData, usersData, coinMarket }) {
+export function connectionPage({ status, image, code, view, activity, vip, vipCatalog, bannerIds = [], pendingTopup = 0, pendingFlash = 0, orders = [], orderTab, products = {}, tab, ownerNumber = '', publicUrl = '', saved, flashSalesData, groupsData, usersData, coinMarket }) {
   const page = Object.hasOwn(pages, view) ? view : 'dashboard'
   const [title, description] = pages[page]
   const online = status === 'Terhubung'
@@ -219,7 +219,7 @@ export function connectionPage({ status, image, code, view, activity, vip, banne
     ? (coinMarket.ratePer100 > coinMarket.prevRatePer100 ? 'Naik' : coinMarket.ratePer100 < coinMarket.prevRatePer100 ? 'Turun' : 'Stabil')
     : 'Stabil'
 
-  const category = tab === 'sosmed' ? 'sosmed' : 'game'
+  const category = ['sosmed','vip'].includes(tab) ? tab : 'game'
   const storeTabs = (view, options, current) => `<nav class="group-tabs">${options.map(([key,label]) => `<a href="?view=${view}&tab=${key}" ${key === current ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`
   function productForm(id = '', product = {}) {
     return `<form class="form-grid panel-body" method="post" action="/admin/catalog">
@@ -255,9 +255,15 @@ export function connectionPage({ status, image, code, view, activity, vip, banne
       <button class="btn btn-ghost" name="action" value="down" ${i === bannerIds.length-1 ? 'disabled' : ''}>Turun</button>
       <button class="btn btn-danger-ghost" name="action" value="remove" onclick="return confirm('Hapus banner ini?')">Hapus</button></form></div>
       <img style="display:block;width:min(100%,480px)" src="/shop/banner/${escape(id)}" alt="Pratinjau banner ${i+1}"></section>`).join('') || '<p class="empty">Beranda menampilkan banner bawaan sampai kamu mengunggah gambar pertama.</p>'}`,
-    katalog: `${storeTabs('katalog',[['game','Game'],['sosmed','Sosmed']],category)}
+    katalog: `${storeTabs('katalog',[['game','Game'],['sosmed','Sosmed'],['vip','Mobile Legends VIP']],category)}
+      ${vipCatalog ? `<section class="panel"><form class="form-grid panel-body" action="/admin/catalog/vip" method="post">
+        <label>Tier harga VIPayment<select name="tier">${['basic','premium','special'].map(tier => `<option ${(vipCatalog.pricing?.tier || 'basic') === tier ? 'selected' : ''}>${tier}</option>`).join('')}</select></label>
+        <label>Margin (%)<input type="number" min="0" max="1000" step="0.01" name="margin" required value="${vipCatalog.pricing?.margin ?? 0}"></label>
+        ${vipCatalog.items?.length ? vipCatalog.items.map(item => `<label>${escape(item.name)} · ${escape(item.group)} · ${escape(item.code)} · Modal Rp${rupiah.format(item.cost)}
+          <input type="number" min="1" name="price_${escape(item.code)}" placeholder="Harga khusus (opsional)" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></label>`).join('') : '<p>Katalog VIPayment belum tersedia.</p>'}
+        <button class="btn btn-primary">Simpan harga</button></form></section>` : `
       <section class="panel"><details><summary class="panel-head">Tambah produk</summary>${productForm()}</details></section>
-      ${Object.entries(products).filter(([,p]) => (p.category || 'game') === category).map(([id,p]) => `<section class="panel"><details><summary class="panel-head"><strong>${escape(p.name)}</strong><span>${p.packs.length} nominal · Edit</span></summary>${productForm(id,p)}</details></section>`).join('') || '<p class="empty">Belum ada produk.</p>'}`,
+      ${Object.entries(products).filter(([,p]) => (p.category || 'game') === category).map(([id,p]) => `<section class="panel"><details><summary class="panel-head"><strong>${escape(p.name)}</strong><span>${p.packs.length} nominal · Edit</span></summary>${productForm(id,p)}</details></section>`).join('') || '<p class="empty">Belum ada produk.</p>'}`}`,
     pesanan: `${Object.hasOwn(vipNotices,saved) ? `<p class="alert alert-err">${vipNotices[saved]}</p>` : ''}${storeTabs('pesanan',[['topup','Top-up ('+pendingTopup+')'],['flash','Klaim Flash Sale ('+pendingFlash+')'],['riwayat','Top-up selesai']],orderTab)}
       ${orderTab === 'flash' ? `${fsNotice}    <section class="panel">
       <div class="panel-head">
