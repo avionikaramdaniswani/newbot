@@ -265,8 +265,8 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
       <form class="form-grid panel-body vip-settings" method="post" action="/admin/catalog/vip">${pricingFields}<button class="btn btn-primary">Simpan harga</button></form></section>`
     const [group, items] = selected
     const imageTab = vipCatalog.detail === 'settings'
-    return `<a href="${gameUrl}">← Semua Game</a><section class="panel">
-      <div class="panel-head"><h2>${escape(group)}</h2></div>
+    return `<a class="vip-back" href="${gameUrl}">← Semua Game</a><section class="panel vip-detail">
+      <div class="panel-head vip-title"><h2>${escape(group)}</h2><small>${items.length} layanan</small></div>
       <nav class="group-tabs"><a href="${variantUrl(group)}" ${imageTab ? '' : 'aria-current="page"'}>List Service</a>
       <a href="${variantUrl(group)}&amp;detail=settings" ${imageTab ? 'aria-current="page"' : ''}>Pengaturan</a></nav>
       ${imageTab ? `<div class="panel-body"><article class="vip-image-card">
@@ -274,17 +274,17 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
         <form class="image-upload" data-group="${escape(group)}" data-endpoint="/admin/catalog/vip/image">
           <label>Gambar persegi<input type="file" required accept="image/jpeg,image/png,image/webp"></label><button class="btn btn-primary">Simpan gambar</button><p role="status"></p>
         </form><form method="post" action="/admin/catalog/vip/image/remove"><input type="hidden" name="group" value="${escape(group)}"><button class="btn btn-ghost">Pakai ikon bawaan</button></form>
-      </article></div>` : `<form id="vipVisibility" class="panel-body" method="post" action="/admin/catalog/vip/visibility">
+      </article></div>` : `<form id="vipVisibility" class="vip-toolbar" method="post" action="/admin/catalog/vip/visibility">
         <input type="hidden" name="variant" value="${escape(group)}"><input type="hidden" name="codes">
-        <label>Cari layanan<input type="search" id="vipServiceSearch" placeholder="Nama atau kode"></label>
-        <label>Status pilihan<select name="visibility"><option value="show">Tampil</option><option value="hide">Disembunyikan</option><option value="review">Belum ditinjau</option></select></label>
-        <button class="btn btn-primary">Terapkan ke pilihan</button><p role="status"></p>
+        <label class="vip-search">Cari layanan<input type="search" id="vipServiceSearch" placeholder="Nama atau kode"></label>
+        <label>Ubah status pilihan<select name="visibility"><option value="show">Tampil</option><option value="hide">Disembunyikan</option><option value="review">Belum ditinjau</option></select></label>
+        <button class="btn btn-primary">Terapkan</button><p class="vip-feedback" role="status"></p>
       </form><form method="post" action="/admin/catalog/vip">
         <input type="hidden" name="variant" value="${escape(group)}">
         <input type="hidden" name="tier" value="${escape(vipCatalog.pricing?.tier || 'basic')}">
         <input type="hidden" name="margin" value="${vipCatalog.pricing?.margin ?? 0}">
         <div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="vipSelectAll" aria-label="Pilih semua hasil"></th><th>Paket</th><th>Status shop</th><th>Modal</th><th>Harga jual</th><th>Harga khusus (Rp)</th></tr></thead><tbody>
-        ${items.map(item => `<tr data-vip-service="${escape((item.name+' '+item.code).toLowerCase())}"><td><input type="checkbox" data-vip-code="${escape(item.code)}" aria-label="Pilih ${escape(item.name)}"></td><td><strong>${escape(item.name)}</strong><div class="cell-sub">${escape(item.code)}</div></td><td>${({show:'Tampil',hide:'Disembunyikan',review:'Belum ditinjau'})[item.visibility] || 'Belum ditinjau'}</td>
+        ${items.map(item => `<tr data-vip-service="${escape((item.name+' '+item.code).toLowerCase())}"><td><input type="checkbox" data-vip-code="${escape(item.code)}" aria-label="Pilih ${escape(item.name)}"></td><td><strong>${escape(item.name)}</strong><div class="cell-sub">${escape(item.code)}</div></td><td><span class="vip-status" data-status="${escape(item.visibility || 'review')}">${({show:'Tampil',hide:'Disembunyikan',review:'Belum ditinjau'})[item.visibility] || 'Belum ditinjau'}</span></td>
           <td>${item.cost == null ? '—' : 'Rp' + rupiah.format(item.cost)}</td><td><strong>${item.price == null ? '—' : 'Rp' + rupiah.format(item.price)}</strong></td>
           <td><input aria-label="Harga khusus ${escape(item.code)}" type="number" min="1" name="price_${escape(item.code)}" placeholder="Ikuti margin" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></td></tr>`).join('')}
         </tbody></table></div><div class="panel-body vip-actions"><button class="btn btn-primary">Simpan harga khusus</button></div></form>`}
@@ -658,6 +658,30 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
 .vip-image-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
 .vip-image-card{border:1px solid var(--border);border-radius:10px;padding:14px;display:grid;gap:8px}
 .vip-image-card img{object-fit:cover;border-radius:10px}.vip-image-card form label{display:block}
+.vip-back { width: fit-content; color: #873a15; font-weight: 600; text-decoration: none }
+.vip-back:hover { text-decoration: underline }
+.vip-detail { border-radius: 14px }
+.vip-title { background: #fffaf6; padding-block: 18px }
+.vip-title h2 { font-size: 18px; letter-spacing: -.025em }
+.vip-title small { color: var(--muted); white-space: nowrap }
+.vip-toolbar { display: grid; grid-template-columns: minmax(0,1fr) minmax(150px,210px) auto; align-items: end; gap: 12px; padding: 14px 18px; background: #fffaf6; border-bottom: 1px solid var(--border) }
+.vip-toolbar label { display: grid; gap: 5px; min-width: 0 }
+.vip-toolbar input, .vip-toolbar select, .vip-toolbar button { min-height: 40px; font: inherit }
+.vip-toolbar select { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; background: white; color: inherit }
+.vip-feedback { grid-column: 1/-1; margin: 0; color: #873a15 }
+.vip-feedback:empty { display: none }
+.vip-detail table { min-width: 720px }
+.vip-detail tbody tr[hidden] { display: none }
+.vip-detail tbody tr:hover { background: #fffaf6 }
+.vip-detail input[type=checkbox] { accent-color: #a44019 }
+.vip-detail input[name^=price_] { width: 130px }
+.vip-status { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 11.5px; white-space: nowrap; background: #fff0db; color: #774810 }
+.vip-status[data-status=show] { background: #e8f6ed; color: #235b37 }
+.vip-status[data-status=hide] { background: #efedea; color: #5b534e }
+@media(max-width:680px) {
+  .vip-toolbar { grid-template-columns: minmax(0,1fr) auto }
+  .vip-search { grid-column: 1/-1 }
+}
 </style>
 </head>
 <body>
