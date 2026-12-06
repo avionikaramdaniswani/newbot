@@ -58,11 +58,27 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
     return true
   }
 
-  async function pay({ phone, pack, account, checkoutId, quotedPrice }) {
+  const checks = db.collection('shop_access')
+  async function checkAccount(account, variant) {
+    const target = mobileLegendsTarget(account)
+    if (!target || !vip.nicknameEnabled) return
+    const result = await vip.nickname(target[1], target[2])
+    if (result.result !== true || typeof result.data !== 'string' || !result.data.trim()) return
+    const token = randomUUID()
+    await checks.insertOne({ _id:'nickname:' + token, account, variant,
+      nickname:result.data.trim().slice(0,80), expires:new Date(Date.now()+900000) })
+    return token
+  }
+  async function verifiedAccount(token, variant) {
+    if (!/^[a-f0-9-]{36}$/.test(token)) return
+    return checks.findOne({ _id:'nickname:' + token, variant, expires:{ $gt:new Date() } })
+  }
+
+  async function pay({ phone, pack, account, variant, checkoutId, quotedPrice }) {
     if (!phone) return 'ml_login'
     if (typeof checkoutId !== 'string' || !/^[a-f0-9-]{36}$/.test(checkoutId)) return 'ml_unavailable'
     const target = mobileLegendsTarget(account)
-    const product = (await catalog().catch(() => [])).find(item => item.code === pack && item.sellable && item.visibility === 'show')
+    const product = (await catalog().catch(() => [])).find(item => item.code === pack && item.group === variant && item.sellable && item.visibility === 'show')
     const price = product?.price
     if (price && price !== Number(quotedPrice)) return 'ml_changed'
     if (!price || !target) return 'ml_unavailable'
@@ -114,5 +130,5 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
     })
     return true
   }
-  return { setVisibility, pay, catalog, savePricing, checkoutId: randomUUID }
+  return { checkAccount, verifiedAccount, nicknameEnabled:vip.nicknameEnabled, setVisibility, pay, catalog, savePricing, checkoutId: randomUUID }
 }

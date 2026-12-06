@@ -10,6 +10,7 @@ function readCookie(request, name) {
   return (request.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(name + '='))?.slice(name.length + 1) || ''
 }
 const notices = {
+  ml_nickname: 'Akun belum terverifikasi. Periksa User ID dan Server ID atau coba lagi nanti.',
   ml_changed: 'Harga paket berubah. Periksa harga terbaru sebelum membayar.',
   ml_login: 'Masuk lewat WhatsApp untuk membayar dengan saldo.',
   ml_unavailable: 'Paket belum tersedia untuk pembayaran saldo.',
@@ -45,6 +46,9 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
         ? (await settings.find({ _id: /^ml-image:/ }, { projection: { _id:1 } }).toArray()).map(image => '/shop/variant-image/' + image._id.slice(9))
         : []),
       variant: request.query.variant,
+      nicknameEnabled: mlCheckout?.nicknameEnabled,
+      verifiedAccount: game === 'ml' && typeof request.query.variant === 'string'
+        ? await mlCheckout?.verifiedAccount(readCookie(request,'shop_nickname'),request.query.variant) : null,
       packageCategory: request.query.packages,
       mlPackages: (!game || game === 'ml') && tab !== 'profil' && tab !== 'sosmed' && mlCheckout ? (await mlCheckout.catalog().catch(() => [])).filter(item => item.visibility === 'show') : [],
       checkoutId: game === 'ml' && mlCheckout?.checkoutId(),
@@ -89,6 +93,18 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
     await access.logout(readCookie(request,'shop_session'))
     return reply.header('Set-Cookie',cookie('shop_session','',0)).redirect('/shop?tab=profil',303)
   })
+  post('nickname', async (request, reply) => {
+    const { userId, serverId, variant } = request.body || {}
+    if (typeof variant !== 'string' || variant.length > 160) return reply.code(400).send('Varian tidak valid.')
+    const destination = '/shop?game=ml&variant=' + encodeURIComponent(variant)
+    if (!/^\d{1,20}$/.test(userId) || !/^\d{1,12}$/.test(serverId)
+      || !await access.quota('nickname:'+request.ip,15,600000)) {
+      return reply.header('Set-Cookie',cookie('shop_nickname','',0)).redirect(destination+'&notice=ml_nickname',303)
+    }
+    const verified = await mlCheckout?.checkAccount(userId+' ('+serverId+')',variant).catch(() => null)
+    return reply.header('Set-Cookie',cookie('shop_nickname',verified || '',verified ? 900 : 0))
+      .redirect(destination+(verified ? '' : '&notice=ml_nickname'),303)
+  })
   post('order', async (request, reply) => {
     const { game, pack, account } = request.body || {}
     const sessionPhone = await access.identity(readCookie(request,'shop_session'))
@@ -101,8 +117,14 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
     if (game === 'ml' && !mobileLegendsTarget(account)) return reply.code(400).send('Gunakan format ID (Server), contoh 123456 (9876).')
     if (!await access.quota('order:'+request.ip,20,600000)) return reply.code(429).send('Coba lagi nanti.')
     if (game === 'ml') {
+      const variant = request.body.variant
+      const verified = typeof variant === 'string'
+        ? await mlCheckout?.verifiedAccount(readCookie(request,'shop_nickname'),variant) : null
+      if (!verified || verified.account !== account.trim()) {
+        return reply.redirect('/shop?game=ml&variant='+encodeURIComponent(String(variant || ''))+'&notice=ml_nickname',303)
+      }
       const notice = mlCheckout ? await mlCheckout.pay({
-        phone: sessionPhone, pack: String(pack).split(':')[0], quotedPrice: String(pack).split(':')[1], account:account.trim(), checkoutId:request.body.checkoutId
+        phone: sessionPhone, pack: String(pack).split(':')[0], quotedPrice: String(pack).split(':')[1], account:verified.account, variant, checkoutId:request.body.checkoutId
       }) : 'ml_unavailable'
       const destination = ['ml_processing','ml_review','ml_existing','ml_login'].includes(notice) ? 'tab=profil'  : 'game=ml&variant=' + encodeURIComponent(String(request.body.variant || ''))
       return reply.redirect('/shop?' + destination + '&notice=' + notice,303)
