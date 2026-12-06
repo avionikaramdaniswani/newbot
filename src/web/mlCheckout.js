@@ -17,14 +17,13 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
     }
     return cached.items.flatMap(item => {
       const cost = Number(item.price?.[config?.tier || 'basic'])
-      const directTopUp = /^\s*\d[\d.,]*\s+Diamonds?\b/i.test(item.name)
-        || /\b(?:weekly\s+diamond\s+pass|weekly\s+pass|wdp|twilight\s+pass)\b/i.test(item.name)
-      if (item.status !== 'available' || !/^Mobile Legends\b/i.test(item.game?.trim())
-        || !directTopUp || /\b(?:gift|joki|via login)\b/i.test(item.game + ' ' + item.name)
-        || !/^[a-z0-9_-]{1,64}$/i.test(item.code) || !Number.isSafeInteger(cost) || cost <= 0) return []
+      if (!/^Mobile Legends\b/i.test(item.game?.trim()) || typeof item.name !== 'string'
+        || !/^[a-z0-9_-]{1,64}$/i.test(item.code)) return []
+      const hasCost = Number.isSafeInteger(cost) && cost > 0
+      const needsOtherFlow = /\b(?:gift|joki|(?:via|by)\s+login|account|akun)\b/i.test(item.game + ' ' + item.name)
       const custom = config?.custom?.find(entry => entry.code === item.code)?.price
-      const price = custom ?? Math.ceil(cost * (1 + (config?.margin ?? 0)/100))
-      return [{ code:item.code, name:item.name, group:item.game, cost, price, sellable:Boolean(config) && price >= cost }]
+      const price = hasCost ? custom ?? Math.ceil(cost * (1 + (config?.margin ?? 0)/100)) : null
+      return [{ code:item.code, name:item.name, group:item.game, cost:hasCost ? cost : null, price, sellable:Boolean(config) && item.status === 'available' && hasCost && price >= cost && !needsOtherFlow }]
     })
   }
 

@@ -273,7 +273,7 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
         </div>
         ${vipCatalog.result.items?.length ? `<div class="table-wrap"><table><thead><tr><th>Paket</th><th>Modal</th><th>Harga tersimpan</th><th>Harga khusus (Rp)</th></tr></thead><tbody>
           ${groupVipPackages(vipCatalog.result.items).map(([group, items]) => `<tr class="vip-group"><th colspan="4" scope="rowgroup">${escape(group)}</th></tr>${items.map(item => `<tr><td><strong>${escape(item.name)}</strong><div class="cell-sub">${escape(item.code)}</div></td>
-          <td>Rp${rupiah.format(item.cost)}</td><td><strong>Rp${rupiah.format(item.price)}</strong></td>
+          <td>${item.cost == null ? '—' : 'Rp' + rupiah.format(item.cost)}</td><td><strong>${item.price == null ? '—' : 'Rp' + rupiah.format(item.price)}</strong></td>
           <td><input aria-label="Harga khusus ${escape(item.code)}" type="number" min="1" name="price_${escape(item.code)}" placeholder="Ikuti margin" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></td></tr>`).join('')}</tbody>`).join('<tbody>')}
           </table></div>` : `<div class="empty">${escape(vipCatalog.result.error || 'Katalog diterima, tetapi tidak ada paket top-up Mobile Legends aktif dengan harga untuk tier ini.')}</div>`}
         ${vipCatalog.result.providerMessage ? `<p class="panel-body">Pesan VIPayment · ${escape(vipCatalog.result.providerMessage)}</p>` : ''}
