@@ -64,7 +64,7 @@ export function registerWebRoutes({
     const group = request.body?.group
     if (typeof group !== 'string' || group.length > 160) return reply.code(400).send('Varian tidak valid.')
     await settings.deleteOne({ _id: variantImageId(group) })
-    return reply.redirect('/?view=katalog&tab=vip',303)
+    return reply.redirect('/?view=katalog&tab=game&detail=settings&variant=' + encodeURIComponent(group),303)
   })
   app.post('/admin/banners/upload', { bodyLimit: 5500000 }, async (request, reply) => {
     if (!requireAuth(request, reply)) return
@@ -87,7 +87,8 @@ export function registerWebRoutes({
   app.post('/admin/catalog/vip', async (request, reply) => {
     if (!requireAuth(request, reply)) return
     if (!await mlCheckout.savePricing(request.body || {})) return reply.code(400).send('Periksa margin dan harga khusus.')
-    return reply.redirect('/?view=katalog&tab=vip',303)
+    const variant = request.body?.variant
+    return reply.redirect('/?view=katalog&tab=game' + (typeof variant === 'string' && variant ? '&variant=' + encodeURIComponent(variant) : ''),303)
   })
   app.post('/admin/catalog', async (request, reply) => {
     if (!requireAuth(request, reply)) return
@@ -184,7 +185,9 @@ export function registerWebRoutes({
     const orderTab = ['topup','flash','riwayat'].includes(tab) ? tab : pendingFlash && !pendingTopup ? 'flash' : 'topup'
     const orders = view === 'pesanan' && orderTab !== 'flash'
       ? await shopOrders.find({status:orderTab === 'riwayat' ? 'done' : { $in:['pending','review','processing','failed'] }}).sort({createdAt:orderTab === 'riwayat' ? -1 : 1}).limit(100).toArray() : []
-    const vipCatalog = view === 'katalog' && tab === 'vip' ? {
+    const vipCatalog = view === 'katalog' && tab !== 'sosmed' ? {
+      variant: request.query.variant,
+      detail: request.query.detail,
       result: await mlCheckout.catalog().then(items => ({ items })).catch(error => ({
         providerMessage: error.providerMessage,
         error: ({

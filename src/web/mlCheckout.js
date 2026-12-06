@@ -42,7 +42,7 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
       else overrides.set(code, Number(raw))
     }
     const custom = Array.from(overrides, ([code, price]) => ({ code, price }))
-    await settings.updateOne({ _id:'vip_ml_pricing' }, { $set:{tier,margin:Number(margin),custom} }, {upsert:true})
+    await settings.updateOne({ _id:'vip_ml_pricing' }, { $set:body.variant ? {custom} : {tier,margin:Number(margin),custom} }, {upsert:true})
     return true
   }
 

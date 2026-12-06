@@ -248,6 +248,44 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
     return actions ? `<form method="post" action="/admin/topup/vipayment"><input type="hidden" name="id" value="${escape(order._id)}">${actions}</form>` : ''
   }
   const topupRows = orders.map(o => `<tr><td><strong>${escape(o.game.toUpperCase())} · ${escape(o.pack)}</strong><div class="cell-sub">${escape(o.account)}${o.nickname ? ` · ${escape(o.nickname)}` : ''}${o.vipTrxid ? ` · ${escape(o.vipTrxid)}` : ''}</div></td><td><a href="https://wa.me/${escape(o.phone)}">+${escape(o.phone)}</a><div class="cell-sub">${o.verified ? 'Login WhatsApp' : 'Tamu'}</div></td><td>${escape(o.createdAt.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB</td><td>${o.status === 'pending' ? `<form method="post" action="/admin/topup/complete"><input type="hidden" name="id" value="${escape(o._id)}"><button class="btn btn-ghost">Tandai selesai</button></form>` : ({ review:'Perlu cek di VIPayment', processing:'Diproses VIPayment', failed:'Gagal di VIPayment', done:'Selesai' })[o.status] || '—'}${vipActions(o)}</td></tr>`).join('')
+  function gameCatalog() {
+    const groups = groupVipPackages(vipCatalog.result.items || [])
+    const selected = groups.find(([group]) => group === vipCatalog.variant)
+    const gameUrl = '/?view=katalog&tab=game'
+    const variantUrl = group => gameUrl + '&amp;variant=' + encodeURIComponent(group)
+    const pricingFields = `          <label>Tier VIPayment<select name="tier">${['basic','premium','special'].map(tier => `<option ${(vipCatalog.pricing?.tier || 'basic') === tier ? 'selected' : ''}>${tier}</option>`).join('')}</select></label>
+          <label>Margin (%)<input type="number" min="0" max="1000" step="0.01" name="margin" required value="${vipCatalog.pricing?.margin ?? 0}"></label>
+`
+    if (!selected) return `<section class="panel"><div class="panel-head"><h2>Game</h2></div>
+      <div class="panel-body vip-image-grid">${groups.map(([group, items]) => `<a class="vip-image-card" href="${variantUrl(group)}">
+        <img src="${variantImageUrl(group)}" alt="" width="64" height="64" onerror="this.hidden=true">
+        <strong>${escape(group)}</strong><small>${items.length} layanan</small></a>`).join('') || '<p>Belum ada layanan Mobile Legends.</p>'}</div>
+      ${vipCatalog.result.error ? `<p class="panel-body">${escape(vipCatalog.result.error)} ${escape(vipCatalog.result.providerMessage || '')}</p>` : ''}
+      </section><section class="panel"><div class="panel-head"><h2>Harga global VIPayment</h2></div>
+      <form class="form-grid panel-body vip-settings" method="post" action="/admin/catalog/vip">${pricingFields}<button class="btn btn-primary">Simpan harga</button></form></section>`
+    const [group, items] = selected
+    const imageTab = vipCatalog.detail === 'settings'
+    return `<a href="${gameUrl}">← Semua Game</a><section class="panel">
+      <div class="panel-head"><h2>${escape(group)}</h2></div>
+      <nav class="group-tabs"><a href="${variantUrl(group)}" ${imageTab ? '' : 'aria-current="page"'}>List Service</a>
+      <a href="${variantUrl(group)}&amp;detail=settings" ${imageTab ? 'aria-current="page"' : ''}>Pengaturan</a></nav>
+      ${imageTab ? `<div class="panel-body"><article class="vip-image-card">
+        <img src="${variantImageUrl(group)}" alt="Pratinjau" width="64" height="64" onerror="this.hidden=true"><strong>${escape(group)}</strong>
+        <form class="image-upload" data-group="${escape(group)}" data-endpoint="/admin/catalog/vip/image">
+          <label>Gambar persegi<input type="file" required accept="image/jpeg,image/png,image/webp"></label><button class="btn btn-primary">Simpan gambar</button><p role="status"></p>
+        </form><form method="post" action="/admin/catalog/vip/image/remove"><input type="hidden" name="group" value="${escape(group)}"><button class="btn btn-ghost">Pakai ikon bawaan</button></form>
+      </article></div>` : `<form method="post" action="/admin/catalog/vip">
+        <input type="hidden" name="variant" value="${escape(group)}">
+        <input type="hidden" name="tier" value="${escape(vipCatalog.pricing?.tier || 'basic')}">
+        <input type="hidden" name="margin" value="${vipCatalog.pricing?.margin ?? 0}">
+        <div class="table-wrap"><table><thead><tr><th>Paket</th><th>Modal</th><th>Harga jual</th><th>Harga khusus (Rp)</th></tr></thead><tbody>
+        ${items.map(item => `<tr><td><strong>${escape(item.name)}</strong><div class="cell-sub">${escape(item.code)}</div></td>
+          <td>${item.cost == null ? '—' : 'Rp' + rupiah.format(item.cost)}</td><td><strong>${item.price == null ? '—' : 'Rp' + rupiah.format(item.price)}</strong></td>
+          <td><input aria-label="Harga khusus ${escape(item.code)}" type="number" min="1" name="price_${escape(item.code)}" placeholder="Ikuti margin" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></td></tr>`).join('')}
+        </tbody></table></div><div class="panel-body vip-actions"><button class="btn btn-primary">Simpan harga khusus</button></div></form>`}
+      </section>`
+  }
+
   const panels = {
     banner: `<section class="panel"><div class="panel-head"><h2>Banner beranda</h2><span class="mono-tag">${bannerIds.length} / 8</span></div>
       <div class="panel-body">${saved === 'refresh' ? '<p>Daftar berubah. Periksa urutan terbaru.</p>' : ''}
@@ -257,28 +295,8 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
       <button class="btn btn-ghost" name="action" value="down" ${i === bannerIds.length-1 ? 'disabled' : ''}>Turun</button>
       <button class="btn btn-danger-ghost" name="action" value="remove" onclick="return confirm('Hapus banner ini?')">Hapus</button></form></div>
       <img style="display:block;width:min(100%,480px)" src="/shop/banner/${escape(id)}" alt="Pratinjau banner ${i+1}"></section>`).join('') || '<p class="empty">Beranda menampilkan banner bawaan sampai kamu mengunggah gambar pertama.</p>'}`,
-    katalog: `${storeTabs('katalog',[['game','Game'],['sosmed','Sosmed'],['vip','Mobile Legends VIP']],category)}
-      ${vipCatalog ? `${vipCatalog.result.items?.length ? `<section class="panel"><div class="panel-head"><h2>Gambar kartu Game</h2></div>
-      <div class="panel-body vip-image-grid">${groupVipPackages(vipCatalog.result.items).map(([group]) => `<article class="vip-image-card">
-        <img src="${variantImageUrl(group)}" alt="Pratinjau" width="64" height="64" onerror="this.hidden=true"><strong>${escape(group)}</strong>
-        <form class="image-upload" data-group="${escape(group)}" data-endpoint="/admin/catalog/vip/image">
-          <label>Gambar persegi<input type="file" required accept="image/jpeg,image/png,image/webp"></label><button class="btn btn-primary">Simpan gambar</button><p role="status"></p>
-        </form><form method="post" action="/admin/catalog/vip/image/remove"><input type="hidden" name="group" value="${escape(group)}"><button class="btn btn-ghost">Pakai ikon bawaan</button></form>
-      </article>`).join('')}</div></section>` : ''}<section class="panel vip-panel">
-      <div class="panel-head"><div><h2>Harga Mobile Legends</h2><p>Atur margin untuk semua paket atau isi harga jual khusus per paket.</p></div></div>
-      <form action="/admin/catalog/vip" method="post">
-        <div class="panel-body form-grid vip-settings">
-          <label>Tier VIPayment<select name="tier">${['basic','premium','special'].map(tier => `<option ${(vipCatalog.pricing?.tier || 'basic') === tier ? 'selected' : ''}>${tier}</option>`).join('')}</select></label>
-          <label>Margin (%)<input type="number" min="0" max="1000" step="0.01" name="margin" required value="${vipCatalog.pricing?.margin ?? 0}"></label>
-        </div>
-        ${vipCatalog.result.items?.length ? `<div class="table-wrap"><table><thead><tr><th>Paket</th><th>Modal</th><th>Harga tersimpan</th><th>Harga khusus (Rp)</th></tr></thead><tbody>
-          ${groupVipPackages(vipCatalog.result.items).map(([group, items]) => `<tr class="vip-group"><th colspan="4" scope="rowgroup">${escape(group)}</th></tr>${items.map(item => `<tr><td><strong>${escape(item.name)}</strong><div class="cell-sub">${escape(item.code)}</div></td>
-          <td>${item.cost == null ? '—' : 'Rp' + rupiah.format(item.cost)}</td><td><strong>${item.price == null ? '—' : 'Rp' + rupiah.format(item.price)}</strong></td>
-          <td><input aria-label="Harga khusus ${escape(item.code)}" type="number" min="1" name="price_${escape(item.code)}" placeholder="Ikuti margin" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></td></tr>`).join('')}</tbody>`).join('<tbody>')}
-          </table></div>` : `<div class="empty">${escape(vipCatalog.result.error || 'Katalog diterima, tetapi tidak ada paket top-up Mobile Legends aktif dengan harga untuk tier ini.')}</div>`}
-        ${vipCatalog.result.providerMessage ? `<p class="panel-body">Pesan VIPayment · ${escape(vipCatalog.result.providerMessage)}</p>` : ''}
-        <div class="panel-body vip-actions"><button class="btn btn-primary">Simpan harga</button></div>
-      </form></section>` : `
+    katalog: `${storeTabs('katalog',[['game','Game'],['sosmed','Sosmed']],category === 'sosmed' ? 'sosmed' : 'game')}
+      ${vipCatalog ? gameCatalog() : `
       <section class="panel"><details><summary class="panel-head">Tambah produk</summary>${productForm()}</details></section>
       ${Object.entries(products).filter(([,p]) => (p.category || 'game') === category).map(([id,p]) => `<section class="panel"><details><summary class="panel-head"><strong>${escape(p.name)}</strong><span>${p.packs.length} nominal · Edit</span></summary>${productForm(id,p)}</details></section>`).join('') || '<p class="empty">Belum ada produk.</p>'}`}`,
     pesanan: `${Object.hasOwn(vipNotices,saved) ? `<p class="alert alert-err">${vipNotices[saved]}</p>` : ''}${storeTabs('pesanan',[['topup','Top-up ('+pendingTopup+')'],['flash','Klaim Flash Sale ('+pendingFlash+')'],['riwayat','Top-up selesai']],orderTab)}
