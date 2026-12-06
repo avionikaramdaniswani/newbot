@@ -256,13 +256,21 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
       <button class="btn btn-danger-ghost" name="action" value="remove" onclick="return confirm('Hapus banner ini?')">Hapus</button></form></div>
       <img style="display:block;width:min(100%,480px)" src="/shop/banner/${escape(id)}" alt="Pratinjau banner ${i+1}"></section>`).join('') || '<p class="empty">Beranda menampilkan banner bawaan sampai kamu mengunggah gambar pertama.</p>'}`,
     katalog: `${storeTabs('katalog',[['game','Game'],['sosmed','Sosmed'],['vip','Mobile Legends VIP']],category)}
-      ${vipCatalog ? `<section class="panel"><form class="form-grid panel-body" action="/admin/catalog/vip" method="post">
-        <label>Tier harga VIPayment<select name="tier">${['basic','premium','special'].map(tier => `<option ${(vipCatalog.pricing?.tier || 'basic') === tier ? 'selected' : ''}>${tier}</option>`).join('')}</select></label>
-        <label>Margin (%)<input type="number" min="0" max="1000" step="0.01" name="margin" required value="${vipCatalog.pricing?.margin ?? 0}"></label>
-        ${vipCatalog.result.items?.length ? vipCatalog.result.items.map(item => `<label>${escape(item.name)} · ${escape(item.group)} · ${escape(item.code)} · Modal Rp${rupiah.format(item.cost)}
-          <input type="number" min="1" name="price_${escape(item.code)}" placeholder="Harga khusus (opsional)" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></label>`).join('') : `<p>${escape(vipCatalog.result.error || 'Katalog diterima, tetapi tidak ada paket Diamond Mobile Legends aktif dengan harga untuk tier ini.')}</p>`}
-        ${vipCatalog.result.providerMessage ? `<p class="full">Pesan VIPayment · ${escape(vipCatalog.result.providerMessage)}</p>` : ''}
-        <button class="btn btn-primary">Simpan harga</button></form></section>` : `
+      ${vipCatalog ? `<section class="panel vip-panel">
+      <div class="panel-head"><div><h2>Harga Mobile Legends</h2><p>Atur margin untuk semua paket atau isi harga jual khusus per paket.</p></div></div>
+      <form action="/admin/catalog/vip" method="post">
+        <div class="panel-body form-grid vip-settings">
+          <label>Tier VIPayment<select name="tier">${['basic','premium','special'].map(tier => `<option ${(vipCatalog.pricing?.tier || 'basic') === tier ? 'selected' : ''}>${tier}</option>`).join('')}</select></label>
+          <label>Margin (%)<input type="number" min="0" max="1000" step="0.01" name="margin" required value="${vipCatalog.pricing?.margin ?? 0}"></label>
+        </div>
+        ${vipCatalog.result.items?.length ? `<div class="table-wrap"><table><thead><tr><th>Paket</th><th>Modal</th><th>Harga tersimpan</th><th>Harga khusus (Rp)</th></tr></thead><tbody>
+          ${vipCatalog.result.items.map(item => `<tr><td><strong>${escape(item.name)}</strong><div class="cell-sub">${escape(item.group)} · ${escape(item.code)}</div></td>
+          <td>Rp${rupiah.format(item.cost)}</td><td><strong>Rp${rupiah.format(item.price)}</strong></td>
+          <td><input aria-label="Harga khusus ${escape(item.code)}" type="number" min="1" name="price_${escape(item.code)}" placeholder="Ikuti margin" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></td></tr>`).join('')}
+          </tbody></table></div>` : `<div class="empty">${escape(vipCatalog.result.error || 'Katalog diterima, tetapi tidak ada paket Diamond Mobile Legends aktif dengan harga untuk tier ini.')}</div>`}
+        ${vipCatalog.result.providerMessage ? `<p class="panel-body">Pesan VIPayment · ${escape(vipCatalog.result.providerMessage)}</p>` : ''}
+        <div class="panel-body vip-actions"><button class="btn btn-primary">Simpan harga</button></div>
+      </form></section>` : `
       <section class="panel"><details><summary class="panel-head">Tambah produk</summary>${productForm()}</details></section>
       ${Object.entries(products).filter(([,p]) => (p.category || 'game') === category).map(([id,p]) => `<section class="panel"><details><summary class="panel-head"><strong>${escape(p.name)}</strong><span>${p.packs.length} nominal · Edit</span></summary>${productForm(id,p)}</details></section>`).join('') || '<p class="empty">Belum ada produk.</p>'}`}`,
     pesanan: `${Object.hasOwn(vipNotices,saved) ? `<p class="alert alert-err">${vipNotices[saved]}</p>` : ''}${storeTabs('pesanan',[['topup','Top-up ('+pendingTopup+')'],['flash','Klaim Flash Sale ('+pendingFlash+')'],['riwayat','Top-up selesai']],orderTab)}
@@ -612,6 +620,10 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
     .form-grid, .stat-strip { grid-template-columns: 1fr }
     .stat-item { border-right: 0 }
   }
+.vip-settings{background:#fff8f2;border-bottom:1px solid var(--border)}
+.vip-settings select{display:block;width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:white;color:inherit;font:inherit}
+.vip-panel td{vertical-align:middle}.vip-panel td input{min-width:125px}
+.vip-actions{display:flex;justify-content:flex-end;border-top:1px solid var(--border)}
 </style>
 </head>
 <body>
