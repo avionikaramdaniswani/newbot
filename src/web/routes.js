@@ -1,3 +1,4 @@
+import { createVipayment, mobileLegendsTarget } from './vipayment.js'
 import { ObjectId } from 'mongodb'
 import { loadCatalog } from './catalog.js'
 import QRCode from 'qrcode'
@@ -73,6 +74,58 @@ export function registerWebRoutes({
     await catalog.updateOne({ _id:id }, { $set:{ category, name:name.trim(), currency:currency.trim(), mark:id.toUpperCase().slice(0,4), packs } }, { upsert:true })
     return reply.redirect('/?view=katalog&tab='+category,303)
   })
+  const vip = createVipayment()
+  const topupPage = '/?view=pesanan'
+  app.post('/admin/topup/vipayment', async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    const { id, action } = request.body || {}
+    if (typeof id !== 'string' || !ObjectId.isValid(id)) return reply.code(400).send('ID pesanan tidak valid.')
+    const filter = { _id: new ObjectId(id), game: 'ml' }
+    const order = await shopOrders.findOne(filter)
+    if (!order || !vip.configured) return reply.redirect(topupPage + '&saved=vip_config',303)
+    const target = mobileLegendsTarget(order.account)
+    const service = vip.service(order.pack)
+    if (action === 'status' && order.vipTrxid && order.status === 'processing') {
+      try {
+        const result = await vip.status(order.vipTrxid)
+        const transaction = result.result === true && Array.isArray(result.data)
+          && result.data.find(item => item.trxid === order.vipTrxid)
+        if (!transaction) throw new Error('Missing transaction')
+        const status = { success:'done', error:'failed', waiting:'processing', processing:'processing' }[transaction.status]
+        if (!['done','failed','processing'].includes(status)) throw new Error('Unknown status')
+        await shopOrders.updateOne({ ...filter, status:'processing', vipTrxid:order.vipTrxid }, { $set:{ status, updatedAt:new Date() } })
+        return reply.redirect(topupPage,303)
+      } catch {
+        return reply.redirect(topupPage + '&saved=vip_status',303)
+      }
+    }
+    if (!target || !service || order.status !== 'pending') return reply.redirect(topupPage + '&saved=vip_config',303)
+    if (action === 'nickname' && vip.nicknameEnabled) {
+      try {
+        const result = await vip.nickname(target[1],target[2])
+        if (result.result !== true || typeof result.data !== 'string') throw new Error('Invalid nickname')
+        await shopOrders.updateOne({ ...filter, status:'pending' }, { $set:{ nickname:result.data.slice(0,80) } })
+        return reply.redirect(topupPage,303)
+      } catch {
+        return reply.redirect(topupPage + '&saved=vip_nickname',303)
+      }
+    }
+    if (action !== 'send') return reply.code(400).send('Aksi tidak valid.')
+    const reserved = await shopOrders.updateOne({ ...filter, status:'pending' }, { $set:{ status:'review', vipService:service, updatedAt:new Date() } })
+    if (!reserved.modifiedCount) return reply.redirect(topupPage,303)
+    let result
+    try {
+      result = await vip.order(service,target[1],target[2])
+    } catch {
+      return reply.redirect(topupPage + '&saved=vip_review',303)
+    }
+    const trxid = result?.data?.trxid
+    if (typeof trxid === 'string' && trxid) {
+      await shopOrders.updateOne({ ...filter, status:'review' }, { $set:{status:'processing', vipTrxid:trxid, updatedAt:new Date()} })
+    }
+    return reply.redirect(topupPage + (trxid ? '' : '&saved=vip_review'),303)
+  })
+
   app.post('/admin/topup/complete', async (request, reply) => {
     if (!requireAuth(request, reply)) return
     const id = request.body?.id
@@ -98,11 +151,11 @@ export function registerWebRoutes({
     const view = request.query.view === 'tes' ? 'koneksi' : request.query.view
     const tab = request.query.tab
     const [pendingTopup, pendingFlash] = await Promise.all([
-      shopOrders.countDocuments({status:'pending'}), flashSaleOrders.countDocuments({status:{$in:['pending','paid']}})
+      shopOrders.countDocuments({status:{ $in:['pending','review','processing','failed'] }}), flashSaleOrders.countDocuments({status:{$in:['pending','paid']}})
     ])
     const orderTab = ['topup','flash','riwayat'].includes(tab) ? tab : pendingFlash && !pendingTopup ? 'flash' : 'topup'
     const orders = view === 'pesanan' && orderTab !== 'flash'
-      ? await shopOrders.find({status:orderTab === 'riwayat' ? 'done' : 'pending'}).sort({createdAt:orderTab === 'riwayat' ? -1 : 1}).limit(100).toArray() : []
+      ? await shopOrders.find({status:orderTab === 'riwayat' ? 'done' : { $in:['pending','review','processing','failed'] }}).sort({createdAt:orderTab === 'riwayat' ? -1 : 1}).limit(100).toArray() : []
     const products = view === 'katalog' ? await loadCatalog(catalog) : {}
 
     const image = view === 'koneksi' && qr && !pairingPhone ? await QRCode.toDataURL(qr) : null
@@ -179,7 +232,7 @@ export function registerWebRoutes({
     }
 
     return reply.type('text/html').send(connectionPage({
-      bannerIds: view === 'banner' ? await banners.list() : [], pendingTopup, pendingFlash, orders, orderTab, products, tab, status, image, code, view, activity: { today, events }, ownerNumber, publicUrl,
+      bannerIds: view === 'banner' ? await banners.list() : [], vip, pendingTopup, pendingFlash, orders, orderTab, products, tab, status, image, code, view, activity: { today, events }, ownerNumber, publicUrl,
       saved: request.query.saved, flashSalesData, groupsData, usersData, coinMarket: coinMarket.getState()
     }))
   })

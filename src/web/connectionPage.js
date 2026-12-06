@@ -26,7 +26,7 @@ const icons = {
 const iconSvg = (name, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? ''}</svg>`
 
-export function connectionPage({ status, image, code, view, activity, bannerIds = [], pendingTopup = 0, pendingFlash = 0, orders = [], orderTab, products = {}, tab, ownerNumber = '', publicUrl = '', saved, flashSalesData, groupsData, usersData, coinMarket }) {
+export function connectionPage({ status, image, code, view, activity, vip, bannerIds = [], pendingTopup = 0, pendingFlash = 0, orders = [], orderTab, products = {}, tab, ownerNumber = '', publicUrl = '', saved, flashSalesData, groupsData, usersData, coinMarket }) {
   const page = Object.hasOwn(pages, view) ? view : 'dashboard'
   const [title, description] = pages[page]
   const online = status === 'Terhubung'
@@ -230,7 +230,22 @@ export function connectionPage({ status, image, code, view, activity, bannerIds 
       <label>Nominal, pisahkan dengan koma<input name="quantities" value="${escape((product.packs || []).join(', '))}" required></label>
       <button class="btn btn-primary">Simpan produk</button></form>`
   }
-  const topupRows = orders.map(o => `<tr><td><strong>${escape(o.game.toUpperCase())} · ${escape(o.pack)}</strong><div class="cell-sub">${escape(o.account)}</div></td><td><a href="https://wa.me/${escape(o.phone)}">+${escape(o.phone)}</a><div class="cell-sub">${o.verified ? 'Login WhatsApp' : 'Tamu'}</div></td><td>${escape(o.createdAt.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB</td><td>${o.status === 'pending' ? `<form method="post" action="/admin/topup/complete"><input type="hidden" name="id" value="${escape(o._id)}"><button class="btn btn-ghost">Tandai selesai</button></form>` : 'Selesai'}</td></tr>`).join('')
+  const vipNotices = {
+    vip_config:'Periksa konfigurasi VIPayment, kode paket, ID, dan server.',
+    vip_status:'Status VIPayment belum bisa diperiksa.',
+    vip_nickname:'Nickname belum bisa diperiksa. Cek ID dan server.',
+    vip_review:'Hasil pengiriman belum pasti. Cocokkan transaksi di VIPayment sebelum memproses ulang.'
+  }
+  function vipActions(order) {
+    if (order.game !== 'ml') return ''
+    const button = (action,label) => `<button class="btn btn-ghost" name="action" value="${action}">${label}</button>`
+    const actions = order.status === 'processing' ? button('status','Cek status VIPayment')
+      : order.status === 'pending' && vip?.configured && vip.service(order.pack)
+        ? (vip.nicknameEnabled ? button('nickname','Cek nickname') : '') + button('send','Kirim ke VIPayment')
+        : ''
+    return actions ? `<form method="post" action="/admin/topup/vipayment"><input type="hidden" name="id" value="${escape(order._id)}">${actions}</form>` : ''
+  }
+  const topupRows = orders.map(o => `<tr><td><strong>${escape(o.game.toUpperCase())} · ${escape(o.pack)}</strong><div class="cell-sub">${escape(o.account)}${o.nickname ? ` · ${escape(o.nickname)}` : ''}${o.vipTrxid ? ` · ${escape(o.vipTrxid)}` : ''}</div></td><td><a href="https://wa.me/${escape(o.phone)}">+${escape(o.phone)}</a><div class="cell-sub">${o.verified ? 'Login WhatsApp' : 'Tamu'}</div></td><td>${escape(o.createdAt.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB</td><td>${o.status === 'pending' ? `<form method="post" action="/admin/topup/complete"><input type="hidden" name="id" value="${escape(o._id)}"><button class="btn btn-ghost">Tandai selesai</button></form>` : ({ review:'Perlu cek di VIPayment', processing:'Diproses VIPayment', failed:'Gagal di VIPayment', done:'Selesai' })[o.status] || '—'}${vipActions(o)}</td></tr>`).join('')
   const panels = {
     banner: `<section class="panel"><div class="panel-head"><h2>Banner beranda</h2><span class="mono-tag">${bannerIds.length} / 8</span></div>
       <div class="panel-body">${saved === 'refresh' ? '<p>Daftar berubah. Periksa urutan terbaru.</p>' : ''}
@@ -243,7 +258,7 @@ export function connectionPage({ status, image, code, view, activity, bannerIds 
     katalog: `${storeTabs('katalog',[['game','Game'],['sosmed','Sosmed']],category)}
       <section class="panel"><details><summary class="panel-head">Tambah produk</summary>${productForm()}</details></section>
       ${Object.entries(products).filter(([,p]) => (p.category || 'game') === category).map(([id,p]) => `<section class="panel"><details><summary class="panel-head"><strong>${escape(p.name)}</strong><span>${p.packs.length} nominal · Edit</span></summary>${productForm(id,p)}</details></section>`).join('') || '<p class="empty">Belum ada produk.</p>'}`,
-    pesanan: `${storeTabs('pesanan',[['topup','Top-up ('+pendingTopup+')'],['flash','Klaim Flash Sale ('+pendingFlash+')'],['riwayat','Top-up selesai']],orderTab)}
+    pesanan: `${Object.hasOwn(vipNotices,saved) ? `<p class="alert alert-err">${vipNotices[saved]}</p>` : ''}${storeTabs('pesanan',[['topup','Top-up ('+pendingTopup+')'],['flash','Klaim Flash Sale ('+pendingFlash+')'],['riwayat','Top-up selesai']],orderTab)}
       ${orderTab === 'flash' ? `${fsNotice}    <section class="panel">
       <div class="panel-head">
         <div><h2>Order & Klaim Terbaru</h2><p>Data klaim lengkap dengan User ID dan Server.</p></div>

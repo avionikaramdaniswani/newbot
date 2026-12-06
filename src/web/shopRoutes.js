@@ -1,3 +1,4 @@
+import { mobileLegendsTarget } from './vipayment.js'
 import { readFile } from 'node:fs/promises'
 import { shopPage } from './shopPage.js'
 import { games } from './catalog.js'
@@ -74,6 +75,7 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
       || typeof account !== 'string' || !/^[a-zA-Z0-9 @()#._-]{1,64}$/.test(account.trim())) {
       return reply.code(400).send('Periksa nomor, nominal, dan ID pemain.')
     }
+    if (game === 'ml' && !mobileLegendsTarget(account)) return reply.code(400).send('Gunakan format ID (Server), contoh 123456 (9876).')
     if (!await access.quota('order:'+request.ip,20,600000)) return reply.code(429).send('Coba lagi nanti.')
     await access.orders.insertOne({ game, pack:Number(pack), account:account.trim(), phone, verified:Boolean(sessionPhone), createdAt:new Date(), status:'pending' })
     return reply.redirect('/shop?notice=ordered',303)
