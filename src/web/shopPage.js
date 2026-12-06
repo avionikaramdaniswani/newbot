@@ -18,62 +18,59 @@ export function shopPage(selected, query, flashSales = []) {
 <title>SeaBot Shop</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#fff8f3;color:#302019;font:16px/1.5 "DM Sans",system-ui,sans-serif}
-header{background:#fff;border-bottom:1px solid #f3e3d8}
-header div,main{max-width:960px;margin:auto;padding-inline:clamp(16px,4vw,36px)}
-header div{padding-block:16px}
-header a{display:inline-flex;align-items:center;gap:10px;font-weight:800;text-decoration:none}
-.brand{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#ffe3cf;color:#8c391a}
-a{color:inherit}main{padding-block:22px 52px}h1,h2,p{margin:0}
-h1{font-size:clamp(28px,5vw,48px);line-height:1.08;letter-spacing:-.045em}
-h2{font-size:21px;letter-spacing:-.025em;margin-bottom:12px}p{color:#6d5144}
-.search{display:flex;gap:8px;margin-bottom:18px}
-input,button,.button{font:inherit;border-radius:12px;padding:10px 14px}
-input{flex:1;min-width:0;border:1px solid #edd9cd;background:white;color:inherit}
-button,.button{border:0;background:#a84822;color:white;font-weight:700;text-decoration:none;cursor:pointer}
-.button{display:inline-block;margin-top:16px}
-.hero{display:grid;grid-template-columns:1.1fr .9fr;overflow:hidden;background:#fff;border:1px solid #f0ded2;border-radius:22px;margin-bottom:26px}
-.hero-copy{padding:clamp(20px,4vw,40px)}.hero p{margin-top:10px}
-.art{min-height:145px;display:grid;place-items:center;background:radial-gradient(circle at 72% 24%,#fff4ea,transparent 42%),linear-gradient(145deg,#ffd7bd,#efaf94)}
-.art strong{font-size:clamp(40px,10vw,90px);line-height:1;color:#8c391a;letter-spacing:-.08em;transform:rotate(-9deg)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px}
-.card,.pack{overflow:hidden;background:#fff;border:1px solid #efded3;border-radius:15px;padding:12px}
-.card{text-decoration:none;display:grid;gap:4px}.card:hover{border-color:#d47c55}
-.mark{display:grid;place-items:center;min-height:75px;background:var(--tint);border-radius:10px;font-size:22px;font-weight:850;letter-spacing:-.045em;margin-bottom:4px}
-.card small,.pack small{color:#764b37}.pack strong{display:block}
-.back{display:inline-block;margin-bottom:14px;color:#8c391a}
-:focus-visible{outline:3px solid #be6037;outline-offset:3px}
-@media(max-width:560px){.hero{grid-template-columns:1fr}.art{grid-row:1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-header div,main{max-width:590px;padding-inline:16px}
-header div{padding-block:10px}main{padding-block:14px 92px}
-.search{padding:5px;background:#fff0e5;border-radius:99px}.search input{border:0;background:transparent}
-.search button,.button,.featured a{border-radius:99px;background:#ffa275;color:#532915}
-.hero{display:block;margin-bottom:16px}.hero-image{display:block;width:100%;aspect-ratio:107/61;object-fit:cover}
-.hero-copy{padding:16px}.hero-copy h1{font-size:clamp(24px,5.8vw,34px);margin-top:6px}
-.eyebrow{font-weight:750;color:#914520}.button{display:block;text-align:center}
-.section{margin-bottom:18px}.featured,.banner-carousel{display:grid;grid-auto-flow:column;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}
-.featured{grid-auto-columns:clamp(158px,46%,240px);padding-bottom:8px}
-.banner-carousel{grid-auto-columns:100%;max-width:480px;margin:0 auto 16px;border-radius:18px}
-.banner-carousel img{scroll-snap-align:start;aspect-ratio:107/61;max-height:215px}
-.featured article{scroll-snap-align:start;overflow-wrap:anywhere}.featured code{display:block;margin-top:8px;color:#713410}
-.featured .pack,.info{background:#fff0e6}.featured a{display:block;text-align:center;padding:6px;margin-top:8px;text-decoration:none;font-size:13px;font-weight:750}
-.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.card{padding:7px;font-size:12px}.card small{font-size:11px}.mark{min-height:66px;font-size:19px}
-.info{padding:14px;border-radius:14px;margin-top:16px}.info h2{margin-bottom:4px}
-.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,590px);display:grid;grid-template-columns:repeat(4,1fr);text-align:center;background:white;border-top:1px solid #edd9cd;padding:7px 8px max(7px,env(safe-area-inset-bottom))}
-.bottom-nav a{text-decoration:none;font-weight:750;color:#914520}.bottom-nav span{display:block;font-size:11px}
+:root{--ink:#302923;--muted:#70655c;--line:#eae2da;--orange:#a34218;--page:510px}
+body{margin:0;background:#f6f3ef;color:var(--ink);font:15px/1.45 "Inter","Segoe UI",sans-serif}
+header,main,.bottom-nav{max-width:var(--page);margin:auto;background:white}
+header div{padding:18px 20px 10px}
+header a{display:inline-flex;gap:9px;align-items:center;font-weight:800;font-size:20px;letter-spacing:-.045em}
+.brand{display:grid;place-items:center;background:#ffb084;color:#53260e;width:32px;height:32px;border-radius:10px 10px 10px 3px;font:italic 800 24px Georgia,serif}
+a{color:inherit;text-decoration:none}
+main{min-height:100vh;padding:6px 20px calc(90px + env(safe-area-inset-bottom))}
+h1,h2,p{margin:0}
+h1{font-size:32px;letter-spacing:-.05em}h2{font-size:20px;letter-spacing:-.045em;margin-bottom:12px}
+p,small{color:var(--muted)}
+.search{display:flex;align-items:center;border:1px solid var(--line);background:#faf8f5;border-radius:14px;padding:3px 4px 3px 14px;margin-bottom:14px}
+input,button{font:inherit}input{flex:1;min-width:0;border:0;background:transparent;padding:8px 0}
+button{background:#ffe0ca;color:#773516;border:0;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer}
+.banner-carousel,.featured{display:grid;grid-auto-flow:column;overflow-x:auto;scroll-snap-type:x mandatory}
+.banner-carousel{grid-auto-columns:100%;border-radius:15px;overflow-y:hidden}
+.hero-image{display:block;width:100%;aspect-ratio:2.45;object-fit:cover;scroll-snap-align:start}
+.section,#game,.info{margin-top:25px;scroll-margin-block:16px 85px}
+.featured{grid-auto-columns:min(74%,245px);gap:10px;padding-bottom:5px}
+.featured .pack{scroll-snap-align:start;background:#fff6ee;border:1px solid #f4dac6;overflow-wrap:anywhere}
+.pack{padding:14px;border-radius:12px;border:1px solid var(--line)}
+.pack strong,.pack small{display:block}.sale-price{color:var(--orange);font-size:22px;letter-spacing:-.045em;margin-top:8px}
+code{display:block;padding-top:9px;margin-top:10px;border-top:1px dashed #e7cbb7;font-size:12px}
+.empty{padding:12px 15px;border-left:3px solid #fab68d;background:#fff8f2;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.grid>p{grid-column:1/-1}
+.card{min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.3}
+.mark,.art{position:relative;isolation:isolate;overflow:hidden;background:var(--cover);color:var(--letter);display:grid;place-items:center}
+.mark{aspect-ratio:1.35;border-radius:12px;margin-bottom:6px;font:bold italic clamp(26px,8vw,43px)/1 Georgia,serif;letter-spacing:-.08em}
+.mark::before,.art::before{content:"";position:absolute;z-index:-1;width:66%;aspect-ratio:1;transform:rotate(-32deg);border:8px double currentColor;opacity:.18}
+.ml{--cover:#343647;--letter:#ffdf9f}.ff{--cover:#fcad78;--letter:#3e241b}.pubg{--cover:#44594c;--letter:#fff0bb}
+.ff .mark,.pubg .mark{font-family:Impact,"Arial Narrow",sans-serif}.pubg .mark{font-style:normal;letter-spacing:-.06em}
+.card:hover strong,.back:hover{text-decoration:underline}.card small{font-size:12px}
+.info{border-top:1px solid var(--line);padding-top:16px}.info h2{font-size:16px;margin-bottom:4px}.info p{font-size:14px}
+.back{display:inline-block;color:var(--orange);margin:8px 0 16px}.hero{display:flex;align-items:center;gap:16px;margin-bottom:24px}.art{order:-1;flex:0 0 76px;height:76px;border-radius:14px;font-size:22px}
+.bottom-nav{position:fixed;z-index:1;bottom:0;left:0;right:0;display:flex;border-top:1px solid var(--line);padding:5px 8px max(5px,env(safe-area-inset-bottom))}
+.bottom-nav a{flex:1;display:grid;place-items:center;align-content:center;gap:3px;min-height:48px;color:var(--muted);font-size:11px}
+.bottom-nav svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.bottom-nav a:hover,.bottom-nav a:focus-visible{color:var(--orange);background:#fff3eb;border-radius:9px}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+@media(max-width:350px){main{padding-inline:14px}.grid{gap:8px}}
 </style></head>
 <body><header><div><a href="/shop"><span class="brand" aria-hidden="true">S</span>SeaBot Shop</a></div></header>
 <main>
 ${game ? `<a class="back" href="/shop">← Semua game</a>
-<section class="hero"><div class="hero-copy"><h1>${game.name}</h1><p>Pemesanan belum dibuka.</p></div><div class="art" aria-hidden="true"><strong>${game.mark}</strong></div></section>
+<section class="hero"><div class="hero-copy"><h1>${game.name}</h1><p>Pemesanan belum dibuka.</p></div><div class="art ${selected}" aria-hidden="true"><strong>${game.mark}</strong></div></section>
 <h2>Paket ${game.currency}</h2><div class="grid">${game.packs.map(value => `<article class="pack"><strong>${amount.format(value)} ${game.currency}</strong><small>Belum dijual</small></article>`).join('')}</div>`
 : `<form class="search" method="get" action="/shop" role="search"><input type="search" name="q" value="${escapedSearch}" aria-label="Cari game atau mata uang" placeholder="Cari game atau mata uang"><button>Cari</button></form>
 ${search ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="banner-carousel" aria-label="Banner Shop"><img class="hero-image" src="/shop/hero.webp" alt=""></section>
 <section class="section" id="paket"><h2>Flash Sale</h2>${flashSales.length
-  ? `<div class="featured" tabindex="0" aria-label="Daftar Flash Sale">${flashSales.map(item => `<article class="pack"><strong>${escape(item.name)}</strong><small><del>Rp${amount.format(item.normalPrice)}</del> · Stok ${amount.format(item.stock)}</small><strong>Rp${amount.format(item.salePrice)}</strong><code>.fs beli ${escape(item.code)}</code></article>`).join('')}</div>`
-  : '<p>Belum ada Flash Sale aktif.</p>'}</section>`}
+  ? `<div class="featured" tabindex="0" aria-label="Daftar Flash Sale">${flashSales.map(item => `<article class="pack"><strong>${escape(item.name)}</strong><small><del>Rp${amount.format(item.normalPrice)}</del> · Stok ${amount.format(item.stock)}</small><strong class="sale-price">Rp${amount.format(item.salePrice)}</strong><code>.fs beli ${escape(item.code)}</code></article>`).join('')}</div>`
+  : '<p class="empty">Belum ada Flash Sale aktif.</p>'}</section>`}
 <section id="game"><h2>${search ? 'Hasil pencarian' : 'Game populer'}</h2>
-<div class="grid">${matches.map(([id,item]) => `<a class="card" href="/shop?game=${id}"><span class="mark" style="--tint:${item.tint}" aria-hidden="true">${item.mark}</span><strong>${item.name}</strong><small>${item.currency} · Lihat paket →</small></a>`).join('') || '<p>Game tidak ditemukan.</p>'}</div></section>`}
+<div class="grid">${matches.map(([id,item]) => `<a class="card ${id}" href="/shop?game=${id}"><span class="mark" aria-hidden="true">${item.mark}</span><strong>${item.name}</strong><small>${item.currency}</small></a>`).join('') || '<p>Game tidak ditemukan.</p>'}</div></section>`}
 ${!search && !game ? '<section class="info" id="info"><h2>Informasi Top-Up</h2><p>Cek nominal Diamond dan UC berdasarkan game. Pemesanan belum dibuka.</p></section>' : ''}
-</main><nav class="bottom-nav" aria-label="Navigasi toko"><a href="/shop">⌂ <span>Beranda</span></a><a href="/shop#paket">◇ <span>Flash Sale</span></a><a href="/shop#game">▦ <span>Game</span></a><a href="/shop#info">ⓘ <span>Info</span></a></nav></body></html>`
+</main><nav class="bottom-nav" aria-label="Navigasi toko"><a href="/shop"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8 M5 10v11h5v-7h4v7h5V10"/></svg><span>Beranda</span></a><a href="/shop#paket"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2L4 14h7l-1 8 10-13h-7z"/></svg><span>Flash Sale</span></a><a href="/shop#game"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z"/></svg><span>Game</span></a><a href="/shop#info"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 11v6 M12 7v.2"/></svg><span>Info</span></a></nav></body></html>`
 }
