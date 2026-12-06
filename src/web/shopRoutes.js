@@ -21,7 +21,7 @@ const notices = {
   invalid: 'Kode salah atau kedaluwarsa. Coba lagi atau minta kode baru.',
   ordered: 'Permintaan top-up sudah masuk. Tunggu konfirmasi admin lewat WhatsApp.'
 }
-export function registerShopRoutes(app, listFlashSales, access, getCatalog = async () => games, banners, mlCheckout) {
+export function registerShopRoutes(app, listFlashSales, access, getCatalog = async () => games, banners, mlCheckout, settings) {
   app.get('/shop/hero.webp', async (_request, reply) => reply.type('image/webp')
     .send(await readFile(new URL('./shopHero.webp', import.meta.url))))
   app.get('/shop/banner/:id', async (request, reply) => {
@@ -29,11 +29,21 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
     if (!data) return reply.code(404).send()
     return reply.type('image/webp').header('Cache-Control','public, max-age=86400').send(data)
   })
+  app.get('/shop/variant-image/:id', async (request, reply) => {
+    const { id } = request.params
+    if (!/^[a-f0-9]{64}$/.test(id)) return reply.code(404).send()
+    const image = await settings?.findOne({ _id: 'ml-image:' + id })
+    if (!image?.data) return reply.code(404).header('Cache-Control','no-store').send()
+    return reply.header('Cache-Control','no-cache').type('image/webp').send(Buffer.from(image.data,'base64'))
+  })
   app.get('/shop', async (request, reply) => {
     const { tab, game, q, notice } = request.query
     const phone = await access.identity(readCookie(request, 'shop_session'))
     const panel = {
       catalog: await getCatalog(),
+      variantImages: new Set(settings && !game && tab !== 'profil' && tab !== 'sosmed'
+        ? (await settings.find({ _id: /^ml-image:/ }, { projection: { _id:1 } }).toArray()).map(image => '/shop/variant-image/' + image._id.slice(9))
+        : []),
       variant: request.query.variant,
       mlPackages: (!game || game === 'ml') && tab !== 'profil' && tab !== 'sosmed' && mlCheckout ? (await mlCheckout.catalog().catch(() => [])).filter(item => item.sellable) : [],
       checkoutId: game === 'ml' && mlCheckout?.checkoutId(),

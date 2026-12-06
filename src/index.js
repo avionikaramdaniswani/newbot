@@ -68,7 +68,7 @@ const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : 
 await shopAccess.init()
 const banners = shopBanners(settings)
 const mlCheckout = createMlCheckout(mongo, db)
-registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog), banners, mlCheckout)
+registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog), banners, mlCheckout, settings)
 registerWebRoutes({
   app,
   adminToken: ADMIN_TOKEN,

@@ -1,3 +1,4 @@
+import { variantImageUrl } from './variantImages.js'
 import { groupVipPackages } from './catalog.js'
 const pages = {
   dashboard: ['Ringkasan', 'Aktivitas bot dan pesanan yang perlu ditangani.', 'home', 'Utama'],
@@ -257,7 +258,13 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
       <button class="btn btn-danger-ghost" name="action" value="remove" onclick="return confirm('Hapus banner ini?')">Hapus</button></form></div>
       <img style="display:block;width:min(100%,480px)" src="/shop/banner/${escape(id)}" alt="Pratinjau banner ${i+1}"></section>`).join('') || '<p class="empty">Beranda menampilkan banner bawaan sampai kamu mengunggah gambar pertama.</p>'}`,
     katalog: `${storeTabs('katalog',[['game','Game'],['sosmed','Sosmed'],['vip','Mobile Legends VIP']],category)}
-      ${vipCatalog ? `<section class="panel vip-panel">
+      ${vipCatalog ? `${vipCatalog.result.items?.length ? `<section class="panel"><div class="panel-head"><h2>Gambar kartu Game</h2></div>
+      <div class="panel-body vip-image-grid">${groupVipPackages(vipCatalog.result.items).map(([group]) => `<article class="vip-image-card">
+        <img src="${variantImageUrl(group)}" alt="Pratinjau" width="64" height="64" onerror="this.hidden=true"><strong>${escape(group)}</strong>
+        <form class="image-upload" data-group="${escape(group)}" data-endpoint="/admin/catalog/vip/image">
+          <label>Gambar persegi<input type="file" required accept="image/jpeg,image/png,image/webp"></label><button class="btn btn-primary">Simpan gambar</button><p role="status"></p>
+        </form><form method="post" action="/admin/catalog/vip/image/remove"><input type="hidden" name="group" value="${escape(group)}"><button class="btn btn-ghost">Pakai ikon bawaan</button></form>
+      </article>`).join('')}</div></section>` : ''}<section class="panel vip-panel">
       <div class="panel-head"><div><h2>Harga Mobile Legends</h2><p>Atur margin untuk semua paket atau isi harga jual khusus per paket.</p></div></div>
       <form action="/admin/catalog/vip" method="post">
         <div class="panel-body form-grid vip-settings">
@@ -625,6 +632,9 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
 .vip-settings select{display:block;width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:white;color:inherit;font:inherit}
 .vip-group th{background:#fff1e7;color:#792f12}.vip-panel td{vertical-align:middle}.vip-panel td input{min-width:125px}
 .vip-actions{display:flex;justify-content:flex-end;border-top:1px solid var(--border)}
+.vip-image-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.vip-image-card{border:1px solid var(--border);border-radius:10px;padding:14px;display:grid;gap:8px}
+.vip-image-card img{object-fit:cover;border-radius:10px}.vip-image-card form label{display:block}
 </style>
 </head>
 <body>
@@ -848,7 +858,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
       document.addEventListener('keydown', e => { if (e.key === 'Escape') closeUsrModals(); });
     }
   })();
-    document.getElementById('bannerUpload')?.addEventListener('submit', async event => {
+    document.querySelectorAll('#bannerUpload, .image-upload').forEach(upload => upload.addEventListener('submit', async event => {
       event.preventDefault()
       const form = event.currentTarget
       const file = form.querySelector('input').files[0]
@@ -864,12 +874,12 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
           reader.onerror = reject
           reader.readAsDataURL(file)
         })
-        const response = await fetch('/admin/banners/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})})
+        const response = await fetch(form.dataset.endpoint || '/admin/banners/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data,group:form.dataset.group})})
         if (response.ok) location.reload()
         else notice.textContent = await response.text()
       } catch { notice.textContent = 'Unggah gagal. Coba lagi.' }
       finally { button.disabled = false }
-    })
+    }))
 </script>
 </body>
 </html>`

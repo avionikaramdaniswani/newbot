@@ -1,3 +1,4 @@
+import { variantImageUrl } from './variantImages.js'
 import { games, groupVipPackages } from './catalog.js'
 export function shopPage(selected, query, flashSales = [], panel = {}) {
   const catalog = panel.catalog || games
@@ -26,7 +27,7 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
       </div><div class="deal-ticket"><span>Pesan lewat bot</span><code>.fs beli ${escape(item.code)}</code></div></article>`
   }).join('')
   const tab = game?.category === 'sosmed' ? 'sosmed' : game || selected === 'ml' || search ? 'game' : panel.tab || 'beranda'
-  const cards = entries => entries.map(([id,item]) => `<a class="card ${escape(id)}" href="/shop?game=${encodeURIComponent(id)}${item.variant ? '&amp;variant=' + encodeURIComponent(item.variant) : ''}"><span class="mark" aria-hidden="true">${escape(item.mark)}</span><strong>${escape(item.name)}</strong><small>${escape(item.currency)}</small></a>`).join('')
+  const cards = entries => entries.map(([id,item]) => `<a class="card ${escape(id)}" href="/shop?game=${encodeURIComponent(id)}${item.variant ? '&amp;variant=' + encodeURIComponent(item.variant) : ''}">${item.variant ? `<span class="mark variant-mark" aria-hidden="true">${panel.variantImages?.has(variantImageUrl(item.variant)) ? `<img src="${variantImageUrl(item.variant)}" alt="" loading="lazy">` : escape(item.mark)}</span>` : `<span class="mark" aria-hidden="true">${escape(item.mark)}</span>`}<strong>${escape(item.name)}</strong><small>${escape(item.currency)}</small></a>`).join('')
   const profile = panel.profile
   const isMl = selected === 'ml' && game
   const packs = isMl ? variant[1] : game?.packs || []
@@ -110,6 +111,7 @@ dt{color:var(--muted)}dd{margin:0 0 12px;font-weight:700}
 .diamond-card b{color:var(--orange);font-size:17px;align-self:end}
 .diamond-option input:checked+.diamond-card{background:#fff1e5;border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}
 .diamond-option input:focus-visible+.diamond-card{outline:2px solid var(--orange);outline-offset:2px}
+.variant-mark{aspect-ratio:1}.variant-mark img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
 </style></head>
 <body><header><div><a href="/shop"><span class="brand" aria-hidden="true">S</span>SeaBot Shop</a></div></header>
 <main>

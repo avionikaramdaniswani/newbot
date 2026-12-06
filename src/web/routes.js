@@ -1,3 +1,4 @@
+import { saveVariantImage, variantImageId } from './variantImages.js'
 import { createVipayment, mobileLegendsTarget } from './vipayment.js'
 import { ObjectId } from 'mongodb'
 import { loadCatalog } from './catalog.js'
@@ -43,6 +44,28 @@ export function registerWebRoutes({
     return reply.redirect('/?view=pesanan')
   })
 
+  app.post('/admin/catalog/vip/image', { bodyLimit: 5500000 }, async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    const { group, data } = request.body || {}
+    if (typeof group !== 'string' || !/^Mobile Legends\b/i.test(group) || group.length > 160
+      || typeof data !== 'string' || !data.length || data.length > 5461336) {
+      return reply.code(400).send('Pilih varian dan gambar maksimal 4 MB.')
+    }
+    try {
+      await saveVariantImage(settings, group, Buffer.from(data, 'base64'))
+    } catch (error) {
+      if (error.name?.startsWith('Mongo')) throw error
+      return reply.code(400).send('Gunakan gambar JPG, PNG, atau WebP yang valid.')
+    }
+    return reply.code(204).send()
+  })
+  app.post('/admin/catalog/vip/image/remove', async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    const group = request.body?.group
+    if (typeof group !== 'string' || group.length > 160) return reply.code(400).send('Varian tidak valid.')
+    await settings.deleteOne({ _id: variantImageId(group) })
+    return reply.redirect('/?view=katalog&tab=vip',303)
+  })
   app.post('/admin/banners/upload', { bodyLimit: 5500000 }, async (request, reply) => {
     if (!requireAuth(request, reply)) return
     const data = request.body?.data
