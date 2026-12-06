@@ -18,7 +18,7 @@ export function registerWebRoutes({
   adminToken,
   pairingPhone,
   collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings, catalog, shopOrders },
-  modules: { flashSale, coinMarket },
+  modules: { flashSale, coinMarket, banners },
   getRuntimeState,
   setOwnerNumber,
   setPublicUrl
@@ -40,6 +40,24 @@ export function registerWebRoutes({
     reply.header('Cache-Control', 'no-store')
     if (!requireAuth(request, reply)) return
     return reply.redirect('/?view=pesanan')
+  })
+
+  app.post('/admin/banners/upload', { bodyLimit: 5500000 }, async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    const data = request.body?.data
+    if (typeof data !== 'string' || !data.length || data.length > 5461336) return reply.code(400).send('Pilih gambar maksimal 4 MB.')
+    try {
+      if (!await banners.add(Buffer.from(data,'base64'))) return reply.code(409).send('Sudah ada 8 banner. Hapus salah satu terlebih dahulu.')
+    } catch (error) {
+      if (error.name?.startsWith('Mongo')) throw error
+      return reply.code(400).send('Gambar tidak bisa dibaca. Gunakan JPG, PNG, atau WebP hingga 24 megapiksel.')
+    }
+    return reply.code(204).send()
+  })
+  app.post('/admin/banners/change', async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    const changed = await banners.change(request.body?.id,request.body?.action)
+    return reply.redirect('/?view=banner' + (changed ? '' : '&saved=refresh'),303)
   })
 
   app.post('/admin/catalog', async (request, reply) => {
@@ -161,7 +179,7 @@ export function registerWebRoutes({
     }
 
     return reply.type('text/html').send(connectionPage({
-      pendingTopup, pendingFlash, orders, orderTab, products, tab, status, image, code, view, activity: { today, events }, ownerNumber, publicUrl,
+      bannerIds: view === 'banner' ? await banners.list() : [], pendingTopup, pendingFlash, orders, orderTab, products, tab, status, image, code, view, activity: { today, events }, ownerNumber, publicUrl,
       saved: request.query.saved, flashSalesData, groupsData, usersData, coinMarket: coinMarket.getState()
     }))
   })

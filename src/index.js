@@ -3,6 +3,7 @@ import pino from 'pino'
 import { registerWebRoutes } from './web/routes.js'
 import { createShopAccess } from './web/shopAccess.js'
 import { loadCatalog } from './web/catalog.js'
+import { shopBanners } from './web/banners.js'
 import { registerShopRoutes } from './web/shopRoutes.js'
 import { createShop } from './core/shop.js'
 import { attachBotHandlers } from './core/botDispatcher.js'
@@ -64,13 +65,14 @@ const catalog = db.collection('shop_catalog')
 const shop = createShop({ getPublicUrl: () => publicUrl })
 const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : null)
 await shopAccess.init()
-registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog))
+const banners = shopBanners(settings)
+registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog), banners)
 registerWebRoutes({
   app,
   adminToken: ADMIN_TOKEN,
   pairingPhone: PAIRING_PHONE,
   collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings, catalog, shopOrders: shopAccess.orders },
-  modules: { flashSale, coinMarket },
+  modules: { flashSale, coinMarket, banners },
   getRuntimeState: () => ({
     status,
     qr,

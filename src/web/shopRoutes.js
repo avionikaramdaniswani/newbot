@@ -13,14 +13,20 @@ const notices = {
   invalid: 'Kode salah atau kedaluwarsa. Coba lagi atau minta kode baru.',
   ordered: 'Permintaan top-up sudah masuk. Tunggu konfirmasi admin lewat WhatsApp.'
 }
-export function registerShopRoutes(app, listFlashSales, access, getCatalog = async () => games) {
+export function registerShopRoutes(app, listFlashSales, access, getCatalog = async () => games, banners) {
   app.get('/shop/hero.webp', async (_request, reply) => reply.type('image/webp')
     .send(await readFile(new URL('./shopHero.webp', import.meta.url))))
+  app.get('/shop/banner/:id', async (request, reply) => {
+    const data = await banners?.read(request.params.id)
+    if (!data) return reply.code(404).send()
+    return reply.type('image/webp').header('Cache-Control','public, max-age=86400').send(data)
+  })
   app.get('/shop', async (request, reply) => {
     const { tab, game, q, notice } = request.query
     const phone = await access.identity(readCookie(request, 'shop_session'))
     const panel = {
       catalog: await getCatalog(),
+      banners: !game && !q && (!tab || tab === 'beranda') ? await banners?.list() : [],
       tab: ['game','sosmed','profil'].includes(tab) ? tab : 'beranda', phone,
       challenge: Boolean(readCookie(request, 'shop_challenge')),
       profile: tab === 'profil' && phone ? await access.profile(phone) : null,

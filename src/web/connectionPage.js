@@ -1,6 +1,7 @@
 const pages = {
   dashboard: ['Ringkasan', 'Aktivitas bot dan pesanan yang perlu ditangani.', 'home', 'Utama'],
   pesanan: ['Pesanan', 'Tindak lanjuti permintaan pelanggan.', 'send', 'Toko'],
+  banner: ['Banner', 'Atur gambar dan urutan carousel di beranda toko.', 'sidebar', 'Toko'],
   katalog: ['Katalog', 'Atur produk dan nominal di panel pengguna.', 'sidebar', 'Toko'],
   flashsale: ['Flash Sale', 'Kelola harga promo, stok, dan masa aktif.', 'tag', 'Toko'],
   grup: ['Grup', 'Daftar grup dan kontrol per grup.', 'users', 'Bot WhatsApp'],
@@ -25,7 +26,7 @@ const icons = {
 const iconSvg = (name, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? ''}</svg>`
 
-export function connectionPage({ status, image, code, view, activity, pendingTopup = 0, pendingFlash = 0, orders = [], orderTab, products = {}, tab, ownerNumber = '', publicUrl = '', saved, flashSalesData, groupsData, usersData, coinMarket }) {
+export function connectionPage({ status, image, code, view, activity, bannerIds = [], pendingTopup = 0, pendingFlash = 0, orders = [], orderTab, products = {}, tab, ownerNumber = '', publicUrl = '', saved, flashSalesData, groupsData, usersData, coinMarket }) {
   const page = Object.hasOwn(pages, view) ? view : 'dashboard'
   const [title, description] = pages[page]
   const online = status === 'Terhubung'
@@ -231,6 +232,14 @@ export function connectionPage({ status, image, code, view, activity, pendingTop
   }
   const topupRows = orders.map(o => `<tr><td><strong>${escape(o.game.toUpperCase())} · ${escape(o.pack)}</strong><div class="cell-sub">${escape(o.account)}</div></td><td><a href="https://wa.me/${escape(o.phone)}">+${escape(o.phone)}</a><div class="cell-sub">${o.verified ? 'Login WhatsApp' : 'Tamu'}</div></td><td>${escape(o.createdAt.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB</td><td>${o.status === 'pending' ? `<form method="post" action="/admin/topup/complete"><input type="hidden" name="id" value="${escape(o._id)}"><button class="btn btn-ghost">Tandai selesai</button></form>` : 'Selesai'}</td></tr>`).join('')
   const panels = {
+    banner: `<section class="panel"><div class="panel-head"><h2>Banner beranda</h2><span class="mono-tag">${bannerIds.length} / 8</span></div>
+      <div class="panel-body">${saved === 'refresh' ? '<p>Daftar berubah. Periksa urutan terbaru.</p>' : ''}
+      ${bannerIds.length < 8 ? '<form id="bannerUpload" class="form-grid"><label>Gambar banner<input type="file" required accept="image/jpeg,image/png,image/webp"></label><p>JPG, PNG, atau WebP hingga 4 MB. Gunakan rasio 1200 × 490 agar gambar tampil utuh.</p><button class="btn btn-primary">Unggah banner</button><p role="status"></p></form>' : '<p>Semua slot banner sudah terisi.</p>'}
+      </div></section>${bannerIds.map((id,i) => `<section class="panel"><div class="panel-head"><strong>Banner ${i+1}</strong><form method="post" action="/admin/banners/change"><input type="hidden" name="id" value="${escape(id)}">
+      <button class="btn btn-ghost" name="action" value="up" ${i === 0 ? 'disabled' : ''}>Naik</button>
+      <button class="btn btn-ghost" name="action" value="down" ${i === bannerIds.length-1 ? 'disabled' : ''}>Turun</button>
+      <button class="btn btn-danger-ghost" name="action" value="remove" onclick="return confirm('Hapus banner ini?')">Hapus</button></form></div>
+      <img style="display:block;width:min(100%,480px)" src="/shop/banner/${escape(id)}" alt="Pratinjau banner ${i+1}"></section>`).join('') || '<p class="empty">Beranda menampilkan banner bawaan sampai kamu mengunggah gambar pertama.</p>'}`,
     katalog: `${storeTabs('katalog',[['game','Game'],['sosmed','Sosmed']],category)}
       <section class="panel"><details><summary class="panel-head">Tambah produk</summary>${productForm()}</details></section>
       ${Object.entries(products).filter(([,p]) => (p.category || 'game') === category).map(([id,p]) => `<section class="panel"><details><summary class="panel-head"><strong>${escape(p.name)}</strong><span>${p.packs.length} nominal · Edit</span></summary>${productForm(id,p)}</details></section>`).join('') || '<p class="empty">Belum ada produk.</p>'}`,
@@ -804,6 +813,28 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
       document.addEventListener('keydown', e => { if (e.key === 'Escape') closeUsrModals(); });
     }
   })();
+    document.getElementById('bannerUpload')?.addEventListener('submit', async event => {
+      event.preventDefault()
+      const form = event.currentTarget
+      const file = form.querySelector('input').files[0]
+      const notice = form.querySelector('[role=status]')
+      if (!file || file.size > 4096000) { notice.textContent = 'Pilih gambar hingga 4 MB.'; return }
+      const button = form.querySelector('button')
+      button.disabled = true
+      notice.textContent = 'Mengunggah gambar…'
+      try {
+        const reader = new FileReader()
+        const data = await new Promise((resolve,reject) => {
+          reader.onload = () => resolve(reader.result.split(',')[1])
+          reader.onerror = reject
+          reader.readAsDataURL(file)
+        })
+        const response = await fetch('/admin/banners/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})})
+        if (response.ok) location.reload()
+        else notice.textContent = await response.text()
+      } catch { notice.textContent = 'Unggah gagal. Coba lagi.' }
+      finally { button.disabled = false }
+    })
 </script>
 </body>
 </html>`
