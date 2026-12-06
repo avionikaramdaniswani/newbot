@@ -695,7 +695,10 @@ export function createFlashSale({ flashSales, flashSaleOrders, profiles, aliases
     return reply({ text: 'Perintah tidak dikenali. Ketik `.fs help` untuk melihat panduan.' })
   }
 
-  return { handleFlashSale, getClaim, completeClaim, updateOrderStatus }
+  const listShopItems = () => flashSales.find({
+    active: true, stock: { $gt: 0 }, ...activeEndsFilter(Date.now())
+  }).sort({ createdAt: -1 }).toArray()
+  return { handleFlashSale, getClaim, completeClaim, updateOrderStatus, listShopItems }
 }
 
 async function showActiveList({ flashSales, reply }) {

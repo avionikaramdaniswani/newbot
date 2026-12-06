@@ -59,7 +59,7 @@ let stopping = false
 let writes = Promise.resolve()
 
 const shop = createShop({ getPublicUrl: () => publicUrl })
-registerShopRoutes(app)
+registerShopRoutes(app, flashSale.listShopItems)
 registerWebRoutes({
   app,
   adminToken: ADMIN_TOKEN,

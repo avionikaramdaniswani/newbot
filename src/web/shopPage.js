@@ -4,10 +4,11 @@ const games = {
   pubg: { name: 'PUBG Mobile', currency: 'UC', mark: 'PUBG', tint: '#e1eee0', packs: [60, 325, 660, 1800] }
 }
 
-export function shopPage(selected, query) {
+export function shopPage(selected, query, flashSales = []) {
   const game = typeof selected === 'string' && Object.hasOwn(games, selected) ? games[selected] : null
   const search = typeof query === 'string' ? query.trim().slice(0, 80) : ''
-  const escapedSearch = search.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const escape = value => String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const escapedSearch = escape(search)
   const matches = Object.entries(games).filter(([, item]) =>
     (item.name + ' ' + item.currency).toLowerCase().includes(search.toLowerCase()))
   const amount = new Intl.NumberFormat('id-ID')
@@ -50,7 +51,11 @@ header div{padding-block:10px}main{padding-block:14px 92px}
 .hero{display:block;margin-bottom:16px}.hero-image{display:block;width:100%;aspect-ratio:107/61;object-fit:cover}
 .hero-copy{padding:16px}.hero-copy h1{font-size:clamp(24px,5.8vw,34px);margin-top:6px}
 .eyebrow{font-weight:750;color:#914520}.button{display:block;text-align:center}
-.section{margin-bottom:18px}.featured{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.section{margin-bottom:18px}.featured,.banner-carousel{display:grid;grid-auto-flow:column;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}
+.featured{grid-auto-columns:clamp(158px,46%,240px);padding-bottom:8px}
+.banner-carousel{grid-auto-columns:100%;max-width:480px;margin:0 auto 16px;border-radius:18px}
+.banner-carousel img{scroll-snap-align:start;aspect-ratio:107/61;max-height:215px}
+.featured article{scroll-snap-align:start;overflow-wrap:anywhere}.featured code{display:block;margin-top:8px;color:#713410}
 .featured .pack,.info{background:#fff0e6}.featured a{display:block;text-align:center;padding:6px;margin-top:8px;text-decoration:none;font-size:13px;font-weight:750}
 .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.card{padding:7px;font-size:12px}.card small{font-size:11px}.mark{min-height:66px;font-size:19px}
 .info{padding:14px;border-radius:14px;margin-top:16px}.info h2{margin-bottom:4px}
@@ -63,10 +68,12 @@ ${game ? `<a class="back" href="/shop">← Semua game</a>
 <section class="hero"><div class="hero-copy"><h1>${game.name}</h1><p>Pemesanan belum dibuka.</p></div><div class="art" aria-hidden="true"><strong>${game.mark}</strong></div></section>
 <h2>Paket ${game.currency}</h2><div class="grid">${game.packs.map(value => `<article class="pack"><strong>${amount.format(value)} ${game.currency}</strong><small>Belum dijual</small></article>`).join('')}</div>`
 : `<form class="search" method="get" action="/shop" role="search"><input type="search" name="q" value="${escapedSearch}" aria-label="Cari game atau mata uang" placeholder="Cari game atau mata uang"><button>Cari</button></form>
-${search ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="hero"><img class="hero-image" src="/shop/hero.webp" alt=""><div class="hero-copy"><small class="eyebrow">SeaBot Shop</small><h1>Top-Up Game Favoritmu dalam Hitungan Detik</h1><p>Pilih game dan lihat paket Diamond atau UC yang tersedia di katalog.</p><a class="button" href="#game">Pilih Game Sekarang</a></div></section>
-<section class="section" id="paket"><h2>Paket Pilihan</h2><div class="featured"><article class="pack"><strong>Mobile Legends</strong><small>86 Diamond</small><a href="/shop?game=ml">Lihat Paket</a></article><article class="pack"><strong>Free Fire</strong><small>70 Diamond</small><a href="/shop?game=ff">Lihat Paket</a></article></div></section>`}
+${search ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="banner-carousel" aria-label="Banner Shop"><img class="hero-image" src="/shop/hero.webp" alt=""></section>
+<section class="section" id="paket"><h2>Flash Sale</h2>${flashSales.length
+  ? `<div class="featured" tabindex="0" aria-label="Daftar Flash Sale">${flashSales.map(item => `<article class="pack"><strong>${escape(item.name)}</strong><small><del>Rp${amount.format(item.normalPrice)}</del> · Stok ${amount.format(item.stock)}</small><strong>Rp${amount.format(item.salePrice)}</strong><code>.fs beli ${escape(item.code)}</code></article>`).join('')}</div>`
+  : '<p>Belum ada Flash Sale aktif.</p>'}</section>`}
 <section id="game"><h2>${search ? 'Hasil pencarian' : 'Game populer'}</h2>
 <div class="grid">${matches.map(([id,item]) => `<a class="card" href="/shop?game=${id}"><span class="mark" style="--tint:${item.tint}" aria-hidden="true">${item.mark}</span><strong>${item.name}</strong><small>${item.currency} · Lihat paket →</small></a>`).join('') || '<p>Game tidak ditemukan.</p>'}</div></section>`}
 ${!search && !game ? '<section class="info" id="info"><h2>Informasi Top-Up</h2><p>Cek nominal Diamond dan UC berdasarkan game. Pemesanan belum dibuka.</p></section>' : ''}
-</main><nav class="bottom-nav" aria-label="Navigasi toko"><a href="/shop">⌂ <span>Beranda</span></a><a href="/shop#paket">◇ <span>Paket</span></a><a href="/shop#game">▦ <span>Game</span></a><a href="/shop#info">ⓘ <span>Info</span></a></nav></body></html>`
+</main><nav class="bottom-nav" aria-label="Navigasi toko"><a href="/shop">⌂ <span>Beranda</span></a><a href="/shop#paket">◇ <span>Flash Sale</span></a><a href="/shop#game">▦ <span>Game</span></a><a href="/shop#info">ⓘ <span>Info</span></a></nav></body></html>`
 }
