@@ -24,7 +24,7 @@ export function registerShopRoutes(app, listFlashSales, access) {
       profile: tab === 'profil' && phone ? await access.profile(phone) : null,
       notice: Object.hasOwn(notices, notice) ? notices[notice] : ''
     }
-    return reply.header('Cache-Control', 'no-store').header('Referrer-Policy', 'no-referrer')
+    return reply.header('Cache-Control', 'no-store').header('Referrer-Policy', 'same-origin')
       .header('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
       .type('text/html').send(shopPage(game, q, panel.tab === 'beranda' && !game && !q ? await listFlashSales() : [], panel))
   })
@@ -32,8 +32,12 @@ export function registerShopRoutes(app, listFlashSales, access) {
     app.post('/shop/' + path, { bodyLimit: 2048 }, async (request, reply) => {
       reply.header('Cache-Control','no-store')
       let origin
-      try { origin = new URL(request.headers.origin).host } catch {}
-      if (origin !== request.headers.host || !origin) return reply.code(403).send('Buka formulir dari panel SeaBot.')
+      const source = request.headers.origin
+      const hasOrigin = Boolean(source && source !== 'null')
+      try { origin = new URL(hasOrigin ? source : request.headers.referer).host } catch {}
+      const fromPanel = origin ? origin === request.headers.host
+        : !hasOrigin && request.headers['sec-fetch-site'] === 'same-origin'
+      if (!fromPanel || request.headers['sec-fetch-site'] === 'cross-site') return reply.code(403).send('Buka formulir dari panel SeaBot.')
       return handler(request, reply)
     })
   }
