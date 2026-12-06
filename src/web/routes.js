@@ -162,7 +162,12 @@ export function registerWebRoutes({
     const orders = view === 'pesanan' && orderTab !== 'flash'
       ? await shopOrders.find({status:orderTab === 'riwayat' ? 'done' : { $in:['pending','review','processing','failed'] }}).sort({createdAt:orderTab === 'riwayat' ? -1 : 1}).limit(100).toArray() : []
     const vipCatalog = view === 'katalog' && tab === 'vip' ? {
-      items: await mlCheckout.catalog().catch(() => null),
+      result: await mlCheckout.catalog().then(items => ({ items })).catch(error => ({
+        error: ({
+          vip_credentials: 'API ID atau API Key belum disetel di environment SeaBot.',
+          vip_rejected: 'VIPayment menolak permintaan atau mengirim respons katalog yang tidak sesuai. Periksa API ID, API Key, status API, dan whitelist IP keluar server.'
+        })[error.message] || 'Server SeaBot gagal membaca respons katalog VIPayment. Periksa koneksi server dan coba muat ulang.'
+      })),
       pricing: await settings.findOne({ _id:'vip_ml_pricing' })
     } : null
     const products = view === 'katalog' ? await loadCatalog(catalog) : {}

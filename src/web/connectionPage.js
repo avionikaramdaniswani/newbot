@@ -259,8 +259,8 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
       ${vipCatalog ? `<section class="panel"><form class="form-grid panel-body" action="/admin/catalog/vip" method="post">
         <label>Tier harga VIPayment<select name="tier">${['basic','premium','special'].map(tier => `<option ${(vipCatalog.pricing?.tier || 'basic') === tier ? 'selected' : ''}>${tier}</option>`).join('')}</select></label>
         <label>Margin (%)<input type="number" min="0" max="1000" step="0.01" name="margin" required value="${vipCatalog.pricing?.margin ?? 0}"></label>
-        ${vipCatalog.items?.length ? vipCatalog.items.map(item => `<label>${escape(item.name)} · ${escape(item.group)} · ${escape(item.code)} · Modal Rp${rupiah.format(item.cost)}
-          <input type="number" min="1" name="price_${escape(item.code)}" placeholder="Harga khusus (opsional)" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></label>`).join('') : '<p>Katalog VIPayment belum tersedia.</p>'}
+        ${vipCatalog.result.items?.length ? vipCatalog.result.items.map(item => `<label>${escape(item.name)} · ${escape(item.group)} · ${escape(item.code)} · Modal Rp${rupiah.format(item.cost)}
+          <input type="number" min="1" name="price_${escape(item.code)}" placeholder="Harga khusus (opsional)" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></label>`).join('') : `<p>${escape(vipCatalog.result.error || 'Katalog diterima, tetapi tidak ada paket Diamond Mobile Legends aktif dengan harga untuk tier ini.')}</p>`}
         <button class="btn btn-primary">Simpan harga</button></form></section>` : `
       <section class="panel"><details><summary class="panel-head">Tambah produk</summary>${productForm()}</details></section>
       ${Object.entries(products).filter(([,p]) => (p.category || 'game') === category).map(([id,p]) => `<section class="panel"><details><summary class="panel-head"><strong>${escape(p.name)}</strong><span>${p.packs.length} nominal · Edit</span></summary>${productForm(id,p)}</details></section>`).join('') || '<p class="empty">Belum ada produk.</p>'}`}`,

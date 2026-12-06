@@ -9,15 +9,15 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
   let cached
   async function catalog() {
     const config = await settings.findOne({ _id:'vip_ml_pricing' })
-    if (!vip.configured) return []
+    if (!vip.configured) throw new Error('vip_credentials')
     if (!cached || cached.until < Date.now()) {
       const result = await vip.services()
-      if (result.result !== true || !Array.isArray(result.data)) throw new Error('Katalog VIPayment gagal dimuat')
+      if (result.result !== true || !Array.isArray(result.data)) throw new Error('vip_rejected')
       cached = { until:Date.now()+30000, items:result.data }
     }
     return cached.items.flatMap(item => {
       const cost = Number(item.price?.[config?.tier || 'basic'])
-      if (item.status !== 'available' || !/^Mobile Legends(?: [A-Z])?$/i.test(item.game)
+      if (item.status !== 'available' || !/^Mobile Legends\b/i.test(item.game?.trim())
         || !/^\s*\d[\d.,]*\s+Diamonds?\b/i.test(item.name)
         || !/^[a-z0-9_-]{1,64}$/i.test(item.code) || !Number.isSafeInteger(cost) || cost <= 0) return []
       const custom = config?.custom?.find(entry => entry.code === item.code)?.price
