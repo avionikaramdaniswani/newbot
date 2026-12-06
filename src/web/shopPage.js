@@ -1,4 +1,4 @@
-import { games } from './catalog.js'
+import { games, groupVipPackages } from './catalog.js'
 export function shopPage(selected, query, flashSales = [], panel = {}) {
   const catalog = panel.catalog || games
   const game = typeof selected === 'string' && Object.hasOwn(catalog, selected) ? catalog[selected] : null
@@ -25,7 +25,11 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
   const profile = panel.profile
   const isMl = selected === 'ml' && game
   const packs = isMl ? panel.mlPackages || [] : game?.packs || []
-  const diamondGrid = `<fieldset class="diamond-picker"><legend>Pilih paket Diamond</legend><div class="diamond-grid">${(isMl ? packs : []).map(pack => `<label class="diamond-option">${panel.phone ? `<input type="radio" name="pack" value="${escape(pack.code)}:${pack.price}" required>` : ''}<span class="diamond-card"><strong>${escape(pack.name)}</strong><small>${escape(pack.group)}</small><b>Rp${amount.format(pack.price)}</b></span></label>`).join('')}</div></fieldset>`
+  const diamondGrid = isMl ? `<fieldset class="diamond-picker"><legend>Pilih paket Diamond</legend>
+    ${groupVipPackages(packs).map(([group, items]) => `<section class="diamond-group"><h3>${escape(group)}</h3><div class="diamond-grid">
+      ${items.map(pack => `<label class="diamond-option">${panel.phone ? `<input type="radio" name="pack" value="${escape(pack.code)}:${pack.price}" aria-label="${escape(group + ' · ' + pack.name)}" required>` : ''}
+        <span class="diamond-card"><strong>${escape(pack.name)}</strong><b>Rp${amount.format(pack.price)}</b></span></label>`).join('')}
+    </div></section>`).join('')}</fieldset>` : ''
   const orderHistory = (panel.mlOrders || []).map(order => `<li>${typeof order.pack === 'number' ? amount.format(order.pack) + ' Diamond' : escape(order.pack)} · Rp${amount.format(order.paidAmount)} · ${({review:'Diperiksa admin',processing:'Diproses',done:'Selesai',failed:'Gagal'})[order.status] || 'Menunggu'}</li>`).join('')
   const phoneField = '<label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" placeholder="08… atau +62…" required maxlength="24"></label>'
   const profileView = panel.phone
@@ -92,6 +96,7 @@ label{display:grid;gap:5px;font-weight:600}label input,select{width:100%;border:
 .bottom-nav [aria-current]{color:var(--orange);font-weight:700}
 dt{color:var(--muted)}dd{margin:0 0 12px;font-weight:700}
 .diamond-picker{border:0;padding:0;margin:0;min-width:0}.diamond-picker legend{font-weight:750;margin-bottom:10px}
+.diamond-group+.diamond-group{margin-top:18px}.diamond-group h3{font-size:14px;margin:0 0 8px}
 .diamond-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 @media(min-width:480px){.diamond-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .diamond-option{position:relative;display:block;cursor:pointer}

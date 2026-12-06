@@ -11,3 +11,8 @@ export async function loadCatalog(collection) {
   }
   return products
 }
+
+export function groupVipPackages(items) {
+  return Object.entries(Object.groupBy(items, item => item.group))
+    .sort(([a], [b]) => a.localeCompare(b, 'id', { numeric: true }))
+}

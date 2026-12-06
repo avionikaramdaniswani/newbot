@@ -1,3 +1,4 @@
+import { groupVipPackages } from './catalog.js'
 const pages = {
   dashboard: ['Ringkasan', 'Aktivitas bot dan pesanan yang perlu ditangani.', 'home', 'Utama'],
   pesanan: ['Pesanan', 'Tindak lanjuti permintaan pelanggan.', 'send', 'Toko'],
@@ -264,10 +265,10 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
           <label>Margin (%)<input type="number" min="0" max="1000" step="0.01" name="margin" required value="${vipCatalog.pricing?.margin ?? 0}"></label>
         </div>
         ${vipCatalog.result.items?.length ? `<div class="table-wrap"><table><thead><tr><th>Paket</th><th>Modal</th><th>Harga tersimpan</th><th>Harga khusus (Rp)</th></tr></thead><tbody>
-          ${vipCatalog.result.items.map(item => `<tr><td><strong>${escape(item.name)}</strong><div class="cell-sub">${escape(item.group)} · ${escape(item.code)}</div></td>
+          ${groupVipPackages(vipCatalog.result.items).map(([group, items]) => `<tr class="vip-group"><th colspan="4" scope="rowgroup">${escape(group)}</th></tr>${items.map(item => `<tr><td><strong>${escape(item.name)}</strong><div class="cell-sub">${escape(item.code)}</div></td>
           <td>Rp${rupiah.format(item.cost)}</td><td><strong>Rp${rupiah.format(item.price)}</strong></td>
-          <td><input aria-label="Harga khusus ${escape(item.code)}" type="number" min="1" name="price_${escape(item.code)}" placeholder="Ikuti margin" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></td></tr>`).join('')}
-          </tbody></table></div>` : `<div class="empty">${escape(vipCatalog.result.error || 'Katalog diterima, tetapi tidak ada paket Diamond Mobile Legends aktif dengan harga untuk tier ini.')}</div>`}
+          <td><input aria-label="Harga khusus ${escape(item.code)}" type="number" min="1" name="price_${escape(item.code)}" placeholder="Ikuti margin" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></td></tr>`).join('')}</tbody>`).join('<tbody>')}
+          </table></div>` : `<div class="empty">${escape(vipCatalog.result.error || 'Katalog diterima, tetapi tidak ada paket Diamond Mobile Legends aktif dengan harga untuk tier ini.')}</div>`}
         ${vipCatalog.result.providerMessage ? `<p class="panel-body">Pesan VIPayment · ${escape(vipCatalog.result.providerMessage)}</p>` : ''}
         <div class="panel-body vip-actions"><button class="btn btn-primary">Simpan harga</button></div>
       </form></section>` : `
@@ -622,7 +623,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
   }
 .vip-settings{background:#fff8f2;border-bottom:1px solid var(--border)}
 .vip-settings select{display:block;width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:white;color:inherit;font:inherit}
-.vip-panel td{vertical-align:middle}.vip-panel td input{min-width:125px}
+.vip-group th{background:#fff1e7;color:#792f12}.vip-panel td{vertical-align:middle}.vip-panel td input{min-width:125px}
 .vip-actions{display:flex;justify-content:flex-end;border-top:1px solid var(--border)}
 </style>
 </head>
