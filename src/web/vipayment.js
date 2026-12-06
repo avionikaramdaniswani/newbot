@@ -13,7 +13,14 @@ export function createVipayment(env = process.env, request = fetch) {
       signal: AbortSignal.timeout(8000), redirect: 'error'
     })
     if (!response.ok) throw new Error('VIPayment HTTP ' + response.status)
-    return response.json()
+    const result = await response.json()
+    if (type === 'services' && result?.result !== true && typeof result?.message === 'string') {
+      const message = [key, sign, id].filter(Boolean).reduce(
+        (value, secret) => value.replaceAll(secret, '[disembunyikan]'), result.message
+      ).replace(/[\r\n]+/g, ' ').slice(0, 240)
+      throw Object.assign(new Error('vip_rejected'), { providerMessage: message })
+    }
+    return result
   }
 
   return {
