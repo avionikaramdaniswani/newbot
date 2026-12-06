@@ -569,7 +569,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
 <div class="shell">
   <aside aria-label="Sidebar">
     <div class="brand"><span class="brand-dot" aria-hidden="true">S</span><span class="brand-text">SeaBot Admin</span></div>
-    <nav aria-label="Menu admin">${navigation}</nav>
+    <nav aria-label="Menu admin">${navigation}<a href="/admin/topup"><span class="nav-label">Permintaan top-up</span></a></nav>
   </aside>
   <div class="main-wrap">
     <header class="topbar">

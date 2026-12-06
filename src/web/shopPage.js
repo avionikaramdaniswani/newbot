@@ -1,10 +1,10 @@
-const games = {
+export const games = {
   ml: { name: 'Mobile Legends', currency: 'Diamond', mark: 'ML', tint: '#e7e1fb', packs: [86, 172, 257, 344] },
   ff: { name: 'Free Fire', currency: 'Diamond', mark: 'FF', tint: '#ffe5d2', packs: [70, 140, 355, 720] },
   pubg: { name: 'PUBG Mobile', currency: 'UC', mark: 'PUBG', tint: '#e1eee0', packs: [60, 325, 660, 1800] }
 }
 
-export function shopPage(selected, query, flashSales = []) {
+export function shopPage(selected, query, flashSales = [], panel = {}) {
   const game = typeof selected === 'string' && Object.hasOwn(games, selected) ? games[selected] : null
   const search = typeof query === 'string' ? query.trim().slice(0, 80) : ''
   const escape = value => String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -12,6 +12,12 @@ export function shopPage(selected, query, flashSales = []) {
   const matches = Object.entries(games).filter(([, item]) =>
     (item.name + ' ' + item.currency).toLowerCase().includes(search.toLowerCase()))
   const amount = new Intl.NumberFormat('id-ID')
+  const tab = game || search ? 'game' : panel.tab || 'beranda'
+  const profile = panel.profile
+  const phoneField = '<label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" placeholder="08… atau +62…" required maxlength="24"></label>'
+  const profileView = panel.phone
+    ? `<h1>Profil</h1><h2>${escape(profile?.name || 'Pengguna SeaBot')}</h2><p>+${escape(panel.phone)}</p>${profile ? `<dl><dt>Coin</dt><dd>${amount.format(profile.coin || 0)}</dd><dt>Saldo</dt><dd>Rp${amount.format(profile.saldo || 0)}</dd><dt>Bergabung</dt><dd>${profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'}) : '—'}</dd></dl>` : '<p>Kirim .profile ke bot untuk menghubungkan data pemain.</p>'}<form action="/shop/logout" method="post"><button>Keluar</button></form>`
+    : `<h1>Profil</h1><p>Masuk untuk melihat profil bot. Top-up juga bisa sebagai tamu.</p>${panel.challenge ? '<form method="post" action="/shop/verify"><label>Kode dari WhatsApp<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button>Verifikasi</button></form>' : ''}<form method="post" action="/shop/login">${phoneField}<button>Kirim kode masuk</button></form>`
   return `<!doctype html>
 <html lang="id">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -58,19 +64,28 @@ code{display:block;padding-top:9px;margin-top:10px;border-top:1px dashed #e7cbb7
 .bottom-nav a:hover,.bottom-nav a:focus-visible{color:var(--orange);background:#fff3eb;border-radius:9px}
 :focus-visible{outline:2px solid var(--orange);outline-offset:2px}
 @media(max-width:350px){main{padding-inline:14px}.grid{gap:8px}}
+main form:not(.search){display:grid;gap:14px;margin:18px 0}
+label{display:grid;gap:5px;font-weight:600}label input,select{width:100%;border:1px solid var(--line);background:#faf8f5;border-radius:10px;padding:11px;font:inherit}
+.bottom-nav [aria-current]{color:var(--orange);font-weight:700}
+dt{color:var(--muted)}dd{margin:0 0 12px;font-weight:700}
 </style></head>
 <body><header><div><a href="/shop"><span class="brand" aria-hidden="true">S</span>SeaBot Shop</a></div></header>
 <main>
-${game ? `<a class="back" href="/shop">← Semua game</a>
-<section class="hero"><div class="hero-copy"><h1>${game.name}</h1><p>Pemesanan belum dibuka.</p></div><div class="art ${selected}" aria-hidden="true"><strong>${game.mark}</strong></div></section>
-<h2>Paket ${game.currency}</h2><div class="grid">${game.packs.map(value => `<article class="pack"><strong>${amount.format(value)} ${game.currency}</strong><small>Belum dijual</small></article>`).join('')}</div>`
+${panel.notice ? `<p class="empty" role="status">${escape(panel.notice)}</p>` : ''}
+${tab === 'profil' ? profileView : tab === 'sosmed' ? '<h1>Sosmed</h1><p class="empty">Belum ada layanan sosmed.</p>' : game ? `<a class="back" href="/shop">← Semua game</a>
+<section class="hero"><div class="hero-copy"><h1>${game.name}</h1><p>Pilih nominal untuk mengajukan top-up ke admin.</p></div><div class="art ${selected}" aria-hidden="true"><strong>${game.mark}</strong></div></section>
+<form class="checkout" method="post" action="/shop/order"><input type="hidden" name="game" value="${selected}"><label>Nominal<select name="pack">${game.packs.map(value => `<option value="${value}">${amount.format(value)} ${game.currency}</option>`).join('')}</select></label><label>ID pemain${selected === 'ml' ? ' dan server' : ''}<input name="account" required maxlength="64" placeholder="${selected === 'ml' ? 'Contoh: 123456 (9876)' : 'ID akun game'}"></label>${panel.phone ? `<p>WhatsApp · +${escape(panel.phone)}</p>` : phoneField}<p>Admin akan mengonfirmasi harga dan ketersediaan lewat WhatsApp sebelum pembayaran.</p><button>Ajukan top-up</button></form>`
 : `<form class="search" method="get" action="/shop" role="search"><input type="search" name="q" value="${escapedSearch}" aria-label="Cari game atau mata uang" placeholder="Cari game atau mata uang"><button>Cari</button></form>
-${search ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="banner-carousel" aria-label="Banner Shop"><img class="hero-image" src="/shop/hero.webp" alt=""></section>
+${tab === 'game' ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="banner-carousel" aria-label="Banner Shop"><img class="hero-image" src="/shop/hero.webp" alt=""></section>
 <section class="section" id="paket"><h2>Flash Sale</h2>${flashSales.length
   ? `<div class="featured" tabindex="0" aria-label="Daftar Flash Sale">${flashSales.map(item => `<article class="pack"><strong>${escape(item.name)}</strong><small><del>Rp${amount.format(item.normalPrice)}</del> · Stok ${amount.format(item.stock)}</small><strong class="sale-price">Rp${amount.format(item.salePrice)}</strong><code>.fs beli ${escape(item.code)}</code></article>`).join('')}</div>`
   : '<p class="empty">Belum ada Flash Sale aktif.</p>'}</section>`}
-<section id="game"><h2>${search ? 'Hasil pencarian' : 'Game populer'}</h2>
+<section id="game"><h2>${search ? 'Hasil pencarian' : tab === 'game' ? 'Semua game' : 'Game populer'}</h2>
 <div class="grid">${matches.map(([id,item]) => `<a class="card ${id}" href="/shop?game=${id}"><span class="mark" aria-hidden="true">${item.mark}</span><strong>${item.name}</strong><small>${item.currency}</small></a>`).join('') || '<p>Game tidak ditemukan.</p>'}</div></section>`}
-${!search && !game ? '<section class="info" id="info"><h2>Informasi Top-Up</h2><p>Cek nominal Diamond dan UC berdasarkan game. Pemesanan belum dibuka.</p></section>' : ''}
-</main><nav class="bottom-nav" aria-label="Navigasi toko"><a href="/shop"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8 M5 10v11h5v-7h4v7h5V10"/></svg><span>Beranda</span></a><a href="/shop#paket"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2L4 14h7l-1 8 10-13h-7z"/></svg><span>Flash Sale</span></a><a href="/shop#game"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z"/></svg><span>Game</span></a><a href="/shop#info"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 11v6 M12 7v.2"/></svg><span>Info</span></a></nav></body></html>`
+</main><nav class="bottom-nav" aria-label="Navigasi panel">${[
+    ['beranda','Beranda','M3 11l9-8 9 8 M5 10v11h5v-7h4v7h5V10'],
+    ['game','Game','M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z'],
+    ['sosmed','Sosmed','M3 4h18v13H9l-6 4z M7 9h10 M7 13h6'],
+    ['profil','Profil','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0']
+  ].map(([key,label,path]) => `<a href="${key === 'beranda' ? '/shop' : '/shop?tab='+key}" ${tab === key ? 'aria-current="page"' : ''}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg><span>${label}</span></a>`).join('')}</nav></body></html>`
 }

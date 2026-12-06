@@ -1,6 +1,7 @@
 import Fastify from 'fastify'
 import pino from 'pino'
 import { registerWebRoutes } from './web/routes.js'
+import { createShopAccess } from './web/shopAccess.js'
 import { registerShopRoutes } from './web/shopRoutes.js'
 import { createShop } from './core/shop.js'
 import { attachBotHandlers } from './core/botDispatcher.js'
@@ -59,12 +60,14 @@ let stopping = false
 let writes = Promise.resolve()
 
 const shop = createShop({ getPublicUrl: () => publicUrl })
-registerShopRoutes(app, flashSale.listShopItems)
+const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : null)
+await shopAccess.init()
+registerShopRoutes(app, flashSale.listShopItems, shopAccess)
 registerWebRoutes({
   app,
   adminToken: ADMIN_TOKEN,
   pairingPhone: PAIRING_PHONE,
-  collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings },
+  collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings, shopOrders: shopAccess.orders },
   modules: { flashSale, coinMarket },
   getRuntimeState: () => ({
     status,

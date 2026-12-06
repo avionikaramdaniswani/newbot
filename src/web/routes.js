@@ -15,7 +15,7 @@ export function registerWebRoutes({
   app,
   adminToken,
   pairingPhone,
-  collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings },
+  collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings, shopOrders },
   modules: { flashSale, coinMarket },
   getRuntimeState,
   setOwnerNumber,
@@ -32,6 +32,14 @@ export function registerWebRoutes({
 
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_, body, done) => {
     done(null, Object.fromEntries(new URLSearchParams(body)))
+  })
+
+  app.get('/admin/topup', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    if (!requireAuth(request, reply)) return
+    const orders = await shopOrders.find({}).sort({ createdAt: -1 }).limit(100).toArray()
+    const escape = value => String(value).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c])
+    return reply.type('text/html').send(`<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Permintaan top-up</title><style>body{font:16px system-ui;max-width:680px;margin:auto;padding:24px;color:#302923}li{padding:14px 0;border-bottom:1px solid #eaded6}small{display:block}</style><a href="/">← Dashboard</a><h1>Permintaan top-up</h1>${orders.length ? '<ol>'+orders.map(o => `<li><b>${escape(o.game.toUpperCase())} · ${escape(o.pack)}</b> · ID ${escape(o.account)}<small>${escape(o.createdAt.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · ${o.verified ? 'Login WhatsApp' : 'Tamu'}</small><a href="https://wa.me/${escape(o.phone)}">Hubungi +${escape(o.phone)}</a></li>`).join('')+'</ol>' : '<p>Belum ada permintaan.</p>'}</html>`)
   })
 
   app.get('/', async (request, reply) => {

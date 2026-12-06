@@ -1,13 +1,68 @@
-import { shopPage } from './shopPage.js'
 import { readFile } from 'node:fs/promises'
+import { games, shopPage } from './shopPage.js'
+import { normalizePhone } from './shopAccess.js'
 
-export function registerShopRoutes(app, listFlashSales) {
+const secure = Boolean(process.env.DYNO || process.env.NODE_ENV === 'production')
+const cookie = (name, value, age) => name + '=' + value + '; Path=/shop; HttpOnly; SameSite=Lax; Max-Age=' + age + (secure ? '; Secure' : '')
+function readCookie(request, name) {
+  return (request.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(name + '='))?.slice(name.length + 1) || ''
+}
+const notices = {
+  sent: 'Kode dikirim ke WhatsApp. Berlaku 5 menit.',
+  invalid: 'Kode salah atau kedaluwarsa. Coba lagi atau minta kode baru.',
+  ordered: 'Permintaan top-up sudah masuk. Tunggu konfirmasi admin lewat WhatsApp.'
+}
+export function registerShopRoutes(app, listFlashSales, access) {
   app.get('/shop/hero.webp', async (_request, reply) => reply.type('image/webp')
     .send(await readFile(new URL('./shopHero.webp', import.meta.url))))
-  app.get('/shop', async (request, reply) => reply
-    .header('Cache-Control', 'no-store')
-    .header('Referrer-Policy', 'no-referrer')
-    .header('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-    .type('text/html').send(shopPage(request.query.game, request.query.q,
-      await listFlashSales())))
+  app.get('/shop', async (request, reply) => {
+    const { tab, game, q, notice } = request.query
+    const phone = await access.identity(readCookie(request, 'shop_session'))
+    const panel = {
+      tab: ['game','sosmed','profil'].includes(tab) ? tab : 'beranda', phone,
+      challenge: Boolean(readCookie(request, 'shop_challenge')),
+      profile: tab === 'profil' && phone ? await access.profile(phone) : null,
+      notice: Object.hasOwn(notices, notice) ? notices[notice] : ''
+    }
+    return reply.header('Cache-Control', 'no-store').header('Referrer-Policy', 'no-referrer')
+      .header('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+      .type('text/html').send(shopPage(game, q, panel.tab === 'beranda' && !game && !q ? await listFlashSales() : [], panel))
+  })
+  function post(path, handler) {
+    app.post('/shop/' + path, { bodyLimit: 2048 }, async (request, reply) => {
+      reply.header('Cache-Control','no-store')
+      let origin
+      try { origin = new URL(request.headers.origin).host } catch {}
+      if (origin !== request.headers.host || !origin) return reply.code(403).send('Buka formulir dari panel SeaBot.')
+      return handler(request, reply)
+    })
+  }
+  post('login', async (request, reply) => {
+    const phone = normalizePhone(request.body?.phone)
+    if (!phone) return reply.code(400).send('Periksa format nomor WhatsApp.')
+    const result = await access.issue(phone, request.ip)
+    if (!result.challenge) return reply.code(429).send(result.error)
+    return reply.header('Set-Cookie', cookie('shop_challenge',result.challenge,300)).redirect('/shop?tab=profil&notice=sent',303)
+  })
+  post('verify', async (request, reply) => {
+    const session = await access.verify(readCookie(request,'shop_challenge'),String(request.body?.code || ''))
+    if (!session) return reply.redirect('/shop?tab=profil&notice=invalid',303)
+    return reply.header('Set-Cookie',[cookie('shop_session',session,604800),cookie('shop_challenge','',0)]).redirect('/shop?tab=profil',303)
+  })
+  post('logout', async (request, reply) => {
+    await access.logout(readCookie(request,'shop_session'))
+    return reply.header('Set-Cookie',cookie('shop_session','',0)).redirect('/shop?tab=profil',303)
+  })
+  post('order', async (request, reply) => {
+    const { game, pack, account } = request.body || {}
+    const sessionPhone = await access.identity(readCookie(request,'shop_session'))
+    const phone = sessionPhone || normalizePhone(request.body?.phone)
+    if (!phone || !Object.hasOwn(games,game) || !games[game].packs.includes(Number(pack))
+      || typeof account !== 'string' || !/^[a-zA-Z0-9 ()#._-]{1,64}$/.test(account.trim())) {
+      return reply.code(400).send('Periksa nomor, nominal, dan ID pemain.')
+    }
+    if (!await access.quota('order:'+request.ip,20,600000)) return reply.code(429).send('Coba lagi nanti.')
+    await access.orders.insertOne({ game, pack:Number(pack), account:account.trim(), phone, verified:Boolean(sessionPhone), createdAt:new Date(), status:'pending' })
+    return reply.redirect('/shop?notice=ordered',303)
+  })
 }
