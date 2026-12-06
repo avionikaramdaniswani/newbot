@@ -1,6 +1,7 @@
 import Fastify from 'fastify'
 import pino from 'pino'
 import { registerWebRoutes } from './web/routes.js'
+import { createMlCheckout } from './web/mlCheckout.js'
 import { createShopAccess } from './web/shopAccess.js'
 import { loadCatalog } from './web/catalog.js'
 import { shopBanners } from './web/banners.js'
@@ -66,7 +67,7 @@ const shop = createShop({ getPublicUrl: () => publicUrl })
 const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : null)
 await shopAccess.init()
 const banners = shopBanners(settings)
-registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog), banners)
+registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog), banners, createMlCheckout(mongo, db))
 registerWebRoutes({
   app,
   adminToken: ADMIN_TOKEN,

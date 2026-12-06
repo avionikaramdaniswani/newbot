@@ -79,8 +79,8 @@ export function registerWebRoutes({
   app.post('/admin/topup/vipayment', async (request, reply) => {
     if (!requireAuth(request, reply)) return
     const { id, action } = request.body || {}
-    if (typeof id !== 'string' || !ObjectId.isValid(id)) return reply.code(400).send('ID pesanan tidak valid.')
-    const filter = { _id: new ObjectId(id), game: 'ml' }
+    if (typeof id !== 'string' || !(ObjectId.isValid(id) || /^ml:[a-f0-9]{64}$/.test(id))) return reply.code(400).send('ID pesanan tidak valid.')
+    const filter = { _id: id.startsWith('ml:') ? id : new ObjectId(id), game: 'ml' }
     const order = await shopOrders.findOne(filter)
     if (!order || !vip.configured) return reply.redirect(topupPage + '&saved=vip_config',303)
     const target = mobileLegendsTarget(order.account)

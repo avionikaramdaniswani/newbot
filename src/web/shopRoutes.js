@@ -10,11 +10,17 @@ function readCookie(request, name) {
   return (request.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(name + '='))?.slice(name.length + 1) || ''
 }
 const notices = {
+  ml_login: 'Masuk lewat WhatsApp untuk membayar dengan saldo.',
+  ml_unavailable: 'Paket belum tersedia untuk pembayaran saldo.',
+  ml_balance: 'Saldo tidak cukup atau profil belum terhubung. Cek saldo lewat .profile.',
+  ml_existing: 'Permintaan ini sudah diterima. Cek status lewat Profil.',
+  ml_review: 'Saldo sudah dipotong. Admin akan mencocokkan transaksi dengan VIPayment.',
+  ml_processing: 'Pembayaran saldo berhasil. VIPayment sedang memproses pesanan.',
   sent: 'Kode dikirim ke WhatsApp. Berlaku 5 menit.',
   invalid: 'Kode salah atau kedaluwarsa. Coba lagi atau minta kode baru.',
   ordered: 'Permintaan top-up sudah masuk. Tunggu konfirmasi admin lewat WhatsApp.'
 }
-export function registerShopRoutes(app, listFlashSales, access, getCatalog = async () => games, banners) {
+export function registerShopRoutes(app, listFlashSales, access, getCatalog = async () => games, banners, mlCheckout) {
   app.get('/shop/hero.webp', async (_request, reply) => reply.type('image/webp')
     .send(await readFile(new URL('./shopHero.webp', import.meta.url))))
   app.get('/shop/banner/:id', async (request, reply) => {
@@ -27,6 +33,10 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
     const phone = await access.identity(readCookie(request, 'shop_session'))
     const panel = {
       catalog: await getCatalog(),
+      mlPrices: game === 'ml' && mlCheckout ? mlCheckout.priceFor : () => 0,
+      checkoutId: game === 'ml' && mlCheckout?.checkoutId(),
+      mlOrders: tab === 'profil' && phone && mlCheckout
+        ? await access.orders.find({ phone, paidWith:'saldo', game:'ml' }).sort({createdAt:-1}).limit(10).toArray() : [],
       banners: !game && !q && (!tab || tab === 'beranda') ? await banners?.list() : [],
       tab: ['game','sosmed','profil'].includes(tab) ? tab : 'beranda', phone,
       challenge: Boolean(readCookie(request, 'shop_challenge')),
@@ -77,6 +87,13 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
     }
     if (game === 'ml' && !mobileLegendsTarget(account)) return reply.code(400).send('Gunakan format ID (Server), contoh 123456 (9876).')
     if (!await access.quota('order:'+request.ip,20,600000)) return reply.code(429).send('Coba lagi nanti.')
+    if (game === 'ml') {
+      const notice = mlCheckout ? await mlCheckout.pay({
+        phone: sessionPhone, pack:Number(pack), account:account.trim(), checkoutId:request.body.checkoutId
+      }) : 'ml_unavailable'
+      const destination = ['ml_processing','ml_review','ml_existing','ml_login'].includes(notice) ? 'tab=profil' : 'game=ml'
+      return reply.redirect('/shop?' + destination + '&notice=' + notice,303)
+    }
     await access.orders.insertOne({ game, pack:Number(pack), account:account.trim(), phone, verified:Boolean(sessionPhone), createdAt:new Date(), status:'pending' })
     return reply.redirect('/shop?notice=ordered',303)
   })
