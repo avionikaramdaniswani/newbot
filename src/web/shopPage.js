@@ -43,6 +43,19 @@ button,.button{border:0;background:#a84822;color:white;font-weight:700;text-deco
 .back{display:inline-block;margin-bottom:14px;color:#8c391a}
 :focus-visible{outline:3px solid #be6037;outline-offset:3px}
 @media(max-width:560px){.hero{grid-template-columns:1fr}.art{grid-row:1}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+header div,main{max-width:590px;padding-inline:16px}
+header div{padding-block:10px}main{padding-block:14px 92px}
+.search{padding:5px;background:#fff0e5;border-radius:99px}.search input{border:0;background:transparent}
+.search button,.button,.featured a{border-radius:99px;background:#ffa275;color:#532915}
+.hero{display:block;margin-bottom:16px}.hero-image{display:block;width:100%;aspect-ratio:107/61;object-fit:cover}
+.hero-copy{padding:16px}.hero-copy h1{font-size:clamp(24px,5.8vw,34px);margin-top:6px}
+.eyebrow{font-weight:750;color:#914520}.button{display:block;text-align:center}
+.section{margin-bottom:18px}.featured{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.featured .pack,.info{background:#fff0e6}.featured a{display:block;text-align:center;padding:6px;margin-top:8px;text-decoration:none;font-size:13px;font-weight:750}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.card{padding:7px;font-size:12px}.card small{font-size:11px}.mark{min-height:66px;font-size:19px}
+.info{padding:14px;border-radius:14px;margin-top:16px}.info h2{margin-bottom:4px}
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,590px);display:grid;grid-template-columns:repeat(4,1fr);text-align:center;background:white;border-top:1px solid #edd9cd;padding:7px 8px max(7px,env(safe-area-inset-bottom))}
+.bottom-nav a{text-decoration:none;font-weight:750;color:#914520}.bottom-nav span{display:block;font-size:11px}
 </style></head>
 <body><header><div><a href="/shop"><span class="brand" aria-hidden="true">S</span>SeaBot Shop</a></div></header>
 <main>
@@ -50,8 +63,10 @@ ${game ? `<a class="back" href="/shop">← Semua game</a>
 <section class="hero"><div class="hero-copy"><h1>${game.name}</h1><p>Pemesanan belum dibuka.</p></div><div class="art" aria-hidden="true"><strong>${game.mark}</strong></div></section>
 <h2>Paket ${game.currency}</h2><div class="grid">${game.packs.map(value => `<article class="pack"><strong>${amount.format(value)} ${game.currency}</strong><small>Belum dijual</small></article>`).join('')}</div>`
 : `<form class="search" method="get" action="/shop" role="search"><input type="search" name="q" value="${escapedSearch}" aria-label="Cari game atau mata uang" placeholder="Cari game atau mata uang"><button>Cari</button></form>
-${search ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="hero"><div class="hero-copy"><h1>Top-up game favoritmu</h1><p>Lihat pilihan paket Diamond dan UC.</p><a class="button" href="#game">Lihat katalog</a></div><div class="art" aria-hidden="true"><strong>GAMES</strong></div></section>`}
+${search ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="hero"><img class="hero-image" src="/shop/hero.webp" alt=""><div class="hero-copy"><small class="eyebrow">SeaBot Shop</small><h1>Top-Up Game Favoritmu dalam Hitungan Detik</h1><p>Pilih game dan lihat paket Diamond atau UC yang tersedia di katalog.</p><a class="button" href="#game">Pilih Game Sekarang</a></div></section>
+<section class="section" id="paket"><h2>Paket Pilihan</h2><div class="featured"><article class="pack"><strong>Mobile Legends</strong><small>86 Diamond</small><a href="/shop?game=ml">Lihat Paket</a></article><article class="pack"><strong>Free Fire</strong><small>70 Diamond</small><a href="/shop?game=ff">Lihat Paket</a></article></div></section>`}
 <section id="game"><h2>${search ? 'Hasil pencarian' : 'Game populer'}</h2>
 <div class="grid">${matches.map(([id,item]) => `<a class="card" href="/shop?game=${id}"><span class="mark" style="--tint:${item.tint}" aria-hidden="true">${item.mark}</span><strong>${item.name}</strong><small>${item.currency} · Lihat paket →</small></a>`).join('') || '<p>Game tidak ditemukan.</p>'}</div></section>`}
-</main></body></html>`
+${!search && !game ? '<section class="info" id="info"><h2>Informasi Top-Up</h2><p>Cek nominal Diamond dan UC berdasarkan game. Pemesanan belum dibuka.</p></section>' : ''}
+</main><nav class="bottom-nav" aria-label="Navigasi toko"><a href="/shop">⌂ <span>Beranda</span></a><a href="/shop#paket">◇ <span>Paket</span></a><a href="/shop#game">▦ <span>Game</span></a><a href="/shop#info">ⓘ <span>Info</span></a></nav></body></html>`
 }
