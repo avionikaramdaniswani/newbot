@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { games, shopPage } from './shopPage.js'
+import { shopPage } from './shopPage.js'
+import { games } from './catalog.js'
 import { normalizePhone } from './shopAccess.js'
 
 const secure = Boolean(process.env.DYNO || process.env.NODE_ENV === 'production')
@@ -12,13 +13,14 @@ const notices = {
   invalid: 'Kode salah atau kedaluwarsa. Coba lagi atau minta kode baru.',
   ordered: 'Permintaan top-up sudah masuk. Tunggu konfirmasi admin lewat WhatsApp.'
 }
-export function registerShopRoutes(app, listFlashSales, access) {
+export function registerShopRoutes(app, listFlashSales, access, getCatalog = async () => games) {
   app.get('/shop/hero.webp', async (_request, reply) => reply.type('image/webp')
     .send(await readFile(new URL('./shopHero.webp', import.meta.url))))
   app.get('/shop', async (request, reply) => {
     const { tab, game, q, notice } = request.query
     const phone = await access.identity(readCookie(request, 'shop_session'))
     const panel = {
+      catalog: await getCatalog(),
       tab: ['game','sosmed','profil'].includes(tab) ? tab : 'beranda', phone,
       challenge: Boolean(readCookie(request, 'shop_challenge')),
       profile: tab === 'profil' && phone ? await access.profile(phone) : null,
@@ -61,8 +63,9 @@ export function registerShopRoutes(app, listFlashSales, access) {
     const { game, pack, account } = request.body || {}
     const sessionPhone = await access.identity(readCookie(request,'shop_session'))
     const phone = sessionPhone || normalizePhone(request.body?.phone)
-    if (!phone || !Object.hasOwn(games,game) || !games[game].packs.includes(Number(pack))
-      || typeof account !== 'string' || !/^[a-zA-Z0-9 ()#._-]{1,64}$/.test(account.trim())) {
+    const products = await getCatalog()
+    if (!phone || !Object.hasOwn(products,game) || !products[game].packs.includes(Number(pack))
+      || typeof account !== 'string' || !/^[a-zA-Z0-9 @()#._-]{1,64}$/.test(account.trim())) {
       return reply.code(400).send('Periksa nomor, nominal, dan ID pemain.')
     }
     if (!await access.quota('order:'+request.ip,20,600000)) return reply.code(429).send('Coba lagi nanti.')

@@ -1,12 +1,13 @@
 const pages = {
-  dashboard: ['Overview', 'Ringkasan aktivitas, koneksi, dan kurs coin.', 'home', 'Utama'],
-  koneksi: ['Koneksi WhatsApp', 'Tautkan perangkat via QR atau kode pairing.', 'link', 'Utama'],
-  log: ['Log Aktivitas', 'Arus pesan masuk secara real-time.', 'activity', 'Utama'],
-  flashsale: ['Flash Sale', 'Kelola promo, stok, dan klaim order.', 'tag', 'Bisnis'],
-  grup: ['Grup', 'Daftar grup dan kontrol per grup.', 'users', 'Bisnis'],
-  pengguna: ['Pengguna', 'Daftar pengguna dan saldo akun.', 'user', 'Bisnis'],
-  pengaturan: ['Pengaturan', 'Nomor owner dan URL publik WebView.', 'settings', 'Sistem'],
-  tes: ['Pesan Tes', 'Uji kirim pesan WhatsApp.', 'send', 'Sistem']
+  dashboard: ['Ringkasan', 'Aktivitas bot dan pesanan yang perlu ditangani.', 'home', 'Utama'],
+  pesanan: ['Pesanan', 'Tindak lanjuti permintaan pelanggan.', 'send', 'Toko'],
+  katalog: ['Katalog', 'Atur produk dan nominal di panel pengguna.', 'sidebar', 'Toko'],
+  flashsale: ['Flash Sale', 'Kelola harga promo, stok, dan masa aktif.', 'tag', 'Toko'],
+  grup: ['Grup', 'Daftar grup dan kontrol per grup.', 'users', 'Bot WhatsApp'],
+  pengguna: ['Pengguna', 'Daftar pengguna dan saldo akun.', 'user', 'Bot WhatsApp'],
+  koneksi: ['Koneksi', 'Perangkat WhatsApp dan pengiriman pesan tes.', 'link', 'Bot WhatsApp'],
+  log: ['Log aktivitas', 'Pesan masuk terbaru.', 'activity', 'Bot WhatsApp'],
+  pengaturan: ['Pengaturan', 'Nomor owner dan URL publik.', 'settings', 'Bot WhatsApp']
 }
 
 const icons = {
@@ -24,18 +25,18 @@ const icons = {
 const iconSvg = (name, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? ''}</svg>`
 
-export function connectionPage({ status, image, code, view, activity, ownerNumber = '', publicUrl = '', saved, flashSalesData, groupsData, usersData, coinMarket }) {
+export function connectionPage({ status, image, code, view, activity, pendingTopup = 0, pendingFlash = 0, orders = [], orderTab, products = {}, tab, ownerNumber = '', publicUrl = '', saved, flashSalesData, groupsData, usersData, coinMarket }) {
   const page = Object.hasOwn(pages, view) ? view : 'dashboard'
   const [title, description] = pages[page]
   const online = status === 'Terhubung'
   const statusPill = `<span class="pill ${online ? 'pill-ok' : 'pill-warn'}"><span class="dot"></span>${status}</span>`
 
-  const groups = ['Utama', 'Bisnis', 'Sistem']
+  const groups = ['Utama', 'Toko', 'Bot WhatsApp']
   const navigation = groups.map(group => {
     const links = Object.entries(pages)
       .filter(([, [, , , g]]) => g === group)
       .map(([id, [label, , icon]]) =>
-        `<a href="?view=${id}" title="${label}" ${id === page ? 'aria-current="page"' : ''}>${iconSvg(icon)}<span class="nav-label">${label}</span></a>`)
+        `<a href="?view=${id}" title="${label}" ${id === page ? 'aria-current="page"' : ''}>${iconSvg(icon)}<span class="nav-label">${label}</span>${id === 'pesanan' && pendingTopup + pendingFlash ? `<b class="pending-count">${pendingTopup + pendingFlash}</b>` : ''}</a>`)
       .join('')
     return `<div class="nav-group"><div class="nav-heading">${group}</div>${links}</div>`
   }).join('')
@@ -217,7 +218,50 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
     ? (coinMarket.ratePer100 > coinMarket.prevRatePer100 ? 'Naik' : coinMarket.ratePer100 < coinMarket.prevRatePer100 ? 'Turun' : 'Stabil')
     : 'Stabil'
 
+  const category = tab === 'sosmed' ? 'sosmed' : 'game'
+  const storeTabs = (view, options, current) => `<nav class="group-tabs">${options.map(([key,label]) => `<a href="?view=${view}&tab=${key}" ${key === current ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`
+  function productForm(id = '', product = {}) {
+    return `<form class="form-grid panel-body" method="post" action="/admin/catalog">
+      <input type="hidden" name="category" value="${category}">
+      <label>Kode<input name="id" value="${escape(id)}" pattern="[a-z][a-z0-9_-]{1,23}" required ${id ? 'readonly' : ''}></label>
+      <label>Nama produk<input name="name" value="${escape(product.name || '')}" maxlength="60" required></label>
+      <label>Satuan<input name="currency" value="${escape(product.currency || '')}" required maxlength="32"></label>
+      <label>Nominal, pisahkan dengan koma<input name="quantities" value="${escape((product.packs || []).join(', '))}" required></label>
+      <button class="btn btn-primary">Simpan produk</button></form>`
+  }
+  const topupRows = orders.map(o => `<tr><td><strong>${escape(o.game.toUpperCase())} · ${escape(o.pack)}</strong><div class="cell-sub">${escape(o.account)}</div></td><td><a href="https://wa.me/${escape(o.phone)}">+${escape(o.phone)}</a><div class="cell-sub">${o.verified ? 'Login WhatsApp' : 'Tamu'}</div></td><td>${escape(o.createdAt.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB</td><td>${o.status === 'pending' ? `<form method="post" action="/admin/topup/complete"><input type="hidden" name="id" value="${escape(o._id)}"><button class="btn btn-ghost">Tandai selesai</button></form>` : 'Selesai'}</td></tr>`).join('')
   const panels = {
+    katalog: `${storeTabs('katalog',[['game','Game'],['sosmed','Sosmed']],category)}
+      <section class="panel"><details><summary class="panel-head">Tambah produk</summary>${productForm()}</details></section>
+      ${Object.entries(products).filter(([,p]) => (p.category || 'game') === category).map(([id,p]) => `<section class="panel"><details><summary class="panel-head"><strong>${escape(p.name)}</strong><span>${p.packs.length} nominal · Edit</span></summary>${productForm(id,p)}</details></section>`).join('') || '<p class="empty">Belum ada produk.</p>'}`,
+    pesanan: `${storeTabs('pesanan',[['topup','Top-up ('+pendingTopup+')'],['flash','Klaim Flash Sale ('+pendingFlash+')'],['riwayat','Top-up selesai']],orderTab)}
+      ${orderTab === 'flash' ? `${fsNotice}    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Order & Klaim Terbaru</h2><p>Data klaim lengkap dengan User ID dan Server.</p></div>
+        <div class="head-actions">
+          <input type="search" class="search-input" id="fsOrderSearch" placeholder="Cari order, ID, atau nomor..." aria-label="Cari order">
+          <span class="mono-tag">${fsOrders.length} order</span>
+          ${fsOrders.length ? '<button type="button" class="btn btn-danger-ghost btn-xs" id="fsClearOrdersBtn">Bersihkan Semua</button>' : ''}
+        </div>
+      </div>
+      ${fsOrderRows ? `<div class="table-wrap"><table id="fsOrdersTable"><thead><tr><th>Order</th><th>Item</th><th>Pembeli</th><th>Data Form</th><th>Status</th><th></th></tr></thead><tbody>${fsOrderRows}</tbody></table></div>` : '<div class="empty">Belum ada klaim flash sale.</div>'}
+    </section>
+    <div class="modal-backdrop" id="fsOrderDeleteModal" hidden>
+      <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="fsOrderDelTitle">
+        <div class="modal-head">
+          <h3 id="fsOrderDelTitle">Hapus Order?</h3>
+          <button type="button" class="icon-btn" id="fsOrderDelClose" aria-label="Tutup modal">&times;</button>
+        </div>
+        <form class="modal-body" method="POST" action="/flash-sale/order-delete" id="fsOrderDelForm">
+          <input type="hidden" name="orderId" id="fsOrderDelId">
+          <p class="muted" id="fsOrderDelText">Order yang dihapus tidak bisa dikembalikan.</p>
+          <div class="modal-foot" style="margin-top:16px">
+            <button type="button" class="btn btn-ghost" id="fsOrderDelCancel">Batal</button>
+            <button type="submit" class="btn btn-danger" id="fsOrderDelSubmit">Ya, Hapus</button>
+          </div>
+        </form>
+      </div>
+    </div>` : `<section class="panel">${topupRows ? `<div class="table-wrap"><table><thead><tr><th>Pesanan / ID akun</th><th>WhatsApp</th><th>Diajukan</th><th>Status</th></tr></thead><tbody>${topupRows}</tbody></table></div>` : '<p class="empty">Belum ada pesanan di sini.</p>'}</section>`}`,
     dashboard: `<div class="stat-strip">
       <div class="stat-item">
         <span class="stat-label">Koneksi WhatsApp</span>
@@ -225,9 +269,7 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
         <a class="stat-link" href="?view=koneksi">Detail perangkat →</a>
       </div>
       <div class="stat-item">
-        <span class="stat-label">Uptime Proses</span>
-        <div class="stat-value num">${Math.floor(process.uptime() / 60)} <span class="stat-unit">menit</span></div>
-        <span class="stat-sub">Node.js aktif</span>
+        <span class="stat-label">Pesanan menunggu</span><div class="stat-value num">${pendingTopup + pendingFlash}</div><a class="stat-link" href="?view=pesanan&tab=${pendingTopup ? 'topup' : 'flash'}">Lihat pesanan →</a>
       </div>
       <div class="stat-item">
         <span class="stat-label">Pesan Hari Ini</span>
@@ -246,6 +288,8 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
       <div class="panel-body">
         ${image ? '<p class="muted">Buka <strong>Perangkat tertaut</strong> di WhatsApp, lalu pindai QR di bawah:</p><img class="qr" alt="QR WhatsApp" src="' + image + '">' : ''}
         ${code ? '<p class="muted">Masukkan kode pairing berikut di WhatsApp:</p><code class="pair-code">' + code.replace(/[^a-zA-Z0-9-]/g, '') + '</code>' : ''}
+        ${saved === 'test' ? '<p class="alert alert-ok">Pesan tes terkirim.</p>' : ''}
+        ${online ? '<form class="form-grid" method="post" action="/admin/test-message"><label>Nomor penerima tes<input type="tel" name="phone" placeholder="628…" required></label><button class="btn btn-primary">Kirim pesan tes</button></form>' : ''}
         ${online ? '<p class="muted">Perangkat terhubung dan siap memproses pesan.</p>' : ''}
       </div>
     </section>`,
@@ -317,17 +361,6 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
       </div>
       ${fsItemRows ? `<div class="table-wrap"><table id="fsItemsTable"><thead><tr><th>Produk</th><th class="num">Harga</th><th class="num">Stok</th><th>Status</th><th></th></tr></thead><tbody>${fsItemRows}</tbody></table></div>` : '<div class="empty">Belum ada item flash sale. Klik <strong>+ Tambah Item</strong> untuk membuat promo.</div>'}
     </section>
-    <section class="panel">
-      <div class="panel-head">
-        <div><h2>Order & Klaim Terbaru</h2><p>Data klaim lengkap dengan User ID dan Server.</p></div>
-        <div class="head-actions">
-          <input type="search" class="search-input" id="fsOrderSearch" placeholder="Cari order, ID, atau nomor..." aria-label="Cari order">
-          <span class="mono-tag">${fsOrders.length} order</span>
-          ${fsOrders.length ? '<button type="button" class="btn btn-danger-ghost btn-xs" id="fsClearOrdersBtn">Bersihkan Semua</button>' : ''}
-        </div>
-      </div>
-      ${fsOrderRows ? `<div class="table-wrap"><table id="fsOrdersTable"><thead><tr><th>Order</th><th>Item</th><th>Pembeli</th><th>Data Form</th><th>Status</th><th></th></tr></thead><tbody>${fsOrderRows}</tbody></table></div>` : '<div class="empty">Belum ada klaim flash sale.</div>'}
-    </section>
     <div class="modal-backdrop" id="fsModal" hidden>
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="fsModalTitle">
         <div class="modal-head">
@@ -367,22 +400,7 @@ export function connectionPage({ status, image, code, view, activity, ownerNumbe
         </form>
       </div>
     </div>
-    <div class="modal-backdrop" id="fsOrderDeleteModal" hidden>
-      <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="fsOrderDelTitle">
-        <div class="modal-head">
-          <h3 id="fsOrderDelTitle">Hapus Order?</h3>
-          <button type="button" class="icon-btn" id="fsOrderDelClose" aria-label="Tutup modal">&times;</button>
-        </div>
-        <form class="modal-body" method="POST" action="/flash-sale/order-delete" id="fsOrderDelForm">
-          <input type="hidden" name="orderId" id="fsOrderDelId">
-          <p class="muted" id="fsOrderDelText">Order yang dihapus tidak bisa dikembalikan.</p>
-          <div class="modal-foot" style="margin-top:16px">
-            <button type="button" class="btn btn-ghost" id="fsOrderDelCancel">Batal</button>
-            <button type="submit" class="btn btn-danger" id="fsOrderDelSubmit">Ya, Hapus</button>
-          </div>
-        </form>
-      </div>
-    </div>`,
+`,
 
     pengaturan: `<section class="panel">
       <div class="panel-head"><div><h2>Konfigurasi Bot</h2><p>Perubahan langsung berlaku tanpa perlu restart.</p></div></div>
@@ -443,6 +461,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
   .brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px; font-weight: 700; font-size: 14px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden }
   .brand-dot { width: 24px; height: 24px; flex-shrink: 0; border-radius: 6px; background: #ffe0c9; color: #873a15; display: grid; place-items: center; font-weight: 800; font-size: 13px }
   nav { display: grid; gap: 14px; overflow-y: auto }
+  .shop-footer { margin-top:auto;flex-shrink:0 }.pending-count { margin-left:auto;background:#ffdfc9;border-radius:10px;padding:0 7px }body.collapsed .pending-count{display:none}
   .nav-group { display: grid; gap: 2px }
   .nav-heading { padding: 0 10px 4px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: #52525b; white-space: nowrap; overflow: hidden }
   nav a {
@@ -569,7 +588,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
 <div class="shell">
   <aside aria-label="Sidebar">
     <div class="brand"><span class="brand-dot" aria-hidden="true">S</span><span class="brand-text">SeaBot Admin</span></div>
-    <nav aria-label="Menu admin">${navigation}<a href="/admin/topup"><span class="nav-label">Permintaan top-up</span></a></nav>
+    <nav aria-label="Menu admin">${navigation}</nav><nav class="shop-footer"><a href="/shop" target="_blank" rel="noopener" title="Buka panel pengguna">${iconSvg('link')}<span class="nav-label">Buka panel pengguna ↗</span></a></nav>
   </aside>
   <div class="main-wrap">
     <header class="topbar">
@@ -604,6 +623,12 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
     const fsModal = document.getElementById('fsModal');
     const fsDeleteModal = document.getElementById('fsDeleteModal');
     const fsOrderDeleteModal = document.getElementById('fsOrderDeleteModal');
+      const closeModals = () => {
+        if (fsModal) fsModal.hidden = true;
+        if (fsDeleteModal) fsDeleteModal.hidden = true;
+        if (fsOrderDeleteModal) fsOrderDeleteModal.hidden = true;
+      };
+
     if (fsModal) {
       const codeInput = document.getElementById('fs-code');
       const nameInput = document.getElementById('fs-name');
@@ -616,12 +641,6 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
       const descInput = document.getElementById('fs-desc');
       const titleEl = document.getElementById('fsModalTitle');
       const submitBtn = document.getElementById('fsSubmitBtn');
-
-      const closeModals = () => {
-        fsModal.hidden = true;
-        if (fsDeleteModal) fsDeleteModal.hidden = true;
-        if (fsOrderDeleteModal) fsOrderDeleteModal.hidden = true;
-      };
 
       const openCreate = () => {
         document.getElementById('fsForm').reset();
@@ -679,6 +698,7 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
         if (e.key === 'Escape') closeModals();
       });
 
+    }
       const bindFilter = (inputId, tableId) => {
         const input = document.getElementById(inputId);
         const table = document.getElementById(tableId);
@@ -725,7 +745,6 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
         document.getElementById('fsOrderDelCancel')?.addEventListener('click', closeModals);
         fsOrderDeleteModal.addEventListener('click', e => { if (e.target === fsOrderDeleteModal) closeModals(); });
       }
-    }
 
     const grpSearch = document.getElementById('grpSearch');
     const grpTable = document.getElementById('grpTable');

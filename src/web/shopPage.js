@@ -1,18 +1,15 @@
-export const games = {
-  ml: { name: 'Mobile Legends', currency: 'Diamond', mark: 'ML', tint: '#e7e1fb', packs: [86, 172, 257, 344] },
-  ff: { name: 'Free Fire', currency: 'Diamond', mark: 'FF', tint: '#ffe5d2', packs: [70, 140, 355, 720] },
-  pubg: { name: 'PUBG Mobile', currency: 'UC', mark: 'PUBG', tint: '#e1eee0', packs: [60, 325, 660, 1800] }
-}
-
+import { games } from './catalog.js'
 export function shopPage(selected, query, flashSales = [], panel = {}) {
-  const game = typeof selected === 'string' && Object.hasOwn(games, selected) ? games[selected] : null
+  const catalog = panel.catalog || games
+  const game = typeof selected === 'string' && Object.hasOwn(catalog, selected) ? catalog[selected] : null
   const search = typeof query === 'string' ? query.trim().slice(0, 80) : ''
   const escape = value => String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const escapedSearch = escape(search)
-  const matches = Object.entries(games).filter(([, item]) =>
-    (item.name + ' ' + item.currency).toLowerCase().includes(search.toLowerCase()))
+  const matches = Object.entries(catalog).filter(([, item]) =>
+    item.category !== 'sosmed' && (item.name + ' ' + item.currency).toLowerCase().includes(search.toLowerCase()))
   const amount = new Intl.NumberFormat('id-ID')
-  const tab = game || search ? 'game' : panel.tab || 'beranda'
+  const tab = game?.category === 'sosmed' ? 'sosmed' : game || search ? 'game' : panel.tab || 'beranda'
+  const cards = entries => entries.map(([id,item]) => `<a class="card ${escape(id)}" href="/shop?game=${encodeURIComponent(id)}"><span class="mark" aria-hidden="true">${escape(item.mark)}</span><strong>${escape(item.name)}</strong><small>${escape(item.currency)}</small></a>`).join('')
   const profile = panel.profile
   const phoneField = '<label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" placeholder="08… atau +62…" required maxlength="24"></label>'
   const profileView = panel.phone
@@ -50,7 +47,7 @@ code{display:block;padding-top:9px;margin-top:10px;border-top:1px dashed #e7cbb7
 .empty{padding:12px 15px;border-left:3px solid #fab68d;background:#fff8f2;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.grid>p{grid-column:1/-1}
 .card{min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.3}
-.mark,.art{position:relative;isolation:isolate;overflow:hidden;background:var(--cover);color:var(--letter);display:grid;place-items:center}
+.mark,.art{position:relative;isolation:isolate;overflow:hidden;background:var(--cover,#ffe0ca);color:var(--letter,#69391c);display:grid;place-items:center}
 .mark{aspect-ratio:1.35;border-radius:12px;margin-bottom:6px;font:bold italic clamp(26px,8vw,43px)/1 Georgia,serif;letter-spacing:-.08em}
 .mark::before,.art::before{content:"";position:absolute;z-index:-1;width:66%;aspect-ratio:1;transform:rotate(-32deg);border:8px double currentColor;opacity:.18}
 .ml{--cover:#343647;--letter:#ffdf9f}.ff{--cover:#fcad78;--letter:#3e241b}.pubg{--cover:#44594c;--letter:#fff0bb}
@@ -72,16 +69,16 @@ dt{color:var(--muted)}dd{margin:0 0 12px;font-weight:700}
 <body><header><div><a href="/shop"><span class="brand" aria-hidden="true">S</span>SeaBot Shop</a></div></header>
 <main>
 ${panel.notice ? `<p class="empty" role="status">${escape(panel.notice)}</p>` : ''}
-${tab === 'profil' ? profileView : tab === 'sosmed' ? '<h1>Sosmed</h1><p class="empty">Belum ada layanan sosmed.</p>' : game ? `<a class="back" href="/shop">← Semua game</a>
-<section class="hero"><div class="hero-copy"><h1>${game.name}</h1><p>Pilih nominal untuk mengajukan top-up ke admin.</p></div><div class="art ${selected}" aria-hidden="true"><strong>${game.mark}</strong></div></section>
-<form class="checkout" method="post" action="/shop/order"><input type="hidden" name="game" value="${selected}"><label>Nominal<select name="pack">${game.packs.map(value => `<option value="${value}">${amount.format(value)} ${game.currency}</option>`).join('')}</select></label><label>ID pemain${selected === 'ml' ? ' dan server' : ''}<input name="account" required maxlength="64" placeholder="${selected === 'ml' ? 'Contoh: 123456 (9876)' : 'ID akun game'}"></label>${panel.phone ? `<p>WhatsApp · +${escape(panel.phone)}</p>` : phoneField}<p>Admin akan mengonfirmasi harga dan ketersediaan lewat WhatsApp sebelum pembayaran.</p><button>Ajukan top-up</button></form>`
+${tab === 'profil' ? profileView : tab === 'sosmed' && !game ? `<h1>Sosmed</h1><div class="grid">${cards(Object.entries(catalog).filter(([,item]) => item.category === 'sosmed')) || '<p>Belum ada layanan sosmed.</p>'}</div>` : game ? `<a class="back" href="/shop?tab=${tab}">← Katalog</a>
+<section class="hero"><div class="hero-copy"><h1>${escape(game.name)}</h1><p>Pilih nominal untuk mengajukan top-up ke admin.</p></div><div class="art ${selected}" aria-hidden="true"><strong>${escape(game.mark)}</strong></div></section>
+<form class="checkout" method="post" action="/shop/order"><input type="hidden" name="game" value="${selected}"><label>Nominal<select name="pack">${game.packs.map(value => `<option value="${value}">${amount.format(value)} ${escape(game.currency)}</option>`).join('')}</select></label><label>${tab === 'sosmed' ? 'Username akun' : 'ID pemain'}${selected === 'ml' ? ' dan server' : ''}<input name="account" required maxlength="64" placeholder="${selected === 'ml' ? 'Contoh: 123456 (9876)' : tab === 'sosmed' ? '@username' : 'ID akun game'}"></label>${panel.phone ? `<p>WhatsApp · +${escape(panel.phone)}</p>` : phoneField}<p>Admin akan mengonfirmasi harga dan ketersediaan lewat WhatsApp sebelum pembayaran.</p><button>Ajukan top-up</button></form>`
 : `<form class="search" method="get" action="/shop" role="search"><input type="search" name="q" value="${escapedSearch}" aria-label="Cari game atau mata uang" placeholder="Cari game atau mata uang"><button>Cari</button></form>
 ${tab === 'game' ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="banner-carousel" aria-label="Banner Shop"><img class="hero-image" src="/shop/hero.webp" alt=""></section>
 <section class="section" id="paket"><h2>Flash Sale</h2>${flashSales.length
   ? `<div class="featured" tabindex="0" aria-label="Daftar Flash Sale">${flashSales.map(item => `<article class="pack"><strong>${escape(item.name)}</strong><small><del>Rp${amount.format(item.normalPrice)}</del> · Stok ${amount.format(item.stock)}</small><strong class="sale-price">Rp${amount.format(item.salePrice)}</strong><code>.fs beli ${escape(item.code)}</code></article>`).join('')}</div>`
   : '<p class="empty">Belum ada Flash Sale aktif.</p>'}</section>`}
 <section id="game"><h2>${search ? 'Hasil pencarian' : tab === 'game' ? 'Semua game' : 'Game populer'}</h2>
-<div class="grid">${matches.map(([id,item]) => `<a class="card ${id}" href="/shop?game=${id}"><span class="mark" aria-hidden="true">${item.mark}</span><strong>${item.name}</strong><small>${item.currency}</small></a>`).join('') || '<p>Game tidak ditemukan.</p>'}</div></section>`}
+<div class="grid">${cards(matches) || '<p>Game tidak ditemukan.</p>'}</div></section>`}
 </main><nav class="bottom-nav" aria-label="Navigasi panel">${[
     ['beranda','Beranda','M3 11l9-8 9 8 M5 10v11h5v-7h4v7h5V10'],
     ['game','Game','M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z'],

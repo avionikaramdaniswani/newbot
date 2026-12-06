@@ -1,3 +1,5 @@
+import { ObjectId } from 'mongodb'
+import { loadCatalog } from './catalog.js'
 import QRCode from 'qrcode'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { connectionPage } from './connectionPage.js'
@@ -15,7 +17,7 @@ export function registerWebRoutes({
   app,
   adminToken,
   pairingPhone,
-  collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings, shopOrders },
+  collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings, catalog, shopOrders },
   modules: { flashSale, coinMarket },
   getRuntimeState,
   setOwnerNumber,
@@ -37,9 +39,37 @@ export function registerWebRoutes({
   app.get('/admin/topup', async (request, reply) => {
     reply.header('Cache-Control', 'no-store')
     if (!requireAuth(request, reply)) return
-    const orders = await shopOrders.find({}).sort({ createdAt: -1 }).limit(100).toArray()
-    const escape = value => String(value).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c])
-    return reply.type('text/html').send(`<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Permintaan top-up</title><style>body{font:16px system-ui;max-width:680px;margin:auto;padding:24px;color:#302923}li{padding:14px 0;border-bottom:1px solid #eaded6}small{display:block}</style><a href="/">← Dashboard</a><h1>Permintaan top-up</h1>${orders.length ? '<ol>'+orders.map(o => `<li><b>${escape(o.game.toUpperCase())} · ${escape(o.pack)}</b> · ID ${escape(o.account)}<small>${escape(o.createdAt.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB · ${o.verified ? 'Login WhatsApp' : 'Tamu'}</small><a href="https://wa.me/${escape(o.phone)}">Hubungi +${escape(o.phone)}</a></li>`).join('')+'</ol>' : '<p>Belum ada permintaan.</p>'}</html>`)
+    return reply.redirect('/?view=pesanan')
+  })
+
+  app.post('/admin/catalog', async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    const { id, name, currency, category, quantities } = request.body || {}
+    const packs = [...new Set(String(quantities || '').split(',').map(Number))]
+    if (typeof id !== 'string' || !/^[a-z][a-z0-9_-]{1,23}$/.test(id) || Object.hasOwn(Object.prototype,id)
+      || !['game','sosmed'].includes(category) || typeof name !== 'string' || !name.trim() || name.length > 60
+      || typeof currency !== 'string' || !currency.trim() || currency.length > 32
+      || packs.length > 50 || packs.some(n => !Number.isSafeInteger(n) || n <= 0)) {
+      return reply.code(400).send('Periksa kode, nama produk, satuan, dan daftar nominal.')
+    }
+    await catalog.updateOne({ _id:id }, { $set:{ category, name:name.trim(), currency:currency.trim(), mark:id.toUpperCase().slice(0,4), packs } }, { upsert:true })
+    return reply.redirect('/?view=katalog&tab='+category,303)
+  })
+  app.post('/admin/topup/complete', async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    const id = request.body?.id
+    if (!ObjectId.isValid(id)) return reply.code(400).send('ID pesanan tidak valid.')
+    await shopOrders.updateOne({ _id:new ObjectId(id), status:'pending' }, { $set:{status:'done',updatedAt:new Date()} })
+    return reply.redirect('/?view=pesanan',303)
+  })
+  app.post('/admin/test-message', async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    const {socket,status} = getRuntimeState()
+    const phone = String(request.body?.phone || '').replace(/^\+/, '')
+    if (!/^[1-9]\d{7,14}$/.test(phone)) return reply.code(400).send('Gunakan nomor dengan kode negara.')
+    if (!socket || status !== 'Terhubung') return reply.code(503).send('Bot sedang offline.')
+    await socket.sendMessage(phone+'@s.whatsapp.net',{text:'Pesan tes dari panel admin SeaBot.'})
+    return reply.redirect('/?view=koneksi&saved=test',303)
   })
 
   app.get('/', async (request, reply) => {
@@ -47,12 +77,24 @@ export function registerWebRoutes({
     if (!requireAuth(request, reply)) return
 
     const { status, qr, code, today, events, socket, ownerNumber, publicUrl } = getRuntimeState()
-    const view = request.query.view
+    const view = request.query.view === 'tes' ? 'koneksi' : request.query.view
+    const tab = request.query.tab
+    const [pendingTopup, pendingFlash] = await Promise.all([
+      shopOrders.countDocuments({status:'pending'}), flashSaleOrders.countDocuments({status:{$in:['pending','paid']}})
+    ])
+    const orderTab = ['topup','flash','riwayat'].includes(tab) ? tab : pendingFlash && !pendingTopup ? 'flash' : 'topup'
+    const orders = view === 'pesanan' && orderTab !== 'flash'
+      ? await shopOrders.find({status:orderTab === 'riwayat' ? 'done' : 'pending'}).sort({createdAt:orderTab === 'riwayat' ? -1 : 1}).limit(100).toArray() : []
+    const products = view === 'katalog' ? await loadCatalog(catalog) : {}
+
     const image = view === 'koneksi' && qr && !pairingPhone ? await QRCode.toDataURL(qr) : null
 
-    const flashSalesData = view === 'flashsale' ? {
-      items: await flashSales.find({}).sort({ createdAt: -1 }).limit(50).toArray(),
-      orders: await flashSaleOrders.find({}).sort({ createdAt: -1 }).limit(30).toArray(),
+    const flashSalesData = (view === 'flashsale' || view === 'pesanan' && orderTab === 'flash') ? {
+      items: view !== 'flashsale' ? [] : await flashSales.find({}).sort({ createdAt: -1 }).limit(50).toArray(),
+      orders: view !== 'pesanan' ? [] : await flashSaleOrders.aggregate([
+        { $addFields:{ actionable:{ $in:['$status',['pending','paid']] } } },
+        { $sort:{ actionable:-1, createdAt:-1 } }, { $limit:100 }
+      ]).toArray(),
       fsSaved: request.query.fs,
       editCode: String(request.query.edit ?? '').trim().toLowerCase()
     } : undefined
@@ -119,7 +161,7 @@ export function registerWebRoutes({
     }
 
     return reply.type('text/html').send(connectionPage({
-      status, image, code, view, activity: { today, events }, ownerNumber, publicUrl,
+      pendingTopup, pendingFlash, orders, orderTab, products, tab, status, image, code, view, activity: { today, events }, ownerNumber, publicUrl,
       saved: request.query.saved, flashSalesData, groupsData, usersData, coinMarket: coinMarket.getState()
     }))
   })
@@ -297,20 +339,20 @@ export function registerWebRoutes({
         active: () => Boolean(socket) && !stopping
       })
     }
-    return reply.redirect('/?view=flashsale&fs=order_updated')
+    return reply.redirect('/?view=pesanan&tab=flash&fs=order_updated')
   })
 
   app.post('/flash-sale/order-delete', async (request, reply) => {
     if (!requireAuth(request, reply)) return
     const orderId = String(request.body?.orderId ?? '').trim()
     if (orderId) await flashSaleOrders.deleteOne({ orderId })
-    return reply.redirect('/?view=flashsale&fs=order_deleted')
+    return reply.redirect('/?view=pesanan&tab=flash&fs=order_deleted')
   })
 
   app.post('/flash-sale/order-clear', async (request, reply) => {
     if (!requireAuth(request, reply)) return
     await flashSaleOrders.deleteMany({})
-    return reply.redirect('/?view=flashsale&fs=order_cleared')
+    return reply.redirect('/?view=pesanan&tab=flash&fs=order_cleared')
   })
 
   app.post('/settings', async (request, reply) => {

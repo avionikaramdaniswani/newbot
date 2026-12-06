@@ -2,6 +2,7 @@ import Fastify from 'fastify'
 import pino from 'pino'
 import { registerWebRoutes } from './web/routes.js'
 import { createShopAccess } from './web/shopAccess.js'
+import { loadCatalog } from './web/catalog.js'
 import { registerShopRoutes } from './web/shopRoutes.js'
 import { createShop } from './core/shop.js'
 import { attachBotHandlers } from './core/botDispatcher.js'
@@ -59,15 +60,16 @@ let attempts = 0
 let stopping = false
 let writes = Promise.resolve()
 
+const catalog = db.collection('shop_catalog')
 const shop = createShop({ getPublicUrl: () => publicUrl })
 const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : null)
 await shopAccess.init()
-registerShopRoutes(app, flashSale.listShopItems, shopAccess)
+registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog))
 registerWebRoutes({
   app,
   adminToken: ADMIN_TOKEN,
   pairingPhone: PAIRING_PHONE,
-  collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings, shopOrders: shopAccess.orders },
+  collections: { groups, profiles, aliases, flashSales, flashSaleOrders, settings, catalog, shopOrders: shopAccess.orders },
   modules: { flashSale, coinMarket },
   getRuntimeState: () => ({
     status,
