@@ -31,7 +31,7 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
   const profile = panel.profile
   const isMl = selected === 'ml' && game
   const packs = isMl ? variant[1] : game?.packs || []
-  const diamondGrid = isMl ? `<fieldset class="diamond-picker"><legend>Pilih paket Diamond</legend>
+  const diamondGrid = isMl ? `<fieldset class="diamond-picker"><legend>Pilih paket top-up</legend>
     ${groupVipPackages(packs).map(([group, items]) => `<section class="diamond-group"><div class="diamond-grid">
       ${items.map(pack => `<label class="diamond-option">${panel.phone ? `<input type="radio" name="pack" value="${escape(pack.code)}:${pack.price}" aria-label="${escape(group + ' · ' + pack.name)}" required>` : ''}
         <span class="diamond-card"><strong>${escape(pack.name)}</strong><b>Rp${amount.format(pack.price)}</b></span></label>`).join('')}

@@ -17,8 +17,10 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
     }
     return cached.items.flatMap(item => {
       const cost = Number(item.price?.[config?.tier || 'basic'])
+      const directTopUp = /^\s*\d[\d.,]*\s+Diamonds?\b/i.test(item.name)
+        || /\b(?:weekly\s+diamond\s+pass|weekly\s+pass|wdp|twilight\s+pass)\b/i.test(item.name)
       if (item.status !== 'available' || !/^Mobile Legends\b/i.test(item.game?.trim())
-        || !/^\s*\d[\d.,]*\s+Diamonds?\b/i.test(item.name)
+        || !directTopUp || /\b(?:gift|joki|via login)\b/i.test(item.game + ' ' + item.name)
         || !/^[a-z0-9_-]{1,64}$/i.test(item.code) || !Number.isSafeInteger(cost) || cost <= 0) return []
       const custom = config?.custom?.find(entry => entry.code === item.code)?.price
       const price = custom ?? Math.ceil(cost * (1 + (config?.margin ?? 0)/100))
