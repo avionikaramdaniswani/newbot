@@ -34,7 +34,8 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
     const phone = await access.identity(readCookie(request, 'shop_session'))
     const panel = {
       catalog: await getCatalog(),
-      mlPackages: game === 'ml' && mlCheckout ? (await mlCheckout.catalog().catch(() => [])).filter(item => item.sellable) : [],
+      variant: request.query.variant,
+      mlPackages: (!game || game === 'ml') && tab !== 'profil' && tab !== 'sosmed' && mlCheckout ? (await mlCheckout.catalog().catch(() => [])).filter(item => item.sellable) : [],
       checkoutId: game === 'ml' && mlCheckout?.checkoutId(),
       mlOrders: tab === 'profil' && phone && mlCheckout
         ? await access.orders.find({ phone, paidWith:'saldo', game:'ml' }).sort({createdAt:-1}).limit(10).toArray() : [],
@@ -92,7 +93,7 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
       const notice = mlCheckout ? await mlCheckout.pay({
         phone: sessionPhone, pack: String(pack).split(':')[0], quotedPrice: String(pack).split(':')[1], account:account.trim(), checkoutId:request.body.checkoutId
       }) : 'ml_unavailable'
-      const destination = ['ml_processing','ml_review','ml_existing','ml_login'].includes(notice) ? 'tab=profil' : 'game=ml'
+      const destination = ['ml_processing','ml_review','ml_existing','ml_login'].includes(notice) ? 'tab=profil'  : 'game=ml&variant=' + encodeURIComponent(String(request.body.variant || ''))
       return reply.redirect('/shop?' + destination + '&notice=' + notice,303)
     }
     await access.orders.insertOne({ game, pack:Number(pack), account:account.trim(), phone, verified:Boolean(sessionPhone), createdAt:new Date(), status:'pending' })

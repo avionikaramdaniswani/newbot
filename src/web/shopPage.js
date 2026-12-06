@@ -1,11 +1,16 @@
 import { games, groupVipPackages } from './catalog.js'
 export function shopPage(selected, query, flashSales = [], panel = {}) {
   const catalog = panel.catalog || games
-  const game = typeof selected === 'string' && Object.hasOwn(catalog, selected) ? catalog[selected] : null
+  const variants = groupVipPackages(panel.mlPackages || [])
+  const variant = variants.find(([name]) => name === panel.variant)
+  const game = typeof selected === 'string' && Object.hasOwn(catalog, selected) && (selected !== 'ml' || variant) ? catalog[selected] : null
   const search = typeof query === 'string' ? query.trim().slice(0, 80) : ''
   const escape = value => String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const escapedSearch = escape(search)
-  const matches = Object.entries(catalog).filter(([, item]) =>
+  const entries = Object.entries(catalog).flatMap(([id, item]) => id === 'ml'
+    ? variants.map(([name]) => [id, { ...item, name, variant: name }])
+    : [[id,item]])
+  const matches = entries.filter(([, item]) =>
     item.category !== 'sosmed' && (item.name + ' ' + item.currency).toLowerCase().includes(search.toLowerCase()))
   const amount = new Intl.NumberFormat('id-ID')
   const saleCards = flashSales.map(item => {
@@ -20,13 +25,13 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
       ${deadline && Number.isFinite(deadline.getTime()) ? `<small>Sampai <time datetime="${deadline.toISOString()}">${deadline.toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})} WIB</time></small>` : ''}
       </div><div class="deal-ticket"><span>Pesan lewat bot</span><code>.fs beli ${escape(item.code)}</code></div></article>`
   }).join('')
-  const tab = game?.category === 'sosmed' ? 'sosmed' : game || search ? 'game' : panel.tab || 'beranda'
-  const cards = entries => entries.map(([id,item]) => `<a class="card ${escape(id)}" href="/shop?game=${encodeURIComponent(id)}"><span class="mark" aria-hidden="true">${escape(item.mark)}</span><strong>${escape(item.name)}</strong><small>${escape(item.currency)}</small></a>`).join('')
+  const tab = game?.category === 'sosmed' ? 'sosmed' : game || selected === 'ml' || search ? 'game' : panel.tab || 'beranda'
+  const cards = entries => entries.map(([id,item]) => `<a class="card ${escape(id)}" href="/shop?game=${encodeURIComponent(id)}${item.variant ? '&amp;variant=' + encodeURIComponent(item.variant) : ''}"><span class="mark" aria-hidden="true">${escape(item.mark)}</span><strong>${escape(item.name)}</strong><small>${escape(item.currency)}</small></a>`).join('')
   const profile = panel.profile
   const isMl = selected === 'ml' && game
-  const packs = isMl ? panel.mlPackages || [] : game?.packs || []
+  const packs = isMl ? variant[1] : game?.packs || []
   const diamondGrid = isMl ? `<fieldset class="diamond-picker"><legend>Pilih paket Diamond</legend>
-    ${groupVipPackages(packs).map(([group, items]) => `<section class="diamond-group"><h3>${escape(group)}</h3><div class="diamond-grid">
+    ${groupVipPackages(packs).map(([group, items]) => `<section class="diamond-group"><div class="diamond-grid">
       ${items.map(pack => `<label class="diamond-option">${panel.phone ? `<input type="radio" name="pack" value="${escape(pack.code)}:${pack.price}" aria-label="${escape(group + ' · ' + pack.name)}" required>` : ''}
         <span class="diamond-card"><strong>${escape(pack.name)}</strong><b>Rp${amount.format(pack.price)}</b></span></label>`).join('')}
     </div></section>`).join('')}</fieldset>` : ''
@@ -110,8 +115,8 @@ dt{color:var(--muted)}dd{margin:0 0 12px;font-weight:700}
 <main>
 ${panel.notice ? `<p class="empty" role="status">${escape(panel.notice)}</p>` : ''}
 ${tab === 'profil' ? profileView : tab === 'sosmed' && !game ? `<h1>Sosmed</h1><div class="grid">${cards(Object.entries(catalog).filter(([,item]) => item.category === 'sosmed')) || '<p>Belum ada layanan sosmed.</p>'}</div>` : game ? `<a class="back" href="/shop?tab=${tab}">← Katalog</a>
-<section class="hero"><div class="hero-copy"><h1>${escape(game.name)}</h1><p>${isMl ? 'Bayar dengan saldo SeaBot.' : 'Pilih nominal untuk mengajukan top-up ke admin.'}</p></div><div class="art ${selected}" aria-hidden="true"><strong>${escape(game.mark)}</strong></div></section>
-${!packs.length ? '<p>Paket belum tersedia.</p>' : isMl && !panel.phone ? `${diamondGrid}<a class="back" href="/shop?tab=profil&notice=ml_login">Masuk untuk bayar dengan saldo →</a>` : `<form class="checkout" method="post" action="/shop/order"><input type="hidden" name="game" value="${selected}">${isMl ? `<input type="hidden" name="checkoutId" value="${escape(panel.checkoutId)}">` : ''}${isMl ? diamondGrid : `<label>Nominal<select name="pack">${packs.map(value => `<option value="${value}">${amount.format(value)} ${escape(game.currency)}</option>`).join('')}</select></label>`}<label>${tab === 'sosmed' ? 'Username akun' : 'ID pemain'}${selected === 'ml' ? ' dan server' : ''}<input name="account" required maxlength="64" placeholder="${selected === 'ml' ? 'Contoh: 123456 (9876)' : tab === 'sosmed' ? '@username' : 'ID akun game'}"></label>${panel.phone ? `<p>WhatsApp · +${escape(panel.phone)}</p>` : phoneField}${isMl ? '<button>Bayar dengan saldo</button>' : '<p>Admin akan mengonfirmasi harga dan ketersediaan lewat WhatsApp sebelum pembayaran.</p><button>Ajukan top-up</button>'}</form>`}`
+<section class="hero"><div class="hero-copy"><h1>${escape(isMl ? variant[0] : game.name)}</h1><p>${isMl ? 'Bayar dengan saldo SeaBot.' : 'Pilih nominal untuk mengajukan top-up ke admin.'}</p></div><div class="art ${selected}" aria-hidden="true"><strong>${escape(game.mark)}</strong></div></section>
+${!packs.length ? '<p>Paket belum tersedia.</p>' : isMl && !panel.phone ? `${diamondGrid}<a class="back" href="/shop?tab=profil&notice=ml_login">Masuk untuk bayar dengan saldo →</a>` : `<form class="checkout" method="post" action="/shop/order"><input type="hidden" name="game" value="${selected}">${isMl ? `<input type="hidden" name="variant" value="${escape(variant[0])}"><input type="hidden" name="checkoutId" value="${escape(panel.checkoutId)}">` : ''}${isMl ? diamondGrid : `<label>Nominal<select name="pack">${packs.map(value => `<option value="${value}">${amount.format(value)} ${escape(game.currency)}</option>`).join('')}</select></label>`}<label>${tab === 'sosmed' ? 'Username akun' : 'ID pemain'}${selected === 'ml' ? ' dan server' : ''}<input name="account" required maxlength="64" placeholder="${selected === 'ml' ? 'Contoh: 123456 (9876)' : tab === 'sosmed' ? '@username' : 'ID akun game'}"></label>${panel.phone ? `<p>WhatsApp · +${escape(panel.phone)}</p>` : phoneField}${isMl ? '<button>Bayar dengan saldo</button>' : '<p>Admin akan mengonfirmasi harga dan ketersediaan lewat WhatsApp sebelum pembayaran.</p><button>Ajukan top-up</button>'}</form>`}`
 : `<form class="search" method="get" action="/shop" role="search"><input type="search" name="q" value="${escapedSearch}" aria-label="Cari game atau mata uang" placeholder="Cari game atau mata uang"><button>Cari</button></form>
 ${tab === 'game' ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="banner-carousel" aria-label="Banner toko" tabindex="0">${(panel.banners?.length ? panel.banners.map(id => '/shop/banner/' + encodeURIComponent(id)) : ['/shop/hero.webp']).map((src,i) => `<img class="hero-image" src="${src}" alt="Banner toko ${i + 1}">`).join('')}</section>
 <section class="section" id="paket" aria-labelledby="sale-title"><div class="sale-head"><h2 id="sale-title"><span class="sale-bolt" aria-hidden="true">ϟ</span>Flash Sale</h2>${flashSales.length ? `<small>${flashSales.length} promo</small>` : ''}</div>
