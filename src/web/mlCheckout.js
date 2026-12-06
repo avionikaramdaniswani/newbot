@@ -15,6 +15,17 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
       if (result.result !== true || !Array.isArray(result.data)) throw new Error('vip_rejected')
       cached = { until:Date.now()+30000, items:result.data }
     }
+    const visibilityKey = { _id: 'vip_ml_visibility' }
+    let visibility = await settings.findOne(visibilityKey)
+    if (!visibility) {
+      const baseline = cached.items.filter(item => /^Mobile Legends\b/i.test(item.game?.trim())
+        && /^[a-z0-9_-]{1,64}$/i.test(item.code)).map(item => item.code)
+      if (baseline.length) {
+        await settings.updateOne(visibilityKey, { $setOnInsert: { baseline } }, { upsert:true })
+        visibility = await settings.findOne(visibilityKey)
+      }
+    }
+    const baseline = new Set(visibility?.baseline)
     return cached.items.flatMap(item => {
       const cost = Number(item.price?.[config?.tier || 'basic'])
       if (!/^Mobile Legends\b/i.test(item.game?.trim()) || typeof item.name !== 'string'
@@ -23,7 +34,8 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
       const needsOtherFlow = /\b(?:gift|joki|(?:via|by)\s+login|account|akun)\b/i.test(item.game + ' ' + item.name)
       const custom = config?.custom?.find(entry => entry.code === item.code)?.price
       const price = hasCost ? custom ?? Math.ceil(cost * (1 + (config?.margin ?? 0)/100)) : null
-      return [{ code:item.code, name:item.name, group:item.game, cost:hasCost ? cost : null, price, sellable:Boolean(config) && item.status === 'available' && hasCost && price >= cost && !needsOtherFlow }]
+      const visibilityStatus = (Object.hasOwn(visibility?.overrides || {}, item.code) ? visibility.overrides[item.code] : undefined) ?? (baseline.has(item.code) ? 'show' : 'review')
+      return [{ visibility:visibilityStatus, code:item.code, name:item.name, group:item.game, cost:hasCost ? cost : null, price, sellable:Boolean(config) && item.status === 'available' && hasCost && price >= cost && !needsOtherFlow }]
     })
   }
 
@@ -50,7 +62,7 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
     if (!phone) return 'ml_login'
     if (typeof checkoutId !== 'string' || !/^[a-f0-9-]{36}$/.test(checkoutId)) return 'ml_unavailable'
     const target = mobileLegendsTarget(account)
-    const product = (await catalog().catch(() => [])).find(item => item.code === pack && item.sellable)
+    const product = (await catalog().catch(() => [])).find(item => item.code === pack && item.sellable && item.visibility === 'show')
     const price = product?.price
     if (price && price !== Number(quotedPrice)) return 'ml_changed'
     if (!price || !target) return 'ml_unavailable'
@@ -93,5 +105,14 @@ export function createMlCheckout(client, db, env = process.env, vip = createVipa
     return 'ml_processing'
   }
 
-  return { pay, catalog, savePricing, checkoutId: randomUUID }
+  async function setVisibility(codes, status, variant) {
+    if (!['show','hide','review'].includes(status) || !codes.length || codes.length > 1000) return false
+    const allowed = new Set((await catalog()).filter(item => item.group === variant).map(item => item.code))
+    if (!codes.every(code => /^[a-z0-9_-]{1,64}$/i.test(code) && allowed.has(code))) return false
+    await settings.updateOne({ _id:'vip_ml_visibility' }, {
+      $set: Object.fromEntries(codes.map(code => ['overrides.'+code,status]))
+    })
+    return true
+  }
+  return { setVisibility, pay, catalog, savePricing, checkoutId: randomUUID }
 }

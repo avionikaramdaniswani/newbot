@@ -45,7 +45,8 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
         ? (await settings.find({ _id: /^ml-image:/ }, { projection: { _id:1 } }).toArray()).map(image => '/shop/variant-image/' + image._id.slice(9))
         : []),
       variant: request.query.variant,
-      mlPackages: (!game || game === 'ml') && tab !== 'profil' && tab !== 'sosmed' && mlCheckout ? await mlCheckout.catalog().catch(() => []) : [],
+      packageCategory: request.query.packages,
+      mlPackages: (!game || game === 'ml') && tab !== 'profil' && tab !== 'sosmed' && mlCheckout ? (await mlCheckout.catalog().catch(() => [])).filter(item => item.visibility === 'show') : [],
       checkoutId: game === 'ml' && mlCheckout?.checkoutId(),
       mlOrders: tab === 'profil' && phone && mlCheckout
         ? await access.orders.find({ phone, paidWith:'saldo', game:'ml' }).sort({createdAt:-1}).limit(10).toArray() : [],

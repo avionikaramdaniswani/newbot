@@ -274,12 +274,17 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
         <form class="image-upload" data-group="${escape(group)}" data-endpoint="/admin/catalog/vip/image">
           <label>Gambar persegi<input type="file" required accept="image/jpeg,image/png,image/webp"></label><button class="btn btn-primary">Simpan gambar</button><p role="status"></p>
         </form><form method="post" action="/admin/catalog/vip/image/remove"><input type="hidden" name="group" value="${escape(group)}"><button class="btn btn-ghost">Pakai ikon bawaan</button></form>
-      </article></div>` : `<form method="post" action="/admin/catalog/vip">
+      </article></div>` : `<form id="vipVisibility" class="panel-body" method="post" action="/admin/catalog/vip/visibility">
+        <input type="hidden" name="variant" value="${escape(group)}"><input type="hidden" name="codes">
+        <label>Cari layanan<input type="search" id="vipServiceSearch" placeholder="Nama atau kode"></label>
+        <label>Status pilihan<select name="visibility"><option value="show">Tampil</option><option value="hide">Disembunyikan</option><option value="review">Belum ditinjau</option></select></label>
+        <button class="btn btn-primary">Terapkan ke pilihan</button><p role="status"></p>
+      </form><form method="post" action="/admin/catalog/vip">
         <input type="hidden" name="variant" value="${escape(group)}">
         <input type="hidden" name="tier" value="${escape(vipCatalog.pricing?.tier || 'basic')}">
         <input type="hidden" name="margin" value="${vipCatalog.pricing?.margin ?? 0}">
-        <div class="table-wrap"><table><thead><tr><th>Paket</th><th>Modal</th><th>Harga jual</th><th>Harga khusus (Rp)</th></tr></thead><tbody>
-        ${items.map(item => `<tr><td><strong>${escape(item.name)}</strong><div class="cell-sub">${escape(item.code)}</div></td>
+        <div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="vipSelectAll" aria-label="Pilih semua hasil"></th><th>Paket</th><th>Status shop</th><th>Modal</th><th>Harga jual</th><th>Harga khusus (Rp)</th></tr></thead><tbody>
+        ${items.map(item => `<tr data-vip-service="${escape((item.name+' '+item.code).toLowerCase())}"><td><input type="checkbox" data-vip-code="${escape(item.code)}" aria-label="Pilih ${escape(item.name)}"></td><td><strong>${escape(item.name)}</strong><div class="cell-sub">${escape(item.code)}</div></td><td>${({show:'Tampil',hide:'Disembunyikan',review:'Belum ditinjau'})[item.visibility] || 'Belum ditinjau'}</td>
           <td>${item.cost == null ? '—' : 'Rp' + rupiah.format(item.cost)}</td><td><strong>${item.price == null ? '—' : 'Rp' + rupiah.format(item.price)}</strong></td>
           <td><input aria-label="Harga khusus ${escape(item.code)}" type="number" min="1" name="price_${escape(item.code)}" placeholder="Ikuti margin" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></td></tr>`).join('')}
         </tbody></table></div><div class="panel-body vip-actions"><button class="btn btn-primary">Simpan harga khusus</button></div></form>`}
@@ -898,6 +903,28 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
       } catch { notice.textContent = 'Unggah gagal. Coba lagi.' }
       finally { button.disabled = false }
     }))
+    const visibilityForm = document.getElementById('vipVisibility')
+    if (visibilityForm) {
+      const rows = Array.from(document.querySelectorAll('[data-vip-service]'))
+      const search = document.getElementById('vipServiceSearch')
+      const selectAll = document.getElementById('vipSelectAll')
+      search.addEventListener('input', () => {
+        for (const row of rows) row.hidden = !row.dataset.vipService.includes(search.value.trim().toLowerCase())
+        selectAll.checked = false
+      })
+      selectAll.addEventListener('change', () => {
+        for (const row of rows) if (!row.hidden) row.querySelector('[data-vip-code]').checked = selectAll.checked
+      })
+      visibilityForm.addEventListener('submit', event => {
+        const codes = rows.filter(row => !row.hidden).map(row => row.querySelector('[data-vip-code]'))
+          .filter(input => input.checked).map(input => input.dataset.vipCode)
+        if (!codes.length) {
+          event.preventDefault()
+          visibilityForm.querySelector('[role=status]').textContent = 'Pilih minimal satu layanan.'
+        }
+        visibilityForm.elements.codes.value = codes.join(',')
+      })
+    }
 </script>
 </body>
 </html>`

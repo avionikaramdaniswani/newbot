@@ -84,6 +84,13 @@ export function registerWebRoutes({
     return reply.redirect('/?view=banner' + (changed ? '' : '&saved=refresh'),303)
   })
 
+  app.post('/admin/catalog/vip/visibility', async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    const { codes, visibility, variant } = request.body || {}
+    const selected = typeof codes === 'string' ? codes.split(',').filter(Boolean) : []
+    if (!await mlCheckout.setVisibility(selected, visibility, variant)) return reply.code(400).send('Pilih layanan dan status yang valid.')
+    return reply.redirect('/?view=katalog&tab=game&variant=' + encodeURIComponent(variant),303)
+  })
   app.post('/admin/catalog/vip', async (request, reply) => {
     if (!requireAuth(request, reply)) return
     if (!await mlCheckout.savePricing(request.body || {})) return reply.code(400).send('Periksa margin dan harga khusus.')
