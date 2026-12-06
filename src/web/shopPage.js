@@ -8,6 +8,18 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
   const matches = Object.entries(catalog).filter(([, item]) =>
     item.category !== 'sosmed' && (item.name + ' ' + item.currency).toLowerCase().includes(search.toLowerCase()))
   const amount = new Intl.NumberFormat('id-ID')
+  const saleCards = flashSales.map(item => {
+    const saving = item.normalPrice - item.salePrice
+    const percent = Math.floor(100 * saving / item.normalPrice)
+    const deadline = item.endsAt ? new Date(item.endsAt) : null
+    return `<article class="deal"><div class="deal-body">
+      <div class="deal-meta"><span>Stok ${amount.format(item.stock)}</span>${saving > 0 ? `<b>${percent > 0 ? '−' + percent + '%' : 'Hemat Rp' + amount.format(saving)}</b>` : ''}</div>
+      <h3>${escape(item.name)}</h3>
+      <div class="deal-price">Rp${amount.format(item.salePrice)}</div>
+      ${saving > 0 ? `<del>Rp${amount.format(item.normalPrice)}</del>` : ''}
+      ${deadline && Number.isFinite(deadline.getTime()) ? `<small>Sampai <time datetime="${deadline.toISOString()}">${deadline.toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})} WIB</time></small>` : ''}
+      </div><div class="deal-ticket"><span>Pesan lewat bot</span><code>.fs beli ${escape(item.code)}</code></div></article>`
+  }).join('')
   const tab = game?.category === 'sosmed' ? 'sosmed' : game || search ? 'game' : panel.tab || 'beranda'
   const cards = entries => entries.map(([id,item]) => `<a class="card ${escape(id)}" href="/shop?game=${encodeURIComponent(id)}"><span class="mark" aria-hidden="true">${escape(item.mark)}</span><strong>${escape(item.name)}</strong><small>${escape(item.currency)}</small></a>`).join('')
   const profile = panel.profile
@@ -39,11 +51,21 @@ button{background:#ffe0ca;color:#773516;border:0;border-radius:10px;padding:8px 
 .banner-carousel{grid-auto-columns:100%;border-radius:15px;overflow-y:hidden}
 .hero-image{display:block;width:100%;aspect-ratio:2.45;object-fit:cover;scroll-snap-align:start}
 .section,#game,.info{margin-top:25px;scroll-margin-block:16px 85px}
-.featured{grid-auto-columns:min(74%,245px);gap:10px;padding-bottom:5px}
-.featured .pack{scroll-snap-align:start;background:#fff6ee;border:1px solid #f4dac6;overflow-wrap:anywhere}
-.pack{padding:14px;border-radius:12px;border:1px solid var(--line)}
-.pack strong,.pack small{display:block}.sale-price{color:var(--orange);font-size:22px;letter-spacing:-.045em;margin-top:8px}
-code{display:block;padding-top:9px;margin-top:10px;border-top:1px dashed #e7cbb7;font-size:12px}
+#paket{background:#fff1e5;border:1px solid #f5d7bf;border-radius:18px;overflow:hidden}
+.sale-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 15px}
+.sale-head h2{display:flex;align-items:center;gap:7px;margin:0;font-weight:850;color:#742c15}
+.sale-bolt{display:inline-grid;place-items:center;width:25px;height:29px;background:#ffb181;color:#62230e;clip-path:polygon(21% 0,100% 0,79% 100%,0 100%);font-size:19px}
+.sale-head small,.deal-meta{font-size:12px;color:#74503e}
+.featured{grid-auto-columns:clamp(154px,46%,214px);gap:9px;padding:0 14px 14px;scroll-padding-inline:14px;scrollbar-width:thin;scrollbar-color:#dfac8f transparent}
+.featured:has(.deal:only-child){grid-auto-columns:100%}
+.deal{display:flex;flex-direction:column;scroll-snap-align:start;border:1px solid #eed6c7;border-radius:12px;background:#fff;overflow-wrap:anywhere}
+.deal-body{padding:12px;flex:1}.deal-meta{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.deal-meta b{background:#ffdfc8;color:#812f10;border-radius:4px;padding:2px 5px}
+.deal h3{font-size:15px;line-height:1.25;margin:10px 0 7px}.deal-price{font-size:23px;color:#a33710;letter-spacing:-.055em;font-weight:800;line-height:1.2}
+.deal del,.deal-body small{font-size:11px;color:#746158}.deal-body small{display:block;margin-top:5px}
+.deal-ticket{border-top:1px dashed #dfc6b5;padding:8px 12px;background:#fffbf7;border-radius:0 0 12px 12px}
+.deal-ticket span,.deal-ticket code{display:block}.deal-ticket span{color:#765744;font-size:10px}.deal-ticket code{font-size:12px;user-select:all}
+.sale-empty{padding:0 15px 15px;font-size:14px}
 .empty{padding:12px 15px;border-left:3px solid #fab68d;background:#fff8f2;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.grid>p{grid-column:1/-1}
 .card{min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.3}
@@ -74,9 +96,8 @@ ${tab === 'profil' ? profileView : tab === 'sosmed' && !game ? `<h1>Sosmed</h1><
 <form class="checkout" method="post" action="/shop/order"><input type="hidden" name="game" value="${selected}"><label>Nominal<select name="pack">${game.packs.map(value => `<option value="${value}">${amount.format(value)} ${escape(game.currency)}</option>`).join('')}</select></label><label>${tab === 'sosmed' ? 'Username akun' : 'ID pemain'}${selected === 'ml' ? ' dan server' : ''}<input name="account" required maxlength="64" placeholder="${selected === 'ml' ? 'Contoh: 123456 (9876)' : tab === 'sosmed' ? '@username' : 'ID akun game'}"></label>${panel.phone ? `<p>WhatsApp · +${escape(panel.phone)}</p>` : phoneField}<p>Admin akan mengonfirmasi harga dan ketersediaan lewat WhatsApp sebelum pembayaran.</p><button>Ajukan top-up</button></form>`
 : `<form class="search" method="get" action="/shop" role="search"><input type="search" name="q" value="${escapedSearch}" aria-label="Cari game atau mata uang" placeholder="Cari game atau mata uang"><button>Cari</button></form>
 ${tab === 'game' ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="banner-carousel" aria-label="Banner toko" tabindex="0">${(panel.banners?.length ? panel.banners.map(id => '/shop/banner/' + encodeURIComponent(id)) : ['/shop/hero.webp']).map((src,i) => `<img class="hero-image" src="${src}" alt="Banner toko ${i + 1}">`).join('')}</section>
-<section class="section" id="paket"><h2>Flash Sale</h2>${flashSales.length
-  ? `<div class="featured" tabindex="0" aria-label="Daftar Flash Sale">${flashSales.map(item => `<article class="pack"><strong>${escape(item.name)}</strong><small><del>Rp${amount.format(item.normalPrice)}</del> · Stok ${amount.format(item.stock)}</small><strong class="sale-price">Rp${amount.format(item.salePrice)}</strong><code>.fs beli ${escape(item.code)}</code></article>`).join('')}</div>`
-  : '<p class="empty">Belum ada Flash Sale aktif.</p>'}</section>`}
+<section class="section" id="paket" aria-labelledby="sale-title"><div class="sale-head"><h2 id="sale-title"><span class="sale-bolt" aria-hidden="true">ϟ</span>Flash Sale</h2>${flashSales.length ? `<small>${flashSales.length} promo</small>` : ''}</div>
+${saleCards ? `<div class="featured" tabindex="0" role="region" aria-label="Daftar Flash Sale">${saleCards}</div>` : '<p class="sale-empty">Belum ada Flash Sale aktif.</p>'}</section>`}
 <section id="game"><h2>${search ? 'Hasil pencarian' : tab === 'game' ? 'Semua game' : 'Game populer'}</h2>
 <div class="grid">${cards(matches) || '<p>Game tidak ditemukan.</p>'}</div></section>`}
 </main><nav class="bottom-nav" aria-label="Navigasi panel">${[
