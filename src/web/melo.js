@@ -24,6 +24,7 @@ export function createMelo(env = process.env, fetcher = fetch) {
     const items = []
     for (const brand of brands) {
       const seen = new Set()
+      let legacyForms
       let cursor
       do {
         const params = new URLSearchParams({ brand_id:String(brand.brand_id), limit:'500' })
@@ -31,7 +32,14 @@ export function createMelo(env = process.env, fetcher = fetch) {
         const result = await request('/pricelists?' + params)
         if (!Array.isArray(result.data)) throw new Error('melo_rejected')
         for (const item of result.data) {
-          const fields = result.meta?.inquiry_forms?.[item.inquiry_form_key]?.fields ?? item.inquiry_fields?.fields
+          let fields = result.meta?.inquiry_forms?.[item.inquiry_form_key]?.fields ?? item.inquiry_fields?.fields
+          if (!Array.isArray(fields)) {
+            legacyForms ??= await request('/pricelists?' + new URLSearchParams({
+              brand_id:String(brand.brand_id), format:'legacy'
+            })).then(response => new Map((Array.isArray(response.data) ? response.data : [])
+              .map(entry => [entry.sku_code, entry.inquiry_fields?.fields]))).catch(() => new Map())
+            fields = legacyForms.get(item.sku_code)
+          }
           items.push({
             code:item.sku_code, name:item.name, game:brand.name.trim(),
             price:item.price, status:item.status, region:regionFor(brand.name),
@@ -72,10 +80,8 @@ function regionFor(brand) {
 
 function supportsPlayerAndZone(fields) {
   if (!Array.isArray(fields) || fields.length !== 2) return false
-  const [player, zone] = fields
-  if (fields.some(field => field.options?.length || !['text','number','tel',undefined].includes(field.type))) return false
-  const playerField = /^(?:customer.?target|user.?id|player.?id|game.?id|account.?id|uid)$/i
-  const zoneField = /^(?:customer.?target.?zone|zone(?:.?id)?|server(?:.?id)?)$/i
-  return [player.key,player.name].some(value => playerField.test(value))
-    && [zone.key,zone.name].some(value => zoneField.test(value))
+  // Melo maps the first two inputs by position, regardless of their key names.
+  return fields.every(field => field && !field.options?.length
+    && ['text','number','tel',undefined].includes(field.type)
+    && !/password|email|otp|pin|login/i.test([field.key,field.name].join(' ')))
 }
