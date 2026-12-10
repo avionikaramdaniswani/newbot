@@ -31,7 +31,17 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
   const profile = panel.profile
   const isMl = selected === 'ml' && game
   const packageCategory = ['diamond','pass'].includes(panel.packageCategory) ? panel.packageCategory : 'all'
-  const classify = pack => /\b(pass|wdp)\b/i.test(pack.name) ? 'pass' : /\bdiamonds?\b/i.test(pack.name) ? 'diamond' : 'other'
+  const packageKind = name => {
+    if (/\b(?:weekly\s+diamond\s+pass|weekly\s+pass|wdp)\b/i.test(name)) return 'weekly'
+    if (/\btwilight\s+pass\b/i.test(name)) return 'twilight'
+    if (/\b(?:pass|membership|bundle|starlight)\b/i.test(name)) return 'pass'
+    if (/\bdiamonds?\b/i.test(name)) return 'diamond'
+    return 'other'
+  }
+  const classify = pack => {
+    const kind = packageKind(pack.name)
+    return kind === 'weekly' || kind === 'twilight' ? 'pass' : kind
+  }
   const packs = isMl ? variant[1].filter(pack => packageCategory === 'all' || classify(pack) === packageCategory) : game?.packs || []
   const diamondGrid = isMl ? `<fieldset class="diamond-picker"><legend>Pilih paket top-up</legend>
     <div class="package-tabs">${[['all','Semua'],['diamond','Diamond'],['pass','Pass']].map(([id,label]) =>
@@ -39,7 +49,7 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
     ${packs.length ? '' : '<p>Belum ada paket di kategori ini.</p>'}
     ${groupVipPackages(packs).map(([group, items]) => `<section class="diamond-group"><div class="diamond-grid">
       ${items.map(pack => `<label class="diamond-option">${panel.phone && panel.verifiedAccount && pack.sellable ? `<input type="radio" name="pack" value="${escape(pack.code)}:${pack.price}" aria-label="${escape(group + ' · ' + pack.name)}" required>` : ''}
-        <span class="diamond-card"><strong>${escape(pack.name)}</strong><b>${pack.price == null ? '—' : 'Rp' + amount.format(pack.price)}</b>${pack.sellable ? '' : '<small>Checkout belum tersedia</small>'}</span></label>`).join('')}
+        <span class="diamond-card"><span class="package-icon package-icon--${packageKind(pack.name)}" aria-hidden="true"></span><strong>${escape(pack.name)}</strong><b>${pack.price == null ? '—' : 'Rp' + amount.format(pack.price)}</b>${pack.sellable ? '' : '<small>Checkout belum tersedia</small>'}</span></label>`).join('')}
     </div></section>`).join('')}</fieldset>` : ''
   const homeAccount = panel.homeAccount
   const homeCheck = `<section class="section account-check"><h2>Cek region Mobile Legends</h2>
@@ -134,6 +144,13 @@ dt{color:var(--muted)}dd{margin:0 0 12px;font-weight:700}
 .diamond-option{position:relative;display:block;cursor:pointer}
 .diamond-option input{position:absolute;width:1px;height:1px;opacity:0}
 .diamond-card{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:12px;min-height:100%;background:#fff;font-size:13px;overflow-wrap:anywhere}
+.package-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#f2edf9;color:#7356a2;margin-bottom:3px}
+.package-icon::before{content:"";width:19px;height:19px;border-radius:4px;background:currentColor}
+.package-icon--diamond{background:#e4f4ff;color:#2688b7}
+.package-icon--diamond::before{width:22px;height:19px;clip-path:polygon(19% 0,81% 0,100% 33%,50% 100%,0 33%);background:linear-gradient(126deg,#72d7f1 40%,#318db9 41% 62%,#51b5e2 63%)}
+.package-icon--weekly,.package-icon--pass{background:#fff1da;color:#aa6118}
+.package-icon--weekly::before,.package-icon--pass::before{content:"★";display:grid;place-items:center;width:22px;height:15px;font-size:11px;background:#ffcf7d;clip-path:polygon(0 0,100% 0,100% 33%,90% 50%,100% 67%,100% 100%,0 100%,0 67%,10% 50%,0 33%)}
+.package-icon--twilight::before{background:none;border-radius:50%;box-shadow:inset 6px -4px currentColor;transform:rotate(-15deg)}
 .diamond-card b{color:var(--orange);font-size:17px;align-self:end}
 .diamond-option input:checked+.diamond-card{background:#fff1e5;border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}
 .diamond-option input:focus-visible+.diamond-card{outline:2px solid var(--orange);outline-offset:2px}
