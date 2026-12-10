@@ -18,7 +18,7 @@ const notices = {
   ml_balance: 'Saldo tidak cukup atau profil belum terhubung. Cek saldo lewat .profile.',
   ml_existing: 'Permintaan ini sudah diterima. Cek status lewat Profil.',
   ml_review: 'Saldo sudah dipotong. Admin akan mencocokkan transaksi dengan Melo.',
-  ml_processing: 'Pembayaran saldo berhasil. Cek hasil pesanan di Profil.',
+  ml_processing: 'Pembayaran berhasil. Status pesanan diperbarui otomatis di Profil.',
   sent: 'Kode dikirim ke WhatsApp. Berlaku 5 menit.',
   invalid: 'Kode salah atau kedaluwarsa. Coba lagi atau minta kode baru.',
   ordered: 'Permintaan top-up sudah masuk. Tunggu konfirmasi admin lewat WhatsApp.'
@@ -129,7 +129,7 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
         return reply.redirect('/shop?game=ml&variant='+encodeURIComponent(String(variant || ''))+'&notice=ml_nickname',303)
       }
       const notice = mlCheckout ? await mlCheckout.pay({
-        phone: sessionPhone, pack: String(pack).split(':')[0], quotedPrice: String(pack).split(':')[1], account:verified.account, region:verified.region, variant, checkoutId:request.body.checkoutId
+        phone: sessionPhone, pack: String(pack).split(':')[0], quotedPrice: String(pack).split(':')[1], account:verified.account, region:verified.region, nickname:verified.nickname, variant, checkoutId:request.body.checkoutId
       }) : 'ml_unavailable'
       const destination = ['ml_sandbox','ml_processing','ml_review','ml_existing','ml_login'].includes(notice) ? 'tab=profil'  : 'game=ml&variant=' + encodeURIComponent(String(request.body.variant || ''))
       return reply.redirect('/shop?' + destination + '&notice=' + notice,303)

@@ -79,7 +79,7 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
     return checks.findOne({ _id:'nickname:' + token, variant, provider:'melo', expires:{ $gt:new Date() } })
   }
 
-  async function pay({ phone, pack, account, variant, checkoutId, quotedPrice, region }) {
+  async function pay({ phone, pack, account, variant, checkoutId, quotedPrice, region, nickname }) {
     if (!phone) return 'ml_login'
     if (typeof checkoutId !== 'string' || !/^[a-f0-9-]{36}$/.test(checkoutId)) return 'ml_unavailable'
     const target = mobileLegendsTarget(account)
@@ -104,7 +104,7 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
         }
         await orders.insertOne({
           _id, game: 'ml', pack: product.name, account, phone, verified: true, createdAt: new Date(),
-          status: 'review', paidAmount: melo.sandbox ? 0 : price, paidWith: melo.sandbox ? 'sandbox' : 'saldo',
+          status: 'queued', nickname, variant, meloMaxPrice:product.cost, nextStatusAt:new Date(), paidAmount: melo.sandbox ? 0 : price, paidWith: melo.sandbox ? 'sandbox' : 'saldo',
           provider:'melo', meloSandbox:melo.sandbox, meloReference:_id, meloSku:service, profileId:alias?.lid
         }, { session })
         return 'paid'
@@ -117,15 +117,11 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
     }
     if (outcome !== 'paid') return outcome
 
-    let result
-    try {
-      result = await melo.order(service, target[1], target[2], _id, product.cost)
-    } catch {
-      return melo.sandbox ? 'ml_sandbox' : 'ml_review'
-    }
-    await applyStatus(_id, result)
+    // The worker can recover this durable order if the server stops after the debit.
     return melo.sandbox ? 'ml_sandbox' : 'ml_processing'
   }
+
+  const openStatuses = ['queued','review','processing']
 
   async function applyStatus(id, result) {
     if (result?.buyer_trx_id !== id || typeof result.id !== 'string') return false
@@ -134,9 +130,14 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
     const session = client.startSession()
     try {
       return await session.withTransaction(async () => {
-        const order = await orders.findOne({ _id:id, provider:'melo', status:{ $in:['review','processing'] } }, { session })
+        const order = await orders.findOne({ _id:id, provider:'melo', status:{ $in:openStatuses } }, { session })
         if (!order || result.is_sandbox !== order.meloSandbox || result.sku_code !== order.meloSku) return false
-        await orders.updateOne({ _id:id }, { $set:{ status,meloTrxid:result.id,updatedAt:new Date() } }, { session })
+        const updatedAt = new Date()
+        const refundedAmount = status === 'failed' && order.paidAmount > 0 ? order.paidAmount : 0
+        const fields = { status,meloTrxid:result.id,updatedAt }
+        if (status === 'failed') Object.assign(fields,{refundedAmount, finishedAt:updatedAt})
+        if (status === 'done') fields.finishedAt = updatedAt
+        await orders.updateOne({ _id:id }, { $set:fields }, { session })
         if (status === 'failed' && order.paidAmount > 0) {
           const refund = await profiles.updateOne({ _id:order.profileId }, { $inc:{ saldo:order.paidAmount } }, { session })
           if (!refund.matchedCount) throw new Error('Missing refund profile')
@@ -150,6 +151,57 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
     return applyStatus(id, await melo.status(id))
   }
 
+  async function reconcileNext() {
+    if (!melo.configured) return false
+    const now = new Date()
+    const order = await orders.findOneAndUpdate({
+      provider:'melo', status:{ $in:openStatuses },
+      $or:[{nextStatusAt:{ $lte:now }},{nextStatusAt:{ $exists:false }}]
+    }, { $set:{ nextStatusAt:new Date(now.getTime()+60000) } }, {
+      sort:{ nextStatusAt:1, createdAt:1 }, returnDocument:'after'
+    })
+    if (!order) return false
+
+    try {
+      if (order.status !== 'queued') {
+        await refresh(order._id)
+        return true
+      }
+      const target = mobileLegendsTarget(order.account)
+      if (!target || order.meloSandbox !== melo.sandbox || !order.meloMaxPrice) {
+        await orders.updateOne({ _id:order._id, status:'queued' }, { $set:{status:'review'} })
+        return true
+      }
+      const result = await melo.order(order.meloSku,target[1],target[2],order._id,order.meloMaxPrice)
+      await applyStatus(order._id,result)
+    } catch (error) {
+      const elapsed = now - order.createdAt
+      const stopSubmitting = order.status === 'queued' && (
+        [400,401,402,403,404,409,422].includes(error.statusCode) || elapsed > 600000
+      )
+      if (stopSubmitting) {
+        await orders.updateOne({ _id:order._id, status:'queued' }, { $set:{status:'review'} })
+      }
+    }
+    return true
+  }
+
+  function startStatusWorker(app) {
+    if (!melo.configured) return
+    let running
+    const timer = setInterval(() => {
+      if (running) return
+      running = (async () => {
+        for (let count = 0; count < 5 && await reconcileNext(); count++) {}
+      })().catch(() => app.log.warn('Melo reconciliation failed')).finally(() => { running = undefined })
+    },15000)
+    timer.unref()
+    app.addHook('onClose', async () => {
+      clearInterval(timer)
+      await running
+    })
+  }
+
   async function setVisibility(codes, status, variant) {
     if (!['show','hide','review'].includes(status) || !codes.length || codes.length > 1000) return false
     const allowed = new Set((await catalog()).filter(item => item.group === variant).map(item => item.code))
@@ -159,5 +211,5 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
     })
     return true
   }
-  return { checkAccount, verifiedAccount, nicknameEnabled:melo.configured, sandbox:melo.sandbox, refresh, setVisibility, pay, catalog, savePricing, checkoutId: randomUUID }
+  return { checkAccount, verifiedAccount, nicknameEnabled:melo.configured, sandbox:melo.sandbox, startStatusWorker, reconcileNext, refresh, setVisibility, pay, catalog, savePricing, checkoutId: randomUUID }
 }

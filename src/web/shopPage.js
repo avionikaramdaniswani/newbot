@@ -72,10 +72,33 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
       <label>Server ID<input name="serverId" inputmode="numeric" pattern="[0-9]{1,12}" required></label></div>
       <button>${panel.verifiedAccount ? 'Cek akun lain' : 'Cek nickname'}</button></form>` : '<p>Cek nickname belum tersedia.</p>'}
     </section>` : ''
-  const orderHistory = (panel.mlOrders || []).map(order => `<li>${typeof order.pack === 'number' ? amount.format(order.pack) + ' Diamond' : escape(order.pack)} · ${order.meloSandbox ? 'Sandbox' : 'Rp' + amount.format(order.paidAmount)} · ${({review:'Diperiksa admin',processing:'Diproses',done:'Selesai',failed:'Gagal'})[order.status] || 'Menunggu'}</li>`).join('')
+  const orderStatuses = {
+    queued: ['Menunggu dikirim','Pembayaran tercatat. SeaBot akan mengirim pesanan ke Melo.'],
+    processing: ['Diproses','Melo sedang mengirim top-up ke akun tujuan.'],
+    review: ['Perlu diperiksa','SeaBot masih mencocokkan hasil pesanan dengan Melo.'],
+    done: ['Selesai','Melo mengonfirmasi top-up berhasil.'],
+    failed: ['Gagal','Melo mengonfirmasi top-up gagal.']
+  }
+  const orderHistory = (panel.mlOrders || []).map(order => {
+    const [label, detail] = orderStatuses[order.status] || ['Menunggu','Status belum tersedia.']
+    const title = typeof order.pack === 'number' ? amount.format(order.pack) + ' Diamond' : order.pack
+    const reference = typeof order._id === 'string' ? order._id.replace(/^ml:/,'').slice(0,12).toUpperCase() : String(order._id)
+    const date = new Date(order.createdAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'})
+    return `<li class="receipt">
+      <div class="receipt-head"><span>ML · ${escape(reference)}</span><span class="receipt-status" data-state="${escape(order.status)}">${label}</span></div>
+      <strong>${escape(title)}</strong>
+      ${order.variant ? `<small>${escape(order.variant)}</small>` : ''}
+      <p>${detail}</p>
+      <dl><dt>Akun tujuan</dt><dd>${order.nickname ? escape(order.nickname) + ' · ' : ''}${escape(order.account)}</dd>
+      <dt>Pembayaran</dt><dd>${order.meloSandbox ? 'Simulasi Sandbox' : 'Rp' + amount.format(order.paidAmount)}</dd>
+      ${order.refundedAmount > 0 ? `<dt>Saldo dikembalikan</dt><dd>Rp${amount.format(order.refundedAmount)}</dd>` : ''}
+      <dt>Waktu pesan</dt><dd>${escape(date)} WIB</dd></dl></li>`
+  }).join('')
+
   const phoneField = '<label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" placeholder="08… atau +62…" required maxlength="24"></label>'
   const profileView = panel.phone
-    ? `<h1>Profil</h1><h2>${escape(profile?.name || 'Pengguna SeaBot')}</h2><p>+${escape(panel.phone)}</p>${profile ? `<dl><dt>Coin</dt><dd>${amount.format(profile.coin || 0)}</dd><dt>Saldo</dt><dd>Rp${amount.format(profile.saldo || 0)}</dd><dt>Bergabung</dt><dd>${profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'}) : '—'}</dd></dl>` : '<p>Kirim .profile ke bot untuk menghubungkan data pemain.</p>'}${orderHistory ? `<h2>Top-up Mobile Legends</h2><ul>${orderHistory}</ul>` : ''}<form action="/shop/logout" method="post"><button>Keluar</button></form>`
+    ? `<h1>Profil</h1><h2>${escape(profile?.name || 'Pengguna SeaBot')}</h2><p>+${escape(panel.phone)}</p>${profile ? `<dl><dt>Coin</dt><dd>${amount.format(profile.coin || 0)}</dd><dt>Saldo</dt><dd>Rp${amount.format(profile.saldo || 0)}</dd><dt>Bergabung</dt><dd>${profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'}) : '—'}</dd></dl>` : '<p>Kirim .profile ke bot untuk menghubungkan data pemain.</p>'}<section class="section"><div class="receipt-head"><h2>Pesanan Mobile Legends</h2><a class="back" href="/shop?tab=profil">Muat ulang</a></div>
+      ${orderHistory ? `<ul class="receipts">${orderHistory}</ul>` : '<p>Belum ada pesanan Mobile Legends.</p>'}</section><form action="/shop/logout" method="post"><button>Keluar</button></form>`
     : `<h1>Profil</h1><p>Masuk untuk melihat profil bot. Top-up juga bisa sebagai tamu.</p>${panel.challenge ? '<form method="post" action="/shop/verify"><label>Kode dari WhatsApp<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button>Verifikasi</button></form>' : ''}<form method="post" action="/shop/login">${phoneField}<button>Kirim kode masuk</button></form>`
   return `<!doctype html>
 <html lang="id">
@@ -157,6 +180,16 @@ dt{color:var(--muted)}dd{margin:0 0 12px;font-weight:700}
 .variant-mark{aspect-ratio:1}.variant-mark img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
 .package-tabs{display:flex;gap:8px;margin-bottom:12px}.package-tabs a{padding:5px 10px;border:1px solid var(--line);border-radius:8px}.package-tabs [aria-current]{background:#fff1e5;color:var(--orange)}
 .account-check{padding:14px;border:1px solid var(--line);border-radius:12px;margin-bottom:16px}.account-fields{display:grid;grid-template-columns:2fr 1fr;gap:10px}.account-check form:not(.search){margin:0}
+.receipts{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.receipt{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:6px;overflow-wrap:anywhere}
+.receipt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.receipt-head h2,.receipt-head .back{margin:0}.receipt-head h2{font-size:18px}
+.receipt-status{border-radius:20px;padding:4px 9px;background:#fff1dc;color:#78480e;white-space:nowrap}
+.receipt-status[data-state=done]{background:#e8f5eb;color:#235b37}
+.receipt-status[data-state=failed]{background:#fbe9e5;color:#8e3522}
+.receipt p{font-size:13px}
+.receipt dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:5px 0 0;padding-top:8px;border-top:1px solid var(--line);font-size:12px}
+.receipt dd{margin:0;text-align:right}
 </style></head>
 <body><header><div><a href="/shop"><span class="brand" aria-hidden="true">S</span>SeaBot Shop</a></div></header>
 <main>

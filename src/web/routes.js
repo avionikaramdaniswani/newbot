@@ -196,11 +196,11 @@ export function registerWebRoutes({
     const view = request.query.view === 'tes' ? 'koneksi' : request.query.view
     const tab = request.query.tab
     const [pendingTopup, pendingFlash] = await Promise.all([
-      shopOrders.countDocuments({status:{ $in:['pending','review','processing','failed'] }}), flashSaleOrders.countDocuments({status:{$in:['pending','paid']}})
+      shopOrders.countDocuments({status:{ $in:['pending','queued','review','processing','failed'] }}), flashSaleOrders.countDocuments({status:{$in:['pending','paid']}})
     ])
     const orderTab = ['topup','flash','riwayat'].includes(tab) ? tab : pendingFlash && !pendingTopup ? 'flash' : 'topup'
     const orders = view === 'pesanan' && orderTab !== 'flash'
-      ? await shopOrders.find({status:orderTab === 'riwayat' ? 'done' : { $in:['pending','review','processing','failed'] }}).sort({createdAt:orderTab === 'riwayat' ? -1 : 1}).limit(100).toArray() : []
+      ? await shopOrders.find({status:orderTab === 'riwayat' ? 'done' : { $in:['pending','queued','review','processing','failed'] }}).sort({createdAt:orderTab === 'riwayat' ? -1 : 1}).limit(100).toArray() : []
     const vipCatalog = view === 'katalog' && tab !== 'sosmed' ? {
       variant: request.query.variant,
       detail: request.query.detail,

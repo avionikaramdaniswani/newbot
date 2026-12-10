@@ -11,7 +11,7 @@ export function createMelo(env = process.env, fetcher = fetch) {
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(10000), redirect:'error'
     })
-    if (!response.ok) throw new Error('melo_http_' + response.status)
+    if (!response.ok) throw Object.assign(new Error('melo_http_' + response.status), { statusCode: response.status })
     const result = await response.json()
     if (result.success !== true) throw new Error('melo_rejected')
     return result
