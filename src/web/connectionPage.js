@@ -252,7 +252,7 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
         : ''
     return actions ? `<form method="post" action="/admin/topup/vipayment"><input type="hidden" name="id" value="${escape(order._id)}">${actions}</form>` : ''
   }
-  const topupRows = orders.map(o => `<tr><td><strong>${escape(o.game.toUpperCase())} · ${escape(o.pack)}</strong><div class="cell-sub">${escape(o.account)}${o.nickname ? ` · ${escape(o.nickname)}` : ''}${o.vipTrxid ? ` · ${escape(o.vipTrxid)}` : ''}</div></td><td><a href="https://wa.me/${escape(o.phone)}">+${escape(o.phone)}</a><div class="cell-sub">${o.verified ? 'Login WhatsApp' : 'Tamu'}</div></td><td>${escape(o.createdAt.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB</td><td>${o.status === 'pending' ? `<form method="post" action="/admin/topup/complete"><input type="hidden" name="id" value="${escape(o._id)}"><button class="btn btn-ghost">Tandai selesai</button></form>` : ({ queued:'Menunggu dikirim', review:'Perlu diperiksa', processing:'Diproses pemasok', failed:'Pesanan gagal', done:'Selesai' })[o.status] || '—'}${vipActions(o)}</td></tr>`).join('')
+  const topupRows = orders.map(o => `<tr><td><strong>${escape(o.game.toUpperCase())} · ${escape(o.pack)}</strong><div class="cell-sub">${escape(o.account)}${o.nickname ? ` · ${escape(o.nickname)}` : ''}${o.vipTrxid ? ` · ${escape(o.vipTrxid)}` : ''}</div></td><td><a href="https://wa.me/${escape(o.phone)}">+${escape(o.phone)}</a><div class="cell-sub">${o.verified ? 'Login WhatsApp' : 'Tamu'}</div></td><td>${escape(o.createdAt.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))} WIB</td><td>${o.status === 'pending' ? `<form method="post" action="/admin/topup/complete"><input type="hidden" name="id" value="${escape(o._id)}"><button class="btn btn-ghost">Tandai selesai</button></form>` : ({ queued:'Menunggu dikirim', review:'Perlu diperiksa', processing:'Diproses pemasok', failed:'Pesanan gagal', done:'Selesai' })[o.status] || '—'}${o.meloError ? `<small class="cell-sub">Melo · ${escape(o.meloError)}</small>` : ""}${vipActions(o)}</td></tr>`).join('')
   function gameCatalog() {
     const groups = groupVipPackages(vipCatalog.result.items || [])
     const selected = groups.find(([group]) => group === vipCatalog.variant)
@@ -267,7 +267,10 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
         <strong>${escape(group)}</strong><small>${items.length} layanan</small></a>`).join('') || '<p>Belum ada layanan Mobile Legends.</p>'}</div>
       ${vipCatalog.result.error ? `<p class="panel-body">${escape(vipCatalog.result.error)} ${escape(vipCatalog.result.providerMessage || '')}</p>` : ''}
       </section><section class="panel"><div class="panel-head"><h2>Margin semua game</h2></div>
-      <form class="form-grid panel-body vip-settings" method="post" action="/admin/catalog/vip">${pricingFields}<button class="btn btn-primary">Simpan harga</button></form></section>`
+      <form class="form-grid panel-body vip-settings" method="post" action="/admin/catalog/vip">${pricingFields}<label>Kode voucher ML<input name="voucher" maxlength="24" placeholder="Opsional" value="${escape(vipCatalog.pricing?.voucher || '')}"></label>
+      <label>Potongan per pesanan (Rp)<input name="discount" type="number" min="0" value="${vipCatalog.pricing?.discount || ''}"></label>
+      <small class="full">Berlaku berulang untuk paket dengan margin cukup. Kosongkan keduanya untuk menonaktifkan.</small>
+      <button class="btn btn-primary">Simpan harga</button></form></section>`
     const [group, items] = selected
     const imageTab = vipCatalog.detail === 'settings'
     return `<a class="vip-back" href="${gameUrl}">← Semua Game</a><section class="panel vip-detail">

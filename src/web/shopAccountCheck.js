@@ -27,6 +27,7 @@ if (accountForm) {
       result.replaceChildren(...lookup.childNodes)
       const updatedCheckout = page.querySelector('[data-checkout-content]')
       if (checkout && updatedCheckout) checkout.replaceChildren(...updatedCheckout.childNodes)
+      showSelection()
     } catch {
       if (current === revision) result.textContent = 'Cek akun gagal. Ubah ID atau server untuk mencoba lagi.'
     } finally {
@@ -40,6 +41,7 @@ if (accountForm) {
     ready = false
     clearTimeout(timer)
     for (const input of checkout?.querySelectorAll('input[name=pack], button[type=submit], button:not([type])') || []) input.disabled = true
+    showSelection()
     result.textContent = ''
     if (!accountForm.checkValidity()) return
     timer = setTimeout(() => { ready = true; void check() }, delay)
@@ -51,3 +53,19 @@ if (accountForm) {
     schedule(0)
   })
 }
+
+function showSelection() {
+  const label = document.querySelector('[data-selection]')
+  if (!label) return
+  const card = document.querySelector('.diamond-option input:checked:not(:disabled) + .diamond-card')
+  label.textContent = card ? card.querySelector('b').textContent : 'Pilih paket'
+  if (card) {
+    const name = document.createElement('small')
+    name.textContent = card.querySelector('strong').textContent
+    label.prepend(name)
+  }
+  label.nextElementSibling.disabled = !card
+}
+document.addEventListener('change',showSelection)
+window.addEventListener('pageshow',showSelection)
+showSelection()

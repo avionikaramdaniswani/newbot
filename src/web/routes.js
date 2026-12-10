@@ -93,7 +93,7 @@ export function registerWebRoutes({
   })
   app.post('/admin/catalog/vip', async (request, reply) => {
     if (!requireAuth(request, reply)) return
-    if (!await mlCheckout.savePricing(request.body || {})) return reply.code(400).send('Periksa margin dan harga khusus.')
+    if (!await mlCheckout.savePricing(request.body || {})) return reply.code(400).send('Periksa margin, harga khusus, kode voucher dan potongannya.')
     const variant = request.body?.variant
     return reply.redirect('/?view=katalog&tab=game' + (typeof variant === 'string' && variant ? '&variant=' + encodeURIComponent(variant) : ''),303)
   })

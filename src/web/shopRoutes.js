@@ -1,3 +1,4 @@
+import { checkoutPage } from './checkoutPage.js'
 import { mobileLegendsTarget } from './vipayment.js'
 import { readFile } from 'node:fs/promises'
 import { shopPage } from './shopPage.js'
@@ -10,6 +11,7 @@ function readCookie(request, name) {
   return (request.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(name + '='))?.slice(name.length + 1) || ''
 }
 const notices = {
+  ml_voucher: 'Voucher tidak berlaku untuk paket ini.',
   ml_sandbox: 'Pesanan uji tercatat. Saldo SeaBot tidak dipotong. Lihat status di Profil.',
   ml_nickname: 'Akun belum terverifikasi. Periksa User ID dan Server ID atau coba lagi nanti.',
   ml_changed: 'Harga paket berubah. Periksa harga terbaru sebelum membayar.',
@@ -63,7 +65,6 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
         ? await mlCheckout?.verifiedAccount(readCookie(request,'shop_nickname'),request.query.variant) : null,
       packageCategory: request.query.packages,
       mlPackages: (!game || game === 'ml') && tab !== 'profil' && tab !== 'sosmed' && mlCheckout ? (await mlCheckout.catalog().catch(() => [])).filter(item => item.visibility === 'show') : [],
-      checkoutId: game === 'ml' && mlCheckout?.checkoutId(),
       mlOrders: tab === 'profil' && phone && mlCheckout
         ? await access.orders.find({ phone, paidWith:{ $in:['saldo','sandbox'] }, game:'ml' }).sort({createdAt:-1}).limit(10).toArray() : [],
       banners: !game && !q && (!tab || tab === 'beranda') ? await banners?.list() : [],
@@ -120,11 +121,63 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
     return reply.header('Set-Cookie',cookie(cookieName,verified || '',verified ? 900 : 0))
       .redirect(destination+(verified ? '' : '&notice=ml_nickname'),303)
   })
+  const receiptUrl = id => '/shop/receipt?id='+encodeURIComponent(id)
+  const checkoutUrl = id => '/shop/checkout?id='+encodeURIComponent(id)
+  const identity = request => access.identity(readCookie(request,'shop_session'))
+  const login = reply => reply.redirect('/shop?tab=profil&notice=ml_login',303)
+  const expired = reply => reply.redirect('/shop?tab=game&notice=ml_form',303)
+  function render(reply,data,options) {
+    return reply.header('Cache-Control','private, no-store').header('Referrer-Policy','same-origin')
+      .header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+      .type('text/html').send(checkoutPage(data,options))
+  }
+  app.get('/shop/receipt',async (request,reply)=>{
+    const phone = await identity(request)
+    if (!phone) return login(reply)
+    const id = request.query.id
+    const order = typeof id === 'string' && /^ml:[a-f0-9]{64}$/.test(id)
+      && await access.orders.findOne({_id:id,phone,provider:'melo'})
+    if (!order) return reply.code(404).send('Pesanan tidak ditemukan.')
+    return render(reply,order,{receipt:true})
+  })
+  async function withDraft(request,reply,id,action) {
+    const phone = await identity(request)
+    if (!phone) return login(reply)
+    if (!mlCheckout || typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) return expired(reply)
+    const orderId = mlCheckout.orderId(phone,id)
+    if (await access.orders.findOne({_id:orderId,phone})) return reply.redirect(receiptUrl(orderId),303)
+    const draft = await mlCheckout.checks.findOne({_id:'checkout:'+id,phone,expires:{$gt:new Date()}})
+    if (!draft || draft.sandbox !== mlCheckout.sandbox) return expired(reply)
+    return action(draft,orderId)
+  }
+  app.get('/shop/checkout',(request,reply)=>withDraft(request,reply,request.query.id,async draft=>{
+    const profile = await access.profile(draft.phone)
+    return render(reply,draft,{balance:profile?.saldo ?? 0,error:Object.hasOwn(notices,request.query.notice) ? notices[request.query.notice] : ''})
+  }))
+  post('voucher',(request,reply)=>withDraft(request,reply,request.body?.id,async draft=>{
+    const url = checkoutUrl(draft.checkoutId)
+    if (!await access.quota('voucher:'+draft.phone,20,600000)) return reply.code(429).send('Coba lagi nanti.')
+    const voucher = String(request.body.voucher || '').trim().toUpperCase()
+    const {discount,total,error} = await mlCheckout.quote({...draft,voucher})
+    if (error) return reply.redirect(url+'&notice='+error,303)
+    await mlCheckout.checks.updateOne({_id:draft._id,version:draft.version},{$set:{voucher,discount,total},$inc:{version:1}})
+    return reply.redirect(url,303)
+  }))
+  post('buy',(request,reply)=>withDraft(request,reply,request.body?.id,async (draft,id)=>{
+    const url = checkoutUrl(draft.checkoutId)
+    if (String(draft.version) !== request.body.version) return reply.redirect(url+'&notice=ml_changed',303)
+    if (!await access.quota('buy:'+draft.phone,15,600000)) return reply.code(429).send('Coba lagi nanti.')
+    const notice = await mlCheckout.pay(draft)
+    if (!['ml_sandbox','ml_processing','ml_existing'].includes(notice)) return reply.redirect(url+'&notice='+notice,303)
+    if (notice !== 'ml_existing') await mlCheckout.reconcileNext(id).catch(()=>app.log.warn('Melo: pesanan menunggu sinkronisasi'))
+    return reply.redirect(receiptUrl(id),303)
+  }))
   post('order', async (request, reply) => {
     const { game, pack, account } = request.body || {}
     const sessionPhone = await access.identity(readCookie(request,'shop_session'))
     const phone = sessionPhone || normalizePhone(request.body?.phone)
     const products = await getCatalog()
+    if (game === 'ml' && !sessionPhone) return login(reply)
     if (!phone || !Object.hasOwn(products,game) || (game !== 'ml' && !products[game].packs.includes(Number(pack)))
       || typeof account !== 'string' || !/^[a-zA-Z0-9 @()#._-]{1,64}$/.test(account.trim())) {
       return reply.code(400).send('Periksa nomor, nominal, dan ID pemain.')
@@ -138,11 +191,14 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
       if (!verified || verified.account !== account.trim()) {
         return reply.redirect('/shop?game=ml&variant='+encodeURIComponent(String(variant || ''))+'&notice=ml_nickname',303)
       }
-      const notice = mlCheckout ? await mlCheckout.pay({
-        phone: sessionPhone, pack: String(pack).split(':')[0], quotedPrice: String(pack).split(':')[1], account:verified.account, region:verified.region, nickname:verified.nickname, variant, checkoutId:request.body.checkoutId
-      }) : 'ml_unavailable'
-      const destination = ['ml_sandbox','ml_processing','ml_review','ml_existing','ml_login'].includes(notice) ? 'tab=profil'  : 'game=ml&variant=' + encodeURIComponent(String(request.body.variant || ''))
-      return reply.redirect('/shop?' + destination + '&notice=' + notice,303)
+      const [code,quotedPrice] = String(pack).split(':')
+      const draft = {phone:sessionPhone,account:verified.account,region:verified.region,nickname:verified.nickname,
+        variant,pack:code,quotedPrice,checkoutId:mlCheckout.checkoutId(),sandbox:mlCheckout.sandbox,
+        expires:verified.expires,version:1,voucher:''}
+      const {product,total,discount,error} = await mlCheckout.quote(draft)
+      if (error) return reply.redirect('/shop?game=ml&variant='+encodeURIComponent(variant)+'&notice='+error,303)
+      await mlCheckout.checks.insertOne({...draft,_id:'checkout:'+draft.checkoutId,name:product.name,subtotal:product.price,total,discount})
+      return reply.redirect(checkoutUrl(draft.checkoutId),303)
     }
     await access.orders.insertOne({ game, pack:Number(pack), account:account.trim(), phone, verified:Boolean(sessionPhone), createdAt:new Date(), status:'pending' })
     return reply.redirect('/shop?notice=ordered',303)

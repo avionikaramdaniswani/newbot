@@ -53,6 +53,10 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
     const { tier, margin } = body
     if (!['basic','premium','special'].includes(tier) || margin === '' || !Number.isFinite(Number(margin))
       || Number(margin) < 0 || Number(margin) > 1000) return false
+    const voucher = String(body.voucher || '').trim().toUpperCase()
+    const discount = Number(body.discount || 0)
+    if (!body.variant && (voucher && !/^[A-Z0-9_-]{3,24}$/.test(voucher) ||
+        !Number.isSafeInteger(discount) || discount < 0 || Boolean(voucher) !== Boolean(discount))) return false
     const previous = await settings.findOne({ _id:'melo_ml_pricing' })
     const overrides = new Map((previous?.custom || []).map(entry => [entry.code, entry.price]))
     for (const [field, raw] of Object.entries(body)) {
@@ -64,7 +68,7 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
       else overrides.set(code, Number(raw))
     }
     const custom = Array.from(overrides, ([code, price]) => ({ code, price }))
-    await settings.updateOne({ _id:'melo_ml_pricing' }, { $set:body.variant ? {custom} : {tier,margin:Number(margin),custom} }, {upsert:true})
+    await settings.updateOne({ _id:'melo_ml_pricing' }, { $set:body.variant ? {custom} : {tier,margin:Number(margin),custom,voucher,discount} }, {upsert:true})
     return true
   }
 
@@ -88,18 +92,31 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
     return checks.findOne({ _id:'nickname:' + token, variant, provider:'melo', expires:{ $gt:new Date() } })
   }
 
-  async function pay({ phone, pack, account, variant, checkoutId, quotedPrice, region, nickname }) {
+  const orderId = (phone,id) => 'ml:' + createHash('sha256').update(phone + ':' + id).digest('hex')
+  async function quote({pack,variant,region,quotedPrice,voucher}) {
+    const items = await catalog().catch(() => null)
+    if (!items) return {error:'ml_catalog'}
+    const product = items.find(p => p.code === pack && p.group === variant && p.sellable && p.visibility === 'show')
+    if (!product) return {error:'ml_unavailable'}
+    if (product.region && product.region !== region) return {error:'ml_region'}
+    if (product.price !== Number(quotedPrice)) return {error:'ml_changed'}
+    const config = voucher ? await settings.findOne({_id:'melo_ml_pricing'}) : null
+    const discount = config?.discount || 0
+    if (voucher && (voucher !== config?.voucher || !Number.isSafeInteger(discount) || discount <= 0 ||
+        product.price - discount < product.cost)) return {error:'ml_voucher'}
+    return {product,discount,total:product.price-discount}
+  }
+
+  async function pay(draft) {
+    const {phone,account,variant,checkoutId,nickname,voucher} = draft
+    if (draft.sandbox !== melo.sandbox) return 'ml_form'
     if (!phone) return 'ml_login'
     if (typeof checkoutId !== 'string' || !/^[a-f0-9-]{36}$/.test(checkoutId)) return 'ml_form'
     const target = mobileLegendsTarget(account)
-    const items = await catalog().catch(() => null)
-    if (!items) return 'ml_catalog'
-    const product = items.find(item => item.code === pack && item.group === variant && item.sellable && item.visibility === 'show')
-    const price = product?.price
-    if (price && price !== Number(quotedPrice)) return 'ml_changed'
-    if (!price) return 'ml_unavailable'
     if (!target) return 'ml_nickname'
-    if (product.region && product.region !== region) return 'ml_region'
+    const {product,discount,total:price,error} = await quote(draft)
+    if (error) return error
+    if (price !== draft.total || product.name !== draft.name) return 'ml_changed'
     if (!melo.sandbox) {
       const balance = await melo.balance().catch(() => null)
       const funds = balance?.h2h_balance
@@ -109,7 +126,7 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
     const alias = await aliases.findOne({ _id: phone + '@s.whatsapp.net' })
     if (!melo.sandbox && !alias?.lid) return 'ml_balance'
     const service = product.code
-    const _id = 'ml:' + createHash('sha256').update(phone + ':' + checkoutId).digest('hex')
+    const _id = orderId(phone,checkoutId)
     const session = client.startSession()
     let outcome
     try {
@@ -122,7 +139,7 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
         await orders.insertOne({
           _id, game: 'ml', pack: product.name, account, phone, verified: true, createdAt: new Date(),
           status: 'queued', nickname, variant, meloMaxPrice:product.cost, nextStatusAt:new Date(), paidAmount: melo.sandbox ? 0 : price, paidWith: melo.sandbox ? 'sandbox' : 'saldo',
-          provider:'melo', meloSandbox:melo.sandbox, meloReference:_id, meloSku:service, profileId:alias?.lid
+          provider:'melo', meloSandbox:melo.sandbox, meloReference:_id.slice(3), subtotal:product.price, discount, voucher, total:price, region:draft.region, meloSku:service, profileId:alias?.lid
         }, { session })
         return 'paid'
       })
@@ -141,17 +158,17 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
   const openStatuses = ['queued','review','processing']
 
   async function applyStatus(id, result) {
-    if (result?.buyer_trx_id !== id || typeof result.id !== 'string') return false
+    if (typeof result?.id !== 'string') return false
     const status = {success:'done',failed:'failed',pending:'processing',processing:'processing'}[result.status]
     if (!['done','failed','processing'].includes(status)) return false
     const session = client.startSession()
     try {
       return await session.withTransaction(async () => {
         const order = await orders.findOne({ _id:id, provider:'melo', status:{ $in:openStatuses } }, { session })
-        if (!order || result.is_sandbox !== order.meloSandbox || result.sku_code !== order.meloSku) return false
+        if (!order || result.buyer_trx_id !== (order.meloReference || id) || result.is_sandbox !== order.meloSandbox || result.sku_code !== order.meloSku) return false
         const updatedAt = new Date()
         const refundedAmount = status === 'failed' && order.paidAmount > 0 ? order.paidAmount : 0
-        const fields = { status,meloTrxid:result.id,updatedAt }
+        const fields = { status,meloTrxid:result.id,updatedAt,nextStatusAt:new Date(Date.now()+15000),meloError:null }
         if (status === 'failed') Object.assign(fields,{refundedAmount, finishedAt:updatedAt})
         if (status === 'done') fields.finishedAt = updatedAt
         await orders.updateOne({ _id:id }, { $set:fields }, { session })
@@ -165,13 +182,16 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
   }
 
   async function refresh(id) {
-    return applyStatus(id, await melo.status(id))
+    const order = await orders.findOne({_id:id,provider:'melo'})
+    if (!order) return false
+    return applyStatus(id, await melo.status(order.meloReference || id))
   }
 
-  async function reconcileNext() {
+  async function reconcileNext(onlyId) {
     if (!melo.configured) return false
     const now = new Date()
     const order = await orders.findOneAndUpdate({
+      ...(onlyId ? {_id:onlyId} : {}),
       provider:'melo', status:{ $in:openStatuses },
       $or:[{nextStatusAt:{ $lte:now }},{nextStatusAt:{ $exists:false }}]
     }, { $set:{ nextStatusAt:new Date(now.getTime()+60000) } }, {
@@ -189,9 +209,18 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
         await orders.updateOne({ _id:order._id, status:'queued' }, { $set:{status:'review'} })
         return true
       }
-      const result = await melo.order(order.meloSku,target[1],target[2],order._id,order.meloMaxPrice)
-      await applyStatus(order._id,result)
+      const result = await melo.order(order.meloSku,target[1],target[2],order.meloReference || order._id,order.meloMaxPrice)
+      if (!await applyStatus(order._id,result)) {
+        await orders.updateOne({_id:order._id,status:'queued'},{$set:{status:'review',meloError:'invalid_response'}})
+      }
     } catch (error) {
+      const meloError = error.statusCode ? 'HTTP '+error.statusCode : 'network'
+      await orders.updateOne({_id:order._id,status:order.status},{$set:{meloError}})
+      // A timeout can mean Melo already accepted the order. Look it up
+      // before the next retry, always keeping the same buyer reference.
+      if (order.status === 'queued' && (!error.statusCode || error.statusCode === 409 || error.statusCode >= 500)) {
+        if (await refresh(order._id).catch(()=>false)) return true
+      }
       const elapsed = now - order.createdAt
       const stopSubmitting = order.status === 'queued' && (
         [400,401,402,403,404,409,422].includes(error.statusCode) || elapsed > 600000
@@ -211,7 +240,7 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
       running = (async () => {
         for (let count = 0; count < 5 && await reconcileNext(); count++) {}
       })().catch(() => app.log.warn('Melo reconciliation failed')).finally(() => { running = undefined })
-    },15000)
+    },5000)
     timer.unref()
     app.addHook('onClose', async () => {
       clearInterval(timer)
@@ -228,5 +257,5 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
     })
     return true
   }
-  return { checkAccount, verifiedAccount, nicknameEnabled:melo.configured, sandbox:melo.sandbox, startStatusWorker, reconcileNext, refresh, setVisibility, pay, catalog, savePricing, checkoutId: randomUUID }
+  return { quote, orderId, checks, checkAccount, verifiedAccount, nicknameEnabled:melo.configured, sandbox:melo.sandbox, startStatusWorker, reconcileNext, refresh, setVisibility, pay, catalog, savePricing, checkoutId: randomUUID }
 }
