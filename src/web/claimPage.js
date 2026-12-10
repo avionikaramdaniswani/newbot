@@ -1,3 +1,4 @@
+import { baseStyles } from './baseStyles.js'
 const rupiah = new Intl.NumberFormat('id-ID')
 const escape = value => String(value ?? '').replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char])
 
@@ -15,14 +16,14 @@ export function claimPage({ token, item, order, error }) {
         </div>
       </div>
       <div class="panel-body">
-        <p class="muted">Pembayaran saldo berhasil diproses dan konfirmasi telah dikirim ke WhatsApp.</p>
+        <p class="muted">Pembayaran berhasil. Konfirmasi dikirim ke WhatsApp.</p>
         <div class="summary">
           <div><span>ID Order</span><code class="mono-tag">${escape(order.orderId)}</code></div>
           <div><span>Item</span><strong>${escape(order.itemName)}</strong></div>
           <div><span>Harga</span><strong class="num">Rp${rupiah.format(order.price)}</strong></div>
           ${formEntries.map(f => `<div><span>${escape(f.label)}</span><code class="mono-tag">${escape(f.value)}</code></div>`).join('')}
         </div>
-        <p class="hint">Kamu boleh menutup halaman ini dan kembali ke WhatsApp.</p>
+
       </div>
     </section>`
   } else if (error || !item) {
@@ -115,6 +116,7 @@ export function claimPage({ token, item, order, error }) {
   .summary div { display: flex; justify-content: space-between; align-items: center; gap: 12px }
   .summary span { color: var(--muted); font-size: 12.5px }
   .hint { margin: 0; font-size: 12px; color: var(--muted) }
+${baseStyles}
 </style>
 </head>
 <body>

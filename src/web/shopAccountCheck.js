@@ -40,11 +40,8 @@ if (accountForm) {
     ready = false
     clearTimeout(timer)
     for (const input of checkout?.querySelectorAll('input[name=pack], button[type=submit], button:not([type])') || []) input.disabled = true
-    if (!accountForm.checkValidity()) {
-      result.textContent = 'Lengkapi User ID dan Server ID.'
-      return
-    }
-    result.textContent = 'Menunggu selesai mengetik…'
+    result.textContent = ''
+    if (!accountForm.checkValidity()) return
     timer = setTimeout(() => { ready = true; void check() }, delay)
   }
 

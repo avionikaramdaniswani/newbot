@@ -1,3 +1,4 @@
+import { baseStyles } from './baseStyles.js'
 import { variantImageUrl } from './variantImages.js'
 import { groupVipPackages } from './catalog.js'
 const pages = {
@@ -213,7 +214,7 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
     </div>`).join('')
 
   const logPanel = `<section class="panel">
-    <div class="panel-head"><div><h2>Aktivitas Pesan Masuk</h2><p>Stream pesan terbaru sejak proses bot berjalan.</p></div><span class="mono-tag">${activity.events.length} log</span></div>
+    <div class="panel-head"><div><h2>Pesan masuk</h2></div><span class="mono-tag">${activity.events.length} log</span></div>
     ${logRows ? '<div class="feed">' + logRows + '</div>' : '<div class="empty">Belum ada pesan masuk.</div>'}
   </section>`
 
@@ -265,13 +266,13 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
         <img src="${variantImageUrl(group)}" alt="" width="64" height="64" onerror="this.hidden=true">
         <strong>${escape(group)}</strong><small>${items.length} layanan</small></a>`).join('') || '<p>Belum ada layanan Mobile Legends.</p>'}</div>
       ${vipCatalog.result.error ? `<p class="panel-body">${escape(vipCatalog.result.error)} ${escape(vipCatalog.result.providerMessage || '')}</p>` : ''}
-      </section><section class="panel"><div class="panel-head"><h2>Harga global Melo H2H</h2></div>
+      </section><section class="panel"><div class="panel-head"><h2>Margin semua game</h2></div>
       <form class="form-grid panel-body vip-settings" method="post" action="/admin/catalog/vip">${pricingFields}<button class="btn btn-primary">Simpan harga</button></form></section>`
     const [group, items] = selected
     const imageTab = vipCatalog.detail === 'settings'
     return `<a class="vip-back" href="${gameUrl}">← Semua Game</a><section class="panel vip-detail">
       <div class="panel-head vip-title"><h2>${escape(group)}</h2><small>${items.length} layanan</small></div>
-      <nav class="group-tabs"><a href="${variantUrl(group)}" ${imageTab ? '' : 'aria-current="page"'}>List Service</a>
+      <nav class="group-tabs"><a href="${variantUrl(group)}" ${imageTab ? '' : 'aria-current="page"'}>Layanan</a>
       <a href="${variantUrl(group)}&amp;detail=settings" ${imageTab ? 'aria-current="page"' : ''}>Pengaturan</a></nav>
       ${imageTab ? `<div class="panel-body"><article class="vip-image-card">
         <img src="${variantImageUrl(group)}" alt="Pratinjau" width="64" height="64" onerror="this.hidden=true"><strong>${escape(group)}</strong>
@@ -311,7 +312,7 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
     pesanan: `${Object.hasOwn(vipNotices,saved) ? `<p class="alert alert-err">${vipNotices[saved]}</p>` : ''}${storeTabs('pesanan',[['topup','Top-up ('+pendingTopup+')'],['flash','Klaim Flash Sale ('+pendingFlash+')'],['riwayat','Top-up selesai']],orderTab)}
       ${orderTab === 'flash' ? `${fsNotice}    <section class="panel">
       <div class="panel-head">
-        <div><h2>Order & Klaim Terbaru</h2><p>Data klaim lengkap dengan User ID dan Server.</p></div>
+        <div><h2>Pesanan dan klaim</h2></div>
         <div class="head-actions">
           <input type="search" class="search-input" id="fsOrderSearch" placeholder="Cari order, ID, atau nomor..." aria-label="Cari order">
           <span class="mono-tag">${fsOrders.length} order</span>
@@ -358,7 +359,7 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
     </div>${logPanel}`,
 
     koneksi: `<section class="panel">
-      <div class="panel-head"><div><h2>Status Perangkat</h2><p>Kelola sesi WhatsApp tertaut.</p></div>${statusPill}</div>
+      <div class="panel-head"><div><h2>Status Perangkat</h2></div>${statusPill}</div>
       <div class="panel-body">
         ${image ? '<p class="muted">Buka <strong>Perangkat tertaut</strong> di WhatsApp, lalu pindai QR di bawah:</p><img class="qr" alt="QR WhatsApp" src="' + image + '">' : ''}
         ${code ? '<p class="muted">Masukkan kode pairing berikut di WhatsApp:</p><code class="pair-code">' + code.replace(/[^a-zA-Z0-9-]/g, '') + '</code>' : ''}
@@ -372,7 +373,7 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
     grup: `${grpNotice}
     ${selectedGroup ? groupDetail(selectedGroup) : `<section class="panel">
       <div class="panel-head">
-        <div><h2>Daftar Grup WhatsApp</h2><p>Pilih grup untuk membuka detail dan pengaturannya.</p></div>
+        <div><h2>Grup WhatsApp</h2></div>
         <div class="head-actions">
           <input type="search" class="search-input" id="grpSearch" placeholder="Cari nama atau ID grup..." aria-label="Cari grup">
           <span class="mono-tag">${grpItems.length} grup</span>
@@ -399,7 +400,7 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
     pengguna: `${usrNotice}
     ${selectedUser ? userDetail(selectedUser) : `<section class="panel">
       <div class="panel-head">
-        <div><h2>Daftar Pengguna</h2><p>Pilih pengguna untuk melihat akun dan pengaturannya.</p></div>
+        <div><h2>Pengguna</h2></div>
         <div class="head-actions">
           <input type="search" class="search-input" id="usrSearch" placeholder="Cari nama, nomor, atau ID..." aria-label="Cari pengguna">
           <span class="mono-tag">${usrItems.length} pengguna</span>
@@ -477,7 +478,7 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
 `,
 
     pengaturan: `<section class="panel">
-      <div class="panel-head"><div><h2>Konfigurasi Bot</h2><p>Perubahan langsung berlaku tanpa perlu restart.</p></div></div>
+      <div class="panel-head"><div><h2>Konfigurasi Bot</h2></div></div>
       <div class="panel-body">
         ${saved === '1' ? '<div class="alert alert-ok">Pengaturan berhasil disimpan.</div>' : ''}
         ${saved === 'invalid' ? '<div class="alert alert-err">Format tidak valid. Nomor owner 8-15 digit tanpa +, URL diawali http:// atau https://.</div>' : ''}
@@ -489,7 +490,7 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
       </div>
     </section>`,
 
-    tes: '<section class="panel"><div class="panel-head"><div><h2>Pesan Tes</h2><p>Pengujian pengiriman pesan keluar.</p></div></div><div class="empty">Form pengiriman tes tersedia setelah antrean pesan diaktifkan.</div></section>'
+    tes: '<section class="panel"><div class="panel-head"><div><h2>Pesan Tes</h2></div></div><div class="empty">Form pengiriman tes tersedia setelah antrean pesan diaktifkan.</div></section>'
   }
 
   return `<!doctype html>
@@ -686,6 +687,30 @@ ${['dashboard', 'koneksi', 'log'].includes(page) ? '<meta http-equiv="refresh" c
   .vip-toolbar { grid-template-columns: minmax(0,1fr) auto }
   .vip-search { grid-column: 1/-1 }
 }
+${baseStyles}
+
+  :root{--side-active:var(--peach);--side-text:#45413f;--side-hover:#faf5f1}
+  main{grid-template-columns:minmax(0,1fr)}
+  .brand{font-size:16px}.nav-heading{color:var(--muted);font-size:11px;text-transform:none;letter-spacing:.02em}
+  aside nav a{min-height:38px;border-radius:9px}nav a[aria-current]{font-weight:650}
+  .topbar{background:white;height:60px}.crumb strong{font-size:16px}
+  .stat-value{font-size:24px}.stat-item{gap:4px}
+  .panel-head{padding-block:16px}.panel-head p:empty{display:none}
+  nav.group-tabs{gap:16px;flex-wrap:nowrap;overflow-x:auto;padding:0 18px}
+  nav.group-tabs a{flex:none;padding:13px 2px;border-radius:0;color:var(--muted)}
+  nav.group-tabs a[aria-current]{color:var(--primary);background:none;box-shadow:inset 0 -2px var(--primary)}
+  th{background:#f8f8f7;text-transform:none;letter-spacing:0;font-size:12px}
+  td{font-variant-numeric:tabular-nums}tbody tr:hover{background:#fffbf7}
+  select{padding:9px 12px;border:1px solid var(--border);color:inherit;background:white;font:inherit}
+  .form-grid label,.form-stack label{display:grid;gap:6px;min-width:0}
+  .vip-settings{align-items:end}.vip-image-card{color:inherit;text-decoration:none}
+  .vip-image-card:hover{border-color:#ea9d67;background:#fffaf6}
+  .btn-row,.group-detail-row form{flex-wrap:wrap}
+  @media(max-width:600px){
+    main{padding:14px;gap:14px}.panel-body,.panel-head,.stat-item{padding:14px}
+    .form-grid{grid-template-columns:minmax(0,1fr)}.stat-value{font-size:20px}
+    .crumb span{display:none}.group-detail-row{overflow-wrap:anywhere}
+  }
 </style>
 </head>
 <body>

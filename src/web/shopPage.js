@@ -1,3 +1,4 @@
+import { baseStyles } from './baseStyles.js'
 import { variantImageUrl } from './variantImages.js'
 import { games, groupVipPackages } from './catalog.js'
 export function shopPage(selected, query, flashSales = [], panel = {}) {
@@ -34,7 +35,7 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
     return `<a class="card ${escape(id)}" href="${href}">
       <span class="mark${item.variant ? ' variant-mark' : ''}" aria-hidden="true">
         ${escape(item.mark)}${image ? `<img src="${escape(image)}" alt="" loading="lazy" data-variant-thumbnail>` : ''}
-      </span><strong>${escape(item.name)}</strong><small>${escape(item.currency)}</small></a>`
+      </span><strong>${escape(item.name)}</strong></a>`
   }).join('')
   const profile = panel.profile
   const isMl = selected === 'ml' && game
@@ -51,7 +52,7 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
     return kind === 'weekly' || kind === 'twilight' ? 'pass' : kind
   }
   const packs = isMl ? variant[1].filter(pack => packageCategory === 'all' || classify(pack) === packageCategory) : game?.packs || []
-  const diamondGrid = isMl ? `<fieldset class="diamond-picker"><legend>Pilih paket top-up</legend>
+  const diamondGrid = isMl ? `<fieldset class="diamond-picker"><legend>Pilih paket</legend>
     <div class="package-tabs">${[['all','Semua'],['diamond','Diamond'],['pass','Pass']].map(([id,label]) =>
       `<a href="/shop?game=ml&amp;variant=${encodeURIComponent(variant[0])}&amp;packages=${id}" ${id === packageCategory ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</div>
     ${packs.length ? '' : '<p>Belum ada paket di kategori ini.</p>'}
@@ -69,12 +70,10 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
         <label>User ID<input name="userId" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" required value="${userId || ''}"></label>
         <label>Server ID<input name="serverId" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required value="${serverId || ''}"></label>
       </div><noscript><button>Cek akun</button></noscript></form>` : ''}
-      <div class="account-result" data-account-result role="status">
-        ${account ? `<p><strong>${escape(account.nickname)}</strong></p><p>Region akun · ${escape(region)}</p>
+      <div class="account-result" data-account-result role="status">${account ? `<p><strong>${escape(account.nickname)}</strong></p><p>${escape(region)}</p>
           ${variantName ? '' : '<a class="back" href="/shop?tab=game&amp;q=Mobile%20Legends">Lihat varian Mobile Legends →</a>'}`
           : panel.notice && panel.nicknameError ? `<p>${escape(panel.notice)}</p>`
-          : `<p>${panel.nicknameEnabled ? 'Cek otomatis setelah kedua kolom diisi.' : 'Cek akun belum tersedia.'}</p>`}
-      </div>`
+          : panel.nicknameEnabled ? '' : '<p>Cek akun belum tersedia.</p>'}</div>`
   }
   const homeCheck = `<section class="section account-check"><h2>Cek region Mobile Legends</h2>${accountForm('',panel.homeAccount)}</section>`
   const accountCheck = isMl ? `<section class="account-check">${accountForm(variant[0],panel.verifiedAccount)}</section>` : ''
@@ -104,8 +103,8 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
   const phoneField = '<label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" placeholder="08… atau +62…" required maxlength="24"></label>'
   const profileView = panel.phone
     ? `<h1>Profil</h1><h2>${escape(profile?.name || 'Pengguna SeaBot')}</h2><p>+${escape(panel.phone)}</p>${profile ? `<dl><dt>Coin</dt><dd>${amount.format(profile.coin || 0)}</dd><dt>Saldo</dt><dd>Rp${amount.format(profile.saldo || 0)}</dd><dt>Bergabung</dt><dd>${profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'}) : '—'}</dd></dl>` : '<p>Kirim .profile ke bot untuk menghubungkan data pemain.</p>'}<section class="section"><div class="receipt-head"><h2>Pesanan Mobile Legends</h2><a class="back" href="/shop?tab=profil">Muat ulang</a></div>
-      ${orderHistory ? `<ul class="receipts">${orderHistory}</ul>` : '<p>Belum ada pesanan Mobile Legends.</p>'}</section><form action="/shop/logout" method="post"><button>Keluar</button></form>`
-    : `<h1>Profil</h1><p>Masuk untuk melihat profil bot. Top-up juga bisa sebagai tamu.</p>${panel.challenge ? '<form method="post" action="/shop/verify"><label>Kode dari WhatsApp<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button>Verifikasi</button></form>' : ''}<form method="post" action="/shop/login">${phoneField}<button>Kirim kode masuk</button></form>`
+      ${orderHistory ? `<ul class="receipts">${orderHistory}</ul>` : '<p>Belum ada pesanan.</p>'}</section><form action="/shop/logout" method="post"><button>Keluar</button></form>`
+    : `<h1>Profil</h1><p>Masuk dengan nomor WhatsApp kamu.</p>${panel.challenge ? '<form method="post" action="/shop/verify"><label>Kode dari WhatsApp<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button>Verifikasi</button></form>' : ''}<form method="post" action="/shop/login">${phoneField}<button>Kirim kode masuk</button></form>`
   return `<!doctype html>
 <html lang="id">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -197,21 +196,55 @@ dt{color:var(--muted)}dd{margin:0 0 12px;font-weight:700}
 .receipt dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:5px 0 0;padding-top:8px;border-top:1px solid var(--line);font-size:12px}
 .receipt dd{margin:0;text-align:right}
 .account-result{margin-top:10px;padding:9px 11px;border-radius:8px;background:#fff7ee;font-size:13px}
+${baseStyles}
+
+:root{--line:var(--border);--orange:var(--primary);--ink:var(--text);--page:560px}
+header div{padding-block:16px}header a{font-size:18px;letter-spacing:-.025em}
+main{min-height:calc(100dvh - 64px)}
+h1{font-size:23px;line-height:1.25;margin-bottom:6px}h2{font-size:17px;letter-spacing:-.025em}
+.search{padding:4px 5px 4px 12px;background:#f8f8f7;border-radius:11px}
+.search input:focus{box-shadow:none}.search:focus-within{border-color:#de7843}
+button{min-height:36px;background:var(--peach);color:#84390e}
+main form:not(.search) button{min-height:45px;background:var(--primary);color:white;font-size:14px}
+main form[action="/shop/logout"] button{background:#f5f4f2;color:var(--text)}
+button:disabled{opacity:.55;cursor:wait}
+.grid{gap:18px 12px}.card{text-align:center;font-size:13px;overflow-wrap:anywhere}
+.card strong{font-weight:550}.mark{aspect-ratio:1;border-radius:16px}
+@media(min-width:400px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.hero{gap:12px;margin-bottom:16px}.hero p,.back{font-size:13px}.art{flex-basis:56px;height:56px}
+.account-check{padding:0 0 18px;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.account-fields{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.account-fields label{min-width:0;font-size:13px}
+label input,select{background:white;font-size:16px;font-weight:400}
+.account-result:empty{display:none}.account-result{overflow-wrap:anywhere}
+.account-result:has(strong){background:#eff8f2;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.account-result strong{color:#226348}.account-result .back{margin:0 0 0 auto}
+.package-tabs{gap:18px;border-bottom:1px solid var(--line)}
+.package-tabs a{border:0;border-radius:0;padding:8px 0;font-size:14px;color:var(--muted)}
+.package-tabs [aria-current]{background:white;box-shadow:inset 0 -2px var(--primary);font-weight:650}
+.diamond-card{grid-template-rows:auto 1fr auto;gap:6px;font-weight:500}
+.diamond-card strong{font-weight:550}.diamond-card b{font-size:15px;font-variant-numeric:tabular-nums}
+.diamond-option:not(:has(input)){cursor:default}
+.diamond-option:has(:checked)::after{content:"✓";position:absolute;right:12px;top:12px;color:var(--primary)}
+main>dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px;background:#fff5ec;border-radius:12px;font-size:14px}
+main>dl dd{text-align:right;margin:0}.receipt-head{margin-bottom:8px}
+.bottom-nav{z-index:5;padding-top:7px}.bottom-nav [aria-current] svg{stroke-width:2.2}
+.bottom-nav a{position:relative}.bottom-nav [aria-current]::before{content:"";position:absolute;top:-7px;width:34px;height:3px;background:#eb8349;border-radius:0 0 3px 3px}
 </style></head>
 <body><header><div><a href="/shop"><span class="brand" aria-hidden="true">S</span>SeaBot Shop</a></div></header>
 <main>
 ${panel.notice && !panel.nicknameError ? `<p class="empty" role="status">${escape(panel.notice)}</p>` : ''}
 ${tab === 'profil' ? profileView : tab === 'sosmed' && !game ? `<h1>Sosmed</h1><div class="grid">${cards(Object.entries(catalog).filter(([,item]) => item.category === 'sosmed')) || '<p>Belum ada layanan sosmed.</p>'}</div>` : game ? `<a class="back" href="/shop?tab=${tab}">← Katalog</a>
-<section class="hero"><div class="hero-copy"><h1>${escape(isMl ? variant[0] : game.name)}</h1><p>${isMl ? 'Bayar dengan saldo SeaBot.' : 'Pilih nominal untuk mengajukan top-up ke admin.'}</p></div><div class="art ${selected}" aria-hidden="true"><strong>${escape(game.mark)}</strong></div></section>
+<section class="hero"><div class="hero-copy"><h1>${escape(isMl ? variant[0] : game.name)}</h1><p>${isMl ? (panel.mlSandbox ? 'Sandbox · Tanpa potongan saldo' : 'Bayar dengan saldo SeaBot') : 'Pesanan manual'}</p></div><div class="art ${selected}" aria-hidden="true"><strong>${escape(game.mark)}</strong></div></section>
 ${accountCheck}
 <div data-checkout-content>
-${isMl && !panel.verifiedAccount ? diamondGrid : !packs.length ? (isMl ? diamondGrid : '<p>Paket belum tersedia.</p>') : isMl && !packs.some(pack => pack.sellable) ? diamondGrid : isMl && !panel.phone ? `${diamondGrid}<a class="back" href="/shop?tab=profil&notice=ml_login">Masuk untuk bayar dengan saldo →</a>` : `<form class="checkout" method="post" action="/shop/order"><input type="hidden" name="game" value="${selected}">${isMl ? `<input type="hidden" name="variant" value="${escape(variant[0])}"><input type="hidden" name="checkoutId" value="${escape(panel.checkoutId)}">` : ''}${isMl ? diamondGrid : `<label>Nominal<select name="pack">${packs.map(value => `<option value="${value}">${amount.format(value)} ${escape(game.currency)}</option>`).join('')}</select></label>`}${isMl ? `<input type="hidden" name="account" value="${escape(panel.verifiedAccount.account)}">` : `<label>${tab === 'sosmed' ? 'Username akun' : 'ID pemain'}${selected === 'ml' ? ' dan server' : ''}<input name="account" required maxlength="64" placeholder="${selected === 'ml' ? 'Contoh: 123456 (9876)' : tab === 'sosmed' ? '@username' : 'ID akun game'}"></label>`}${panel.phone ? `<p>WhatsApp · +${escape(panel.phone)}</p>` : phoneField}${isMl ? (panel.mlSandbox ? '<button>Kirim pesanan uji Sandbox</button>' : '<button>Bayar dengan saldo</button>') : '<p>Admin akan mengonfirmasi harga dan ketersediaan lewat WhatsApp sebelum pembayaran.</p><button>Ajukan top-up</button>'}</form>`}</div>`
+${isMl && !panel.verifiedAccount ? diamondGrid : !packs.length ? (isMl ? diamondGrid : '<p>Paket belum tersedia.</p>') : isMl && !packs.some(pack => pack.sellable) ? diamondGrid : isMl && !panel.phone ? `${diamondGrid}<a class="back" href="/shop?tab=profil&notice=ml_login">Masuk untuk bayar dengan saldo →</a>` : `<form class="checkout" method="post" action="/shop/order"><input type="hidden" name="game" value="${selected}">${isMl ? `<input type="hidden" name="variant" value="${escape(variant[0])}"><input type="hidden" name="checkoutId" value="${escape(panel.checkoutId)}">` : ''}${isMl ? diamondGrid : `<label>Nominal<select name="pack">${packs.map(value => `<option value="${value}">${amount.format(value)} ${escape(game.currency)}</option>`).join('')}</select></label>`}${isMl ? `<input type="hidden" name="account" value="${escape(panel.verifiedAccount.account)}">` : `<label>${tab === 'sosmed' ? 'Username akun' : 'ID pemain'}${selected === 'ml' ? ' dan server' : ''}<input name="account" required maxlength="64" placeholder="${selected === 'ml' ? 'Contoh: 123456 (9876)' : tab === 'sosmed' ? '@username' : 'ID akun game'}"></label>`}${panel.phone ? `<p>WhatsApp · +${escape(panel.phone)}</p>` : phoneField}${isMl ? (panel.mlSandbox ? '<button>Uji pesanan · Sandbox</button>' : '<button>Bayar dengan saldo</button>') : '<p>Admin akan mengonfirmasi harga dan ketersediaan lewat WhatsApp sebelum pembayaran.</p><button>Ajukan top-up</button>'}</form>`}</div>`
 : `<form class="search" method="get" action="/shop" role="search"><input type="search" name="q" value="${escapedSearch}" aria-label="Cari game atau mata uang" placeholder="Cari game atau mata uang"><button>Cari</button></form>
-${tab === 'game' ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="banner-carousel" aria-label="Banner toko" tabindex="0">${(panel.banners?.length ? panel.banners.map(id => '/shop/banner/' + encodeURIComponent(id)) : ['/shop/hero.webp']).map((src,i) => `<img class="hero-image" src="${src}" alt="Banner toko ${i + 1}">`).join('')}</section>
+${tab === 'game' ? '<a class="back" href="/shop">← Beranda</a>' : `<section class="banner-carousel" aria-label="Banner toko" tabindex="0">${(panel.banners?.length ? panel.banners.map(id => '/shop/banner/' + encodeURIComponent(id)) : ['/shop/hero.webp']).map((src,i) => `<img class="hero-image" src="${src}" alt="Banner toko ${i + 1}">`).join('')}</section>
 ${homeCheck}
-<section class="section" id="paket" aria-labelledby="sale-title"><div class="sale-head"><h2 id="sale-title"><span class="sale-bolt" aria-hidden="true">ϟ</span>Flash Sale</h2>${flashSales.length ? `<small>${flashSales.length} promo</small>` : ''}</div>
-${saleCards ? `<div class="featured" tabindex="0" role="region" aria-label="Daftar Flash Sale">${saleCards}</div>` : '<p class="sale-empty">Belum ada Flash Sale aktif.</p>'}</section>`}
-<section id="game"><h2>${search ? 'Hasil pencarian' : tab === 'game' ? 'Semua game' : 'Game populer'}</h2>
+${saleCards ? `<section class="section" id="paket" aria-labelledby="sale-title"><div class="sale-head"><h2 id="sale-title"><span class="sale-bolt" aria-hidden="true">ϟ</span>Flash Sale</h2>${flashSales.length ? `<small>${flashSales.length} promo</small>` : ''}</div>
+<div class="featured" tabindex="0" role="region" aria-label="Daftar Flash Sale">${saleCards}</div></section>` : ''}`}
+<section id="game"><h2>${search ? 'Hasil pencarian' : tab === 'game' ? 'Semua game' : 'Game'}</h2>
 <div class="grid">${cards(matches) || '<p>Game tidak ditemukan.</p>'}</div></section>`}
 </main><nav class="bottom-nav" aria-label="Navigasi panel">${[
     ['beranda','Beranda','M3 11l9-8 9 8 M5 10v11h5v-7h4v7h5V10'],
