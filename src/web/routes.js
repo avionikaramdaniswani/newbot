@@ -208,8 +208,11 @@ export function registerWebRoutes({
         providerMessage: error.providerMessage,
         error: ({
           melo_credentials: 'API key atau secret Melo belum disetel di environment SeaBot.',
-          vip_rejected: 'VIPayment menolak permintaan atau mengirim respons katalog yang tidak sesuai. Periksa API ID, API Key, status API, dan whitelist IP keluar server.'
-        })[error.message] || 'Server SeaBot gagal membaca katalog Melo. Periksa koneksi server dan coba muat ulang.'
+          melo_http_401: 'Melo HTTP 401. Periksa API Key dan Secret Key setelah rotasi.',
+          melo_http_403: 'Melo HTTP 403. Periksa status akun H2H dan whitelist IP keluar server SeaBot.',
+          melo_http_429: 'Melo HTTP 429. Batas permintaan tercapai. Tunggu sebentar lalu muat ulang.',
+          melo_rejected: 'Format respons katalog atau pagination Melo tidak sesuai.'
+        })[error.message] || (/^melo_http_\d{3}$/.test(error.message) ? 'Katalog Melo gagal dimuat (HTTP ' + error.message.slice(-3) + ').' : 'Server SeaBot gagal membaca katalog Melo. Periksa koneksi server dan coba muat ulang.')
       })),
       pricing: await settings.findOne({ _id:'melo_ml_pricing' })
     } : null

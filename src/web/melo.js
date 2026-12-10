@@ -11,37 +11,40 @@ export function createMelo(env = process.env, fetcher = fetch) {
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(10000), redirect:'error'
     })
-    if (!response.ok) throw new Error('Melo HTTP ' + response.status)
+    if (!response.ok) throw new Error('melo_http_' + response.status)
     const result = await response.json()
     if (result.success !== true) throw new Error('melo_rejected')
     return result
   }
   async function services() {
+    const directory = await request('/pricelists/categories')
+    if (!Array.isArray(directory.data)) throw new Error('melo_rejected')
+    const brands = directory.data.filter(brand =>
+      brand.brand_id != null && /^Mobile Legends\b/i.test(brand.name?.trim()))
     const items = []
-    const seen = new Set()
-    let cursor
-    do {
-      const params = new URLSearchParams({ limit:'500' })
-      if (cursor) params.set('cursor',cursor)
-      const result = await request('/pricelists?' + params)
-      if (!Array.isArray(result.data)) throw new Error('melo_rejected')
-      const brands = new Map((result.meta?.brands || []).map(brand => [brand.id,brand.name]))
-      for (const item of result.data) {
-        const brand = [brands.get(item.brand_id),item.category_name,item.type_name,item.name]
-          .find(name => /^Mobile Legends\b/i.test(name || ''))
-        if (!brand) continue
-        const fields = result.meta?.inquiry_forms?.[item.inquiry_form_key]?.fields
-        items.push({
-          code:item.sku_code, name:item.name, game: /^Mobile Legends\b/i.test(brands.get(item.brand_id) || '') ? brands.get(item.brand_id) : brand === item.name ? 'Mobile Legends' : brand,
-          price:item.price, status:item.status, region:brand === item.name ? null : regionFor(brand),
-          simple:Array.isArray(fields) && fields.some(f => f.key === 'customer_target_zone')
-            && fields.every(f => ['customer_target','customer_target_zone'].includes(f.key) && !f.options?.length)
-        })
-      }
-      cursor = result.meta?.pagination?.has_more ? result.meta.pagination.next_cursor : null
-      if (cursor && seen.has(cursor)) throw new Error('melo_rejected')
-      seen.add(cursor)
-    } while (cursor)
+    for (const brand of brands) {
+      const seen = new Set()
+      let cursor
+      do {
+        const params = new URLSearchParams({ brand_id:String(brand.brand_id), limit:'500' })
+        if (cursor) params.set('cursor',cursor)
+        const result = await request('/pricelists?' + params)
+        if (!Array.isArray(result.data)) throw new Error('melo_rejected')
+        for (const item of result.data) {
+          const fields = result.meta?.inquiry_forms?.[item.inquiry_form_key]?.fields
+          items.push({
+            code:item.sku_code, name:item.name, game:brand.name.trim(),
+            price:item.price, status:item.status, region:regionFor(brand.name),
+            simple:Array.isArray(fields) && fields.some(f => f.key === 'customer_target_zone')
+              && fields.every(f => ['customer_target','customer_target_zone'].includes(f.key) && !f.options?.length)
+          })
+        }
+        if (!result.meta?.pagination?.has_more) break
+        cursor = result.meta.pagination.next_cursor
+        if (!cursor || seen.has(cursor)) throw new Error('melo_rejected')
+        seen.add(cursor)
+      } while (cursor)
+    }
     return items
   }
   return {

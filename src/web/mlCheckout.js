@@ -7,12 +7,14 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
   const profiles = db.collection('profiles')
   const aliases = db.collection('profile_aliases')
   const settings = db.collection('settings')
-  let cached
+  let cached, loading
   async function catalog() {
     const config = await settings.findOne({ _id:'melo_ml_pricing' })
     if (!melo.configured) throw new Error('melo_credentials')
     if (!cached || cached.until < Date.now()) {
-      cached = { until:Date.now()+30000, items:await melo.services() }
+      loading ??= melo.services().then(items => { cached = { until:Date.now()+300000, items } })
+        .finally(() => { loading = undefined })
+      await loading
     }
     const visibilityKey = { _id: 'melo_ml_visibility' }
     let visibility = await settings.findOne(visibilityKey)
