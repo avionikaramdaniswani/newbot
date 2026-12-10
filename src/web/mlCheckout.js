@@ -73,7 +73,7 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
     const target = mobileLegendsTarget(account)
     if (!target || !melo.configured) return
     const products = variant ? (await catalog()).filter(item => item.group === variant && item.visibility === 'show') : []
-    if ((variant && !products.length) || (await melo.balance()).is_sandbox_mode !== melo.sandbox) return
+    if (variant && !products.length) return
     const result = await melo.nickname(target[1], target[2])
     if (typeof result?.username !== 'string' || !result.username.trim()) return
     const region = result.region_type === 'country' ? result.region?.toUpperCase() : null
@@ -100,11 +100,9 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
     if (!price) return 'ml_unavailable'
     if (!target) return 'ml_nickname'
     if (product.region && product.region !== region) return 'ml_region'
-    const balance = await melo.balance().catch(() => null)
-    if (typeof balance?.is_sandbox_mode !== 'boolean') return 'ml_provider'
-    if (balance.is_sandbox_mode !== melo.sandbox) return 'ml_mode'
     if (!melo.sandbox) {
-      const funds = balance.h2h_balance
+      const balance = await melo.balance().catch(() => null)
+      const funds = balance?.h2h_balance
       if (!['number','string'].includes(typeof funds) || !String(funds).trim() || !Number.isFinite(Number(funds))) return 'ml_provider'
       if (Number(funds) < product.cost) return 'ml_funds'
     }

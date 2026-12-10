@@ -19,7 +19,6 @@ const notices = {
   ml_unavailable: 'Paket ini sudah tidak aktif atau tidak tersedia di varian ini. Pilih paket lain.',
   ml_region: 'Region akun tidak sesuai dengan paket. Pilih varian yang sesuai.',
   ml_provider: 'Saldo penyedia belum bisa diperiksa. Saldo SeaBot tidak dipotong.',
-  ml_mode: 'Mode Sandbox atau Production SeaBot dan Melo berbeda. Hubungi admin.',
   ml_funds: 'Saldo toko di Melo tidak cukup. Saldo SeaBot kamu tidak dipotong. Hubungi admin.',
   ml_balance: 'Saldo tidak cukup atau profil belum terhubung. Cek saldo lewat .profile.',
   ml_existing: 'Permintaan ini sudah diterima. Cek status lewat Profil.',

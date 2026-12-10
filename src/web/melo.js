@@ -2,7 +2,7 @@ export function createMelo(env = process.env, fetcher = fetch) {
   const key = env.MELO_H2H_API_KEY
   const secret = env.MELO_H2H_SECRET_KEY
   const configured = Boolean(key && secret)
-  const sandbox = env.MELO_H2H_MODE !== 'production'
+  const sandbox = String(env.MELO_H2H_MODE ?? '').trim().toLowerCase() !== 'production'
   async function request(path, body) {
     if (!configured) throw new Error('melo_credentials')
     const response = await fetcher('https://api.melostore.id/api/v1/h2h' + path, {
