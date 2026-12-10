@@ -44,7 +44,7 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
       else if (item.region === null) checkoutReason = 'Region paket belum didukung'
       return [{
         visibility:visibilityStatus, region:item.region, code:item.code, name:item.name,
-        group:item.game, cost:hasCost ? cost : null, price, sellable:!checkoutReason, checkoutReason
+        group:item.game, thumbnail:item.thumbnail, cost:hasCost ? cost : null, price, sellable:!checkoutReason, checkoutReason
       }]
     })
   }

@@ -42,6 +42,7 @@ export function createMelo(env = process.env, fetcher = fetch) {
           }
           items.push({
             code:item.sku_code, name:item.name, game:brand.name.trim(),
+            thumbnail: thumbnailUrl(brand.thumbnail ?? result.meta?.brands?.find(entry => (entry.id ?? entry.brand_id) === brand.brand_id)?.thumbnail),
             price:item.price, status:item.status, region:regionFor(brand.name),
             simple:supportsPlayerAndZone(fields)
           })
@@ -84,4 +85,14 @@ function supportsPlayerAndZone(fields) {
   return fields.every(field => field && !field.options?.length
     && ['text','number','tel',undefined].includes(field.type)
     && !/password|email|otp|pin|login/i.test([field.key,field.name].join(' ')))
+}
+
+function thumbnailUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return null
+  try {
+    const url = new URL(value, 'https://h2h.melostore.id/')
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null
+  } catch {
+    return null
+  }
 }

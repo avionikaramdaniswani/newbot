@@ -9,7 +9,7 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
   const escape = value => String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const escapedSearch = escape(search)
   const entries = Object.entries(catalog).flatMap(([id, item]) => id === 'ml'
-    ? variants.map(([name]) => [id, { ...item, name, variant: name }])
+    ? variants.map(([name, packages]) => [id, { ...item, name, variant: name, thumbnail:packages.find(pack => pack.thumbnail)?.thumbnail }])
     : [[id,item]])
   const matches = entries.filter(([, item]) =>
     item.category !== 'sosmed' && (item.name + ' ' + item.currency).toLowerCase().includes(search.toLowerCase()))
@@ -27,7 +27,15 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
       </div><div class="deal-ticket"><span>Pesan lewat bot</span><code>.fs beli ${escape(item.code)}</code></div></article>`
   }).join('')
   const tab = game?.category === 'sosmed' ? 'sosmed' : game || selected === 'ml' || search ? 'game' : panel.tab || 'beranda'
-  const cards = entries => entries.map(([id,item]) => `<a class="card ${escape(id)}" href="/shop?game=${encodeURIComponent(id)}${item.variant ? '&amp;variant=' + encodeURIComponent(item.variant) : ''}">${item.variant ? `<span class="mark variant-mark" aria-hidden="true">${panel.variantImages?.has(variantImageUrl(item.variant)) ? `<img src="${variantImageUrl(item.variant)}" alt="" loading="lazy">` : escape(item.mark)}</span>` : `<span class="mark" aria-hidden="true">${escape(item.mark)}</span>`}<strong>${escape(item.name)}</strong><small>${escape(item.currency)}</small></a>`).join('')
+  const cards = entries => entries.map(([id,item]) => {
+    const customImage = item.variant && variantImageUrl(item.variant)
+    const image = panel.variantImages?.has(customImage) ? customImage : item.thumbnail
+    const href = '/shop?game=' + encodeURIComponent(id) + (item.variant ? '&amp;variant=' + encodeURIComponent(item.variant) : '')
+    return `<a class="card ${escape(id)}" href="${href}">
+      <span class="mark${item.variant ? ' variant-mark' : ''}" aria-hidden="true">
+        ${escape(item.mark)}${image ? `<img src="${escape(image)}" alt="" loading="lazy" data-variant-thumbnail>` : ''}
+      </span><strong>${escape(item.name)}</strong><small>${escape(item.currency)}</small></a>`
+  }).join('')
   const profile = panel.profile
   const isMl = selected === 'ml' && game
   const packageCategory = ['diamond','pass'].includes(panel.packageCategory) ? panel.packageCategory : 'all'
@@ -175,7 +183,7 @@ dt{color:var(--muted)}dd{margin:0 0 12px;font-weight:700}
 .diamond-card b{color:var(--orange);font-size:17px;align-self:end}
 .diamond-option input:checked+.diamond-card{background:#fff1e5;border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}
 .diamond-option input:focus-visible+.diamond-card{outline:2px solid var(--orange);outline-offset:2px}
-.variant-mark{aspect-ratio:1}.variant-mark img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.variant-mark{aspect-ratio:1}.variant-mark img{background:var(--cover,#ffe0ca);width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
 .package-tabs{display:flex;gap:8px;margin-bottom:12px}.package-tabs a{padding:5px 10px;border:1px solid var(--line);border-radius:8px}.package-tabs [aria-current]{background:#fff1e5;color:var(--orange)}
 .account-check{padding:14px;border:1px solid var(--line);border-radius:12px;margin-bottom:16px}.account-fields{display:grid;grid-template-columns:2fr 1fr;gap:10px}.account-check form:not(.search){margin:0}
 .receipts{list-style:none;padding:0;margin:0;display:grid;gap:10px}

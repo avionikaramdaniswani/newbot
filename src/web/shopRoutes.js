@@ -67,8 +67,10 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
       profile: tab === 'profil' && phone ? await access.profile(phone) : null,
       notice: Object.hasOwn(notices, notice) ? notices[notice] : ''
     }
+    const imageOrigins = [...new Set(panel.mlPackages.filter(item => item.thumbnail)
+      .map(item => new URL(item.thumbnail).origin))]
     return reply.header('Cache-Control', 'no-store').header('Referrer-Policy', 'same-origin')
-      .header('Content-Security-Policy', "default-src 'none'; img-src 'self'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+      .header('Content-Security-Policy', "default-src 'none'; img-src 'self'" + (imageOrigins.length ? " " + imageOrigins.join(" ") : "") + "; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
       .type('text/html').send(shopPage(game, q, panel.tab === 'beranda' && !game && !q ? await listFlashSales() : [], panel))
   })
   function post(path, handler) {

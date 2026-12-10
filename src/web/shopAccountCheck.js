@@ -1,3 +1,8 @@
+for (const image of document.querySelectorAll('[data-variant-thumbnail]')) {
+  image.addEventListener('error', () => image.remove(), { once:true })
+  if (image.complete && !image.naturalWidth) image.remove()
+}
+
 const accountForm = document.querySelector('[data-account-check]')
 if (accountForm) {
   const result = document.querySelector('[data-account-result]')
