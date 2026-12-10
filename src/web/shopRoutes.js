@@ -48,6 +48,8 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
         : []),
       variant: request.query.variant,
       nicknameEnabled: mlCheckout?.nicknameEnabled,
+      homeAccount: !game && !q && (!tab || tab === 'beranda')
+        ? await mlCheckout?.verifiedAccount(readCookie(request,'shop_region'),'') : null,
       mlSandbox: mlCheckout?.sandbox,
       verifiedAccount: game === 'ml' && typeof request.query.variant === 'string'
         ? await mlCheckout?.verifiedAccount(readCookie(request,'shop_nickname'),request.query.variant) : null,
@@ -98,13 +100,14 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
   post('nickname', async (request, reply) => {
     const { userId, serverId, variant } = request.body || {}
     if (typeof variant !== 'string' || variant.length > 160) return reply.code(400).send('Varian tidak valid.')
-    const destination = '/shop?game=ml&variant=' + encodeURIComponent(variant)
+    const destination = variant ? '/shop?game=ml&variant=' + encodeURIComponent(variant) : '/shop?tab=beranda'
+    const cookieName = variant ? 'shop_nickname' : 'shop_region'
     if (!/^\d{1,20}$/.test(userId) || !/^\d{1,12}$/.test(serverId)
       || !await access.quota('nickname:'+request.ip,15,600000)) {
-      return reply.header('Set-Cookie',cookie('shop_nickname','',0)).redirect(destination+'&notice=ml_nickname',303)
+      return reply.header('Set-Cookie',cookie(cookieName,'',0)).redirect(destination+'&notice=ml_nickname',303)
     }
     const verified = await mlCheckout?.checkAccount(userId+' ('+serverId+')',variant).catch(() => null)
-    return reply.header('Set-Cookie',cookie('shop_nickname',verified || '',verified ? 900 : 0))
+    return reply.header('Set-Cookie',cookie(cookieName,verified || '',verified ? 900 : 0))
       .redirect(destination+(verified ? '' : '&notice=ml_nickname'),303)
   })
   post('order', async (request, reply) => {

@@ -63,12 +63,12 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
   async function checkAccount(account, variant) {
     const target = mobileLegendsTarget(account)
     if (!target || !melo.configured) return
-    const products = (await catalog()).filter(item => item.group === variant && item.visibility === 'show')
-    if (!products.length || (await melo.balance()).is_sandbox_mode !== melo.sandbox) return
+    const products = variant ? (await catalog()).filter(item => item.group === variant && item.visibility === 'show') : []
+    if ((variant && !products.length) || (await melo.balance()).is_sandbox_mode !== melo.sandbox) return
     const result = await melo.nickname(target[1], target[2])
     if (typeof result?.username !== 'string' || !result.username.trim()) return
     const region = result.region_type === 'country' ? result.region?.toUpperCase() : null
-    if (!products.some(item => item.region === '' || item.region === region)) return
+    if (variant && !products.some(item => item.region === '' || item.region === region)) return
     const token = randomUUID()
     await checks.insertOne({ _id:'nickname:' + token, provider:'melo', account, variant, region,
       nickname:result.username.trim().slice(0,80), expires:new Date(Date.now()+900000) })

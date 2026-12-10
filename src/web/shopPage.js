@@ -41,6 +41,19 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
       ${items.map(pack => `<label class="diamond-option">${panel.phone && pack.sellable ? `<input type="radio" name="pack" value="${escape(pack.code)}:${pack.price}" aria-label="${escape(group + ' · ' + pack.name)}" required>` : ''}
         <span class="diamond-card"><strong>${escape(pack.name)}</strong><b>${pack.price == null ? '—' : 'Rp' + amount.format(pack.price)}</b>${pack.sellable ? '' : '<small>Checkout belum tersedia</small>'}</span></label>`).join('')}
     </div></section>`).join('')}</fieldset>` : ''
+  const homeAccount = panel.homeAccount
+  const homeCheck = `<section class="section account-check"><h2>Cek region Mobile Legends</h2>
+    ${homeAccount ? `<p><strong>${escape(homeAccount.nickname)}</strong> · ${escape(homeAccount.account)}</p>
+      <p>Region akun · ${escape(/^[A-Z]{2}$/.test(homeAccount.region || '') ? new Intl.DisplayNames(['id'], {type:'region', fallback:'code'}).of(homeAccount.region) : 'Belum tersedia')}</p>
+      <a class="back" href="/shop?tab=game&amp;q=Mobile%20Legends">Lihat varian Mobile Legends →</a>` : ''}
+    ${panel.nicknameEnabled ? `<form method="post" action="/shop/nickname">
+      <input type="hidden" name="variant" value="">
+      <div class="account-fields">
+        <label>User ID<input name="userId" inputmode="numeric" pattern="[0-9]{1,20}" required></label>
+        <label>Server ID<input name="serverId" inputmode="numeric" pattern="[0-9]{1,12}" required></label>
+      </div><button>Cek region akun</button>
+    </form>` : '<p>Cek akun belum tersedia.</p>'}
+  </section>`
   const accountCheck = isMl ? `<section class="account-check">
     ${panel.verifiedAccount ? `<p><strong>${escape(panel.verifiedAccount.nickname)}</strong> · ${escape(panel.verifiedAccount.account)}${panel.verifiedAccount.region ? ' · ' + escape(panel.verifiedAccount.region) : ''}</p>` : ''}
     ${panel.nicknameEnabled ? `<form method="post" action="/shop/nickname">
@@ -137,6 +150,7 @@ ${accountCheck}
 ${isMl && !panel.verifiedAccount ? '' : !packs.length ? (isMl ? diamondGrid : '<p>Paket belum tersedia.</p>') : isMl && !packs.some(pack => pack.sellable) ? diamondGrid : isMl && !panel.phone ? `${diamondGrid}<a class="back" href="/shop?tab=profil&notice=ml_login">Masuk untuk bayar dengan saldo →</a>` : `<form class="checkout" method="post" action="/shop/order"><input type="hidden" name="game" value="${selected}">${isMl ? `<input type="hidden" name="variant" value="${escape(variant[0])}"><input type="hidden" name="checkoutId" value="${escape(panel.checkoutId)}">` : ''}${isMl ? diamondGrid : `<label>Nominal<select name="pack">${packs.map(value => `<option value="${value}">${amount.format(value)} ${escape(game.currency)}</option>`).join('')}</select></label>`}${isMl ? `<input type="hidden" name="account" value="${escape(panel.verifiedAccount.account)}">` : `<label>${tab === 'sosmed' ? 'Username akun' : 'ID pemain'}${selected === 'ml' ? ' dan server' : ''}<input name="account" required maxlength="64" placeholder="${selected === 'ml' ? 'Contoh: 123456 (9876)' : tab === 'sosmed' ? '@username' : 'ID akun game'}"></label>`}${panel.phone ? `<p>WhatsApp · +${escape(panel.phone)}</p>` : phoneField}${isMl ? (panel.mlSandbox ? '<button>Kirim pesanan uji Sandbox</button>' : '<button>Bayar dengan saldo</button>') : '<p>Admin akan mengonfirmasi harga dan ketersediaan lewat WhatsApp sebelum pembayaran.</p><button>Ajukan top-up</button>'}</form>`}`
 : `<form class="search" method="get" action="/shop" role="search"><input type="search" name="q" value="${escapedSearch}" aria-label="Cari game atau mata uang" placeholder="Cari game atau mata uang"><button>Cari</button></form>
 ${tab === 'game' ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="banner-carousel" aria-label="Banner toko" tabindex="0">${(panel.banners?.length ? panel.banners.map(id => '/shop/banner/' + encodeURIComponent(id)) : ['/shop/hero.webp']).map((src,i) => `<img class="hero-image" src="${src}" alt="Banner toko ${i + 1}">`).join('')}</section>
+${homeCheck}
 <section class="section" id="paket" aria-labelledby="sale-title"><div class="sale-head"><h2 id="sale-title"><span class="sale-bolt" aria-hidden="true">ϟ</span>Flash Sale</h2>${flashSales.length ? `<small>${flashSales.length} promo</small>` : ''}</div>
 ${saleCards ? `<div class="featured" tabindex="0" role="region" aria-label="Daftar Flash Sale">${saleCards}</div>` : '<p class="sale-empty">Belum ada Flash Sale aktif.</p>'}</section>`}
 <section id="game"><h2>${search ? 'Hasil pencarian' : tab === 'game' ? 'Semua game' : 'Game populer'}</h2>
