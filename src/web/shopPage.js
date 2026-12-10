@@ -89,6 +89,10 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
     const title = typeof order.pack === 'number' ? amount.format(order.pack) + ' Diamond' : order.pack
     const reference = typeof order._id === 'string' ? order._id.replace(/^ml:/,'').slice(0,12).toUpperCase() : String(order._id)
     const date = new Date(order.createdAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'})
+    if (order.provider === 'melo') return `<li class="receipt">
+      <div class="receipt-head"><span>${escape(date)} WIB</span><span class="receipt-status" data-state="${escape(order.status)}">${label}</span></div>
+      <strong>${escape(title)}</strong><small>${escape(order.nickname || order.account)} · ${order.meloSandbox?'Sandbox':order.refundedAmount?'Saldo dikembalikan':'Rp'+amount.format(order.paidAmount)}</small>
+      <a href="/shop/receipt?id=${encodeURIComponent(order._id)}">Lihat struk →</a></li>`
     return `<li class="receipt">
       <div class="receipt-head"><span>ML · ${escape(reference)}</span><span class="receipt-status" data-state="${escape(order.status)}">${label}</span></div>
       <strong>${escape(title)}</strong>
@@ -97,7 +101,7 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
       <dl><dt>Akun tujuan</dt><dd>${order.nickname ? escape(order.nickname) + ' · ' : ''}${escape(order.account)}</dd>
       <dt>Pembayaran</dt><dd>${order.meloSandbox ? 'Simulasi Sandbox' : 'Rp' + amount.format(order.paidAmount)}</dd>
       ${order.refundedAmount > 0 ? `<dt>Saldo dikembalikan</dt><dd>Rp${amount.format(order.refundedAmount)}</dd>` : ''}
-      <dt>Waktu pesan</dt><dd>${escape(date)} WIB</dd></dl>${order.provider === "melo" ? `<a class="back" href="/shop/receipt?id=${encodeURIComponent(order._id)}">Lihat struk →</a>` : ""}</li>`
+      <dt>Waktu pesan</dt><dd>${escape(date)} WIB</dd></dl></li>`
   }).join('')
 
   const phoneField = '<label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" placeholder="08… atau +62…" required maxlength="24"></label>'
@@ -192,7 +196,7 @@ dt{color:var(--muted)}dd{margin:0 0 12px;font-weight:700}
 .receipt-status{border-radius:20px;padding:4px 9px;background:#fff1dc;color:#78480e;white-space:nowrap}
 .receipt-status[data-state=done]{background:#e8f5eb;color:#235b37}
 .receipt-status[data-state=failed]{background:#fbe9e5;color:#8e3522}
-.receipt p{font-size:13px}
+.receipt>a{color:var(--orange);font-size:13px;font-weight:600}.receipt p{font-size:13px}
 .receipt dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:5px 0 0;padding-top:8px;border-top:1px solid var(--line);font-size:12px}
 .receipt dd{margin:0;text-align:right}
 .account-result{margin-top:10px;padding:9px 11px;border-radius:8px;background:#fff7ee;font-size:13px}

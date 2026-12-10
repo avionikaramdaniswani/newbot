@@ -31,6 +31,9 @@ const notices = {
   ordered: 'Permintaan top-up sudah masuk. Tunggu konfirmasi admin lewat WhatsApp.'
 }
 export function registerShopRoutes(app, listFlashSales, access, getCatalog = async () => games, banners, mlCheckout, settings) {
+  app.get('/shop/print-receipt.js', async (_,reply)=>reply.type('application/javascript').send(
+    "const printButton=document.getElementById('print');printButton.hidden=false;printButton.onclick=()=>window.print()"
+  ))
   app.get('/shop/account-check.js', async (_request, reply) => reply.type('application/javascript')
     .send(await readFile(new URL('./shopAccountCheck.js', import.meta.url))))
   app.get('/shop/hero.webp', async (_request, reply) => reply.type('image/webp')
@@ -128,7 +131,7 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
   const expired = reply => reply.redirect('/shop?tab=game&notice=ml_form',303)
   function render(reply,data,options) {
     return reply.header('Cache-Control','private, no-store').header('Referrer-Policy','same-origin')
-      .header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+      .header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
       .type('text/html').send(checkoutPage(data,options))
   }
   app.get('/shop/receipt',async (request,reply)=>{
