@@ -90,14 +90,24 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
 
   async function pay({ phone, pack, account, variant, checkoutId, quotedPrice, region, nickname }) {
     if (!phone) return 'ml_login'
-    if (typeof checkoutId !== 'string' || !/^[a-f0-9-]{36}$/.test(checkoutId)) return 'ml_unavailable'
+    if (typeof checkoutId !== 'string' || !/^[a-f0-9-]{36}$/.test(checkoutId)) return 'ml_form'
     const target = mobileLegendsTarget(account)
-    const product = (await catalog().catch(() => [])).find(item => item.code === pack && item.group === variant && item.sellable && item.visibility === 'show')
+    const items = await catalog().catch(() => null)
+    if (!items) return 'ml_catalog'
+    const product = items.find(item => item.code === pack && item.group === variant && item.sellable && item.visibility === 'show')
     const price = product?.price
     if (price && price !== Number(quotedPrice)) return 'ml_changed'
-    if (!price || !target || product.region && product.region !== region) return 'ml_unavailable'
+    if (!price) return 'ml_unavailable'
+    if (!target) return 'ml_nickname'
+    if (product.region && product.region !== region) return 'ml_region'
     const balance = await melo.balance().catch(() => null)
-    if (!balance || balance.is_sandbox_mode !== melo.sandbox || !(Number(balance.h2h_balance) >= product.cost)) return 'ml_unavailable'
+    if (typeof balance?.is_sandbox_mode !== 'boolean') return 'ml_provider'
+    if (balance.is_sandbox_mode !== melo.sandbox) return 'ml_mode'
+    if (!melo.sandbox) {
+      const funds = balance.h2h_balance
+      if (!['number','string'].includes(typeof funds) || !String(funds).trim() || !Number.isFinite(Number(funds))) return 'ml_provider'
+      if (Number(funds) < product.cost) return 'ml_funds'
+    }
     const alias = await aliases.findOne({ _id: phone + '@s.whatsapp.net' })
     if (!melo.sandbox && !alias?.lid) return 'ml_balance'
     const service = product.code
