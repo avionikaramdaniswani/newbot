@@ -112,6 +112,15 @@ export function registerWebRoutes({
   })
   const vip = createVipayment()
   const topupPage = '/?view=pesanan'
+  app.post('/admin/topup/melo', async (request, reply) => {
+    if (!requireAuth(request, reply)) return
+    const id = request.body?.id
+    if (typeof id !== 'string' || !/^ml:[a-f0-9]{64}$/.test(id)) return reply.code(400).send('ID pesanan tidak valid.')
+    const order = await shopOrders.findOne({ _id:id, provider:'melo', status:{ $in:['review','processing'] } })
+    if (!order) return reply.code(404).send('Pesanan Melo tidak ditemukan.')
+    const updated = await mlCheckout.refresh(id).catch(() => false)
+    return reply.redirect(topupPage + (updated ? '' : '&saved=melo_status'),303)
+  })
   app.post('/admin/topup/vipayment', async (request, reply) => {
     if (!requireAuth(request, reply)) return
     const { id, action } = request.body || {}
@@ -198,11 +207,11 @@ export function registerWebRoutes({
       result: await mlCheckout.catalog().then(items => ({ items })).catch(error => ({
         providerMessage: error.providerMessage,
         error: ({
-          vip_credentials: 'API ID atau API Key belum disetel di environment SeaBot.',
+          melo_credentials: 'API key atau secret Melo belum disetel di environment SeaBot.',
           vip_rejected: 'VIPayment menolak permintaan atau mengirim respons katalog yang tidak sesuai. Periksa API ID, API Key, status API, dan whitelist IP keluar server.'
-        })[error.message] || 'Server SeaBot gagal membaca respons katalog VIPayment. Periksa koneksi server dan coba muat ulang.'
+        })[error.message] || 'Server SeaBot gagal membaca katalog Melo. Periksa koneksi server dan coba muat ulang.'
       })),
-      pricing: await settings.findOne({ _id:'vip_ml_pricing' })
+      pricing: await settings.findOne({ _id:'melo_ml_pricing' })
     } : null
     const products = view === 'katalog' ? await loadCatalog(catalog) : {}
 

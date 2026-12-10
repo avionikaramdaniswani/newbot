@@ -10,14 +10,15 @@ function readCookie(request, name) {
   return (request.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(name + '='))?.slice(name.length + 1) || ''
 }
 const notices = {
+  ml_sandbox: 'Pesanan uji tercatat. Saldo SeaBot tidak dipotong. Lihat status di Profil.',
   ml_nickname: 'Akun belum terverifikasi. Periksa User ID dan Server ID atau coba lagi nanti.',
   ml_changed: 'Harga paket berubah. Periksa harga terbaru sebelum membayar.',
   ml_login: 'Masuk lewat WhatsApp untuk membayar dengan saldo.',
   ml_unavailable: 'Paket belum tersedia untuk pembayaran saldo.',
   ml_balance: 'Saldo tidak cukup atau profil belum terhubung. Cek saldo lewat .profile.',
   ml_existing: 'Permintaan ini sudah diterima. Cek status lewat Profil.',
-  ml_review: 'Saldo sudah dipotong. Admin akan mencocokkan transaksi dengan VIPayment.',
-  ml_processing: 'Pembayaran saldo berhasil. VIPayment sedang memproses pesanan.',
+  ml_review: 'Saldo sudah dipotong. Admin akan mencocokkan transaksi dengan Melo.',
+  ml_processing: 'Pembayaran saldo berhasil. Cek hasil pesanan di Profil.',
   sent: 'Kode dikirim ke WhatsApp. Berlaku 5 menit.',
   invalid: 'Kode salah atau kedaluwarsa. Coba lagi atau minta kode baru.',
   ordered: 'Permintaan top-up sudah masuk. Tunggu konfirmasi admin lewat WhatsApp.'
@@ -47,13 +48,14 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
         : []),
       variant: request.query.variant,
       nicknameEnabled: mlCheckout?.nicknameEnabled,
+      mlSandbox: mlCheckout?.sandbox,
       verifiedAccount: game === 'ml' && typeof request.query.variant === 'string'
         ? await mlCheckout?.verifiedAccount(readCookie(request,'shop_nickname'),request.query.variant) : null,
       packageCategory: request.query.packages,
       mlPackages: (!game || game === 'ml') && tab !== 'profil' && tab !== 'sosmed' && mlCheckout ? (await mlCheckout.catalog().catch(() => [])).filter(item => item.visibility === 'show') : [],
       checkoutId: game === 'ml' && mlCheckout?.checkoutId(),
       mlOrders: tab === 'profil' && phone && mlCheckout
-        ? await access.orders.find({ phone, paidWith:'saldo', game:'ml' }).sort({createdAt:-1}).limit(10).toArray() : [],
+        ? await access.orders.find({ phone, paidWith:{ $in:['saldo','sandbox'] }, game:'ml' }).sort({createdAt:-1}).limit(10).toArray() : [],
       banners: !game && !q && (!tab || tab === 'beranda') ? await banners?.list() : [],
       tab: ['game','sosmed','profil'].includes(tab) ? tab : 'beranda', phone,
       challenge: Boolean(readCookie(request, 'shop_challenge')),
@@ -124,9 +126,9 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
         return reply.redirect('/shop?game=ml&variant='+encodeURIComponent(String(variant || ''))+'&notice=ml_nickname',303)
       }
       const notice = mlCheckout ? await mlCheckout.pay({
-        phone: sessionPhone, pack: String(pack).split(':')[0], quotedPrice: String(pack).split(':')[1], account:verified.account, variant, checkoutId:request.body.checkoutId
+        phone: sessionPhone, pack: String(pack).split(':')[0], quotedPrice: String(pack).split(':')[1], account:verified.account, region:verified.region, variant, checkoutId:request.body.checkoutId
       }) : 'ml_unavailable'
-      const destination = ['ml_processing','ml_review','ml_existing','ml_login'].includes(notice) ? 'tab=profil'  : 'game=ml&variant=' + encodeURIComponent(String(request.body.variant || ''))
+      const destination = ['ml_sandbox','ml_processing','ml_review','ml_existing','ml_login'].includes(notice) ? 'tab=profil'  : 'game=ml&variant=' + encodeURIComponent(String(request.body.variant || ''))
       return reply.redirect('/shop?' + destination + '&notice=' + notice,303)
     }
     await access.orders.insertOne({ game, pack:Number(pack), account:account.trim(), phone, verified:Boolean(sessionPhone), createdAt:new Date(), status:'pending' })
