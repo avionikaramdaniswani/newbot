@@ -289,7 +289,7 @@ export function connectionPage({ status, image, code, view, activity, vip, vipCa
         <input type="hidden" name="margin" value="${vipCatalog.pricing?.margin ?? 0}">
         <div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="vipSelectAll" aria-label="Pilih semua hasil"></th><th>Paket</th><th>Status shop</th><th>Modal</th><th>Harga jual</th><th>Harga khusus (Rp)</th></tr></thead><tbody>
         ${items.map(item => `<tr data-vip-service="${escape((item.name+' '+item.code).toLowerCase())}"><td><input type="checkbox" data-vip-code="${escape(item.code)}" aria-label="Pilih ${escape(item.name)}"></td><td><strong>${escape(item.name)}</strong><div class="cell-sub">${escape(item.code)}</div></td><td><span class="vip-status" data-status="${escape(item.visibility || 'review')}">${({show:'Tampil',hide:'Disembunyikan',review:'Belum ditinjau'})[item.visibility] || 'Belum ditinjau'}</span></td>
-          <td>${item.cost == null ? '—' : 'Rp' + rupiah.format(item.cost)}</td><td><strong>${item.price == null ? '—' : 'Rp' + rupiah.format(item.price)}</strong></td>
+          <td>${item.cost == null ? '—' : 'Rp' + rupiah.format(item.cost)}</td><td><strong>${item.price == null ? '—' : 'Rp' + rupiah.format(item.price)}</strong>${item.checkoutReason ? `<div class="cell-sub">${escape(item.checkoutReason)}</div>` : ''}</td>
           <td><input aria-label="Harga khusus ${escape(item.code)}" type="number" min="1" name="price_${escape(item.code)}" placeholder="Ikuti margin" value="${vipCatalog.pricing?.custom?.find(entry => entry.code === item.code)?.price ?? ''}"></td></tr>`).join('')}
         </tbody></table></div><div class="panel-body vip-actions"><button class="btn btn-primary">Simpan harga khusus</button></div></form>`}
       </section>`

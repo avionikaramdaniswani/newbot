@@ -31,12 +31,11 @@ export function createMelo(env = process.env, fetcher = fetch) {
         const result = await request('/pricelists?' + params)
         if (!Array.isArray(result.data)) throw new Error('melo_rejected')
         for (const item of result.data) {
-          const fields = result.meta?.inquiry_forms?.[item.inquiry_form_key]?.fields
+          const fields = result.meta?.inquiry_forms?.[item.inquiry_form_key]?.fields ?? item.inquiry_fields?.fields
           items.push({
             code:item.sku_code, name:item.name, game:brand.name.trim(),
             price:item.price, status:item.status, region:regionFor(brand.name),
-            simple:Array.isArray(fields) && fields.some(f => f.key === 'customer_target_zone')
-              && fields.every(f => ['customer_target','customer_target_zone'].includes(f.key) && !f.options?.length)
+            simple:supportsPlayerAndZone(fields)
           })
         }
         if (!result.meta?.pagination?.has_more) break
@@ -63,10 +62,20 @@ export function createMelo(env = process.env, fetcher = fetch) {
 
 function regionFor(brand) {
   const value = brand.trim().replace(/^Mobile Legends(?::\s*Bang Bang)?\s*/i,'').replace(/[()]/g,'').trim().toLowerCase()
-  if (['','global'].includes(value)) return ''
+  if (['','global','ww'].includes(value)) return ''
   return ({
     indonesia:'ID',id:'ID', brazil:'BR',br:'BR', malaysia:'MY',my:'MY',
     singapore:'SG',sg:'SG', thailand:'TH',th:'TH', vietnam:'VN',vn:'VN',
     philippines:'PH',ph:'PH', turkey:'TR',tr:'TR', russia:'RU',ru:'RU'
   })[value] || null
+}
+
+function supportsPlayerAndZone(fields) {
+  if (!Array.isArray(fields) || fields.length !== 2) return false
+  const [player, zone] = fields
+  if (fields.some(field => field.options?.length || !['text','number','tel',undefined].includes(field.type))) return false
+  const playerField = /^(?:customer.?target|user.?id|player.?id|game.?id|account.?id|uid)$/i
+  const zoneField = /^(?:customer.?target.?zone|zone(?:.?id)?|server(?:.?id)?)$/i
+  return [player.key,player.name].some(value => playerField.test(value))
+    && [zone.key,zone.name].some(value => zoneField.test(value))
 }

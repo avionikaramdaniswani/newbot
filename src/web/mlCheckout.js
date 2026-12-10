@@ -36,7 +36,16 @@ export function createMlCheckout(client, db, env = process.env, melo = createMel
       const custom = config?.custom?.find(entry => entry.code === item.code)?.price
       const price = hasCost ? custom ?? cost + Math.ceil(cost * (config?.margin ?? 0) / 100) : null
       const visibilityStatus = (Object.hasOwn(visibility?.overrides || {}, item.code) ? visibility.overrides[item.code] : undefined) ?? (baseline.has(item.code) ? 'show' : 'review')
-      return [{ visibility:visibilityStatus, region:item.region, code:item.code, name:item.name, group:item.game, cost:hasCost ? cost : null, price, sellable:Boolean(config) && item.status === 'active' && item.simple && item.region !== null && hasCost && price >= cost && !needsOtherFlow }]
+      let checkoutReason = ''
+      if (!config) checkoutReason = 'Harga jual belum disimpan di admin'
+      else if (item.status !== 'active') checkoutReason = 'Stok Melo tidak tersedia'
+      else if (!hasCost || price < cost) checkoutReason = 'Harga jual atau modal perlu diperiksa'
+      else if (!item.simple || needsOtherFlow) checkoutReason = 'Form akun paket belum didukung'
+      else if (item.region === null) checkoutReason = 'Region paket belum didukung'
+      return [{
+        visibility:visibilityStatus, region:item.region, code:item.code, name:item.name,
+        group:item.game, cost:hasCost ? cost : null, price, sellable:!checkoutReason, checkoutReason
+      }]
     })
   }
 

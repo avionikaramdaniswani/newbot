@@ -49,7 +49,7 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
     ${packs.length ? '' : '<p>Belum ada paket di kategori ini.</p>'}
     ${groupVipPackages(packs).map(([group, items]) => `<section class="diamond-group"><div class="diamond-grid">
       ${items.map(pack => `<label class="diamond-option">${panel.phone && panel.verifiedAccount && pack.sellable ? `<input type="radio" name="pack" value="${escape(pack.code)}:${pack.price}" aria-label="${escape(group + ' · ' + pack.name)}" required>` : ''}
-        <span class="diamond-card"><span class="package-icon package-icon--${packageKind(pack.name)}" aria-hidden="true"></span><strong>${escape(pack.name)}</strong><b>${pack.price == null ? '—' : 'Rp' + amount.format(pack.price)}</b>${pack.sellable ? '' : '<small>Checkout belum tersedia</small>'}</span></label>`).join('')}
+        <span class="diamond-card"><span class="package-icon package-icon--${packageKind(pack.name)}" aria-hidden="true"></span><strong>${escape(pack.name)}</strong><b>${pack.price == null ? '—' : 'Rp' + amount.format(pack.price)}</b>${pack.sellable ? '' : `<small>${escape(pack.checkoutReason || 'Checkout belum tersedia')}</small>`}</span></label>`).join('')}
     </div></section>`).join('')}</fieldset>` : ''
   const homeAccount = panel.homeAccount
   const homeCheck = `<section class="section account-check"><h2>Cek region Mobile Legends</h2>
