@@ -24,6 +24,8 @@ const notices = {
   ordered: 'Permintaan top-up sudah masuk. Tunggu konfirmasi admin lewat WhatsApp.'
 }
 export function registerShopRoutes(app, listFlashSales, access, getCatalog = async () => games, banners, mlCheckout, settings) {
+  app.get('/shop/account-check.js', async (_request, reply) => reply.type('application/javascript')
+    .send(await readFile(new URL('./shopAccountCheck.js', import.meta.url))))
   app.get('/shop/hero.webp', async (_request, reply) => reply.type('image/webp')
     .send(await readFile(new URL('./shopHero.webp', import.meta.url))))
   app.get('/shop/banner/:id', async (request, reply) => {
@@ -47,6 +49,7 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
         ? (await settings.find({ _id: /^ml-image:/ }, { projection: { _id:1 } }).toArray()).map(image => '/shop/variant-image/' + image._id.slice(9))
         : []),
       variant: request.query.variant,
+      nicknameError: notice === 'ml_nickname',
       nicknameEnabled: mlCheckout?.nicknameEnabled,
       homeAccount: !game && !q && (!tab || tab === 'beranda')
         ? await mlCheckout?.verifiedAccount(readCookie(request,'shop_region'),'') : null,
@@ -65,7 +68,7 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
       notice: Object.hasOwn(notices, notice) ? notices[notice] : ''
     }
     return reply.header('Cache-Control', 'no-store').header('Referrer-Policy', 'same-origin')
-      .header('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+      .header('Content-Security-Policy', "default-src 'none'; img-src 'self'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
       .type('text/html').send(shopPage(game, q, panel.tab === 'beranda' && !game && !q ? await listFlashSales() : [], panel))
   })
   function post(path, handler) {
@@ -98,9 +101,9 @@ export function registerShopRoutes(app, listFlashSales, access, getCatalog = asy
     return reply.header('Set-Cookie',cookie('shop_session','',0)).redirect('/shop?tab=profil',303)
   })
   post('nickname', async (request, reply) => {
-    const { userId, serverId, variant } = request.body || {}
+    const { userId, serverId, variant, packages } = request.body || {}
     if (typeof variant !== 'string' || variant.length > 160) return reply.code(400).send('Varian tidak valid.')
-    const destination = variant ? '/shop?game=ml&variant=' + encodeURIComponent(variant) : '/shop?tab=beranda'
+    const destination = variant ? '/shop?game=ml&variant=' + encodeURIComponent(variant) + (['diamond','pass'].includes(packages) ? '&packages=' + packages : '') : '/shop?tab=beranda'
     const cookieName = variant ? 'shop_nickname' : 'shop_region'
     if (!/^\d{1,20}$/.test(userId) || !/^\d{1,12}$/.test(serverId)
       || !await access.quota('nickname:'+request.ip,15,600000)) {

@@ -51,27 +51,25 @@ export function shopPage(selected, query, flashSales = [], panel = {}) {
       ${items.map(pack => `<label class="diamond-option">${panel.phone && panel.verifiedAccount && pack.sellable ? `<input type="radio" name="pack" value="${escape(pack.code)}:${pack.price}" aria-label="${escape(group + ' · ' + pack.name)}" required>` : ''}
         <span class="diamond-card"><span class="package-icon package-icon--${packageKind(pack.name)}" aria-hidden="true"></span><strong>${escape(pack.name)}</strong><b>${pack.price == null ? '—' : 'Rp' + amount.format(pack.price)}</b>${pack.sellable ? '' : `<small>${escape(pack.checkoutReason || 'Checkout belum tersedia')}</small>`}</span></label>`).join('')}
     </div></section>`).join('')}</fieldset>` : ''
-  const homeAccount = panel.homeAccount
-  const homeCheck = `<section class="section account-check"><h2>Cek region Mobile Legends</h2>
-    ${homeAccount ? `<p><strong>${escape(homeAccount.nickname)}</strong> · ${escape(homeAccount.account)}</p>
-      <p>Region akun · ${escape(/^[A-Z]{2}$/.test(homeAccount.region || '') ? new Intl.DisplayNames(['id'], {type:'region', fallback:'code'}).of(homeAccount.region) : 'Belum tersedia')}</p>
-      <a class="back" href="/shop?tab=game&amp;q=Mobile%20Legends">Lihat varian Mobile Legends →</a>` : ''}
-    ${panel.nicknameEnabled ? `<form method="post" action="/shop/nickname">
-      <input type="hidden" name="variant" value="">
+  function accountForm(variantName, account) {
+    const [, userId, serverId] = account?.account?.match(/^(\d+) \((\d+)\)$/) || []
+    const region = /^[A-Z]{2}$/.test(account?.region || '')
+      ? new Intl.DisplayNames(['id'], {type:'region'}).of(account.region) : 'Belum tersedia'
+    return `${panel.nicknameEnabled ? `<form data-account-check method="post" action="/shop/nickname">
+      <input type="hidden" name="variant" value="${escape(variantName)}">
       <div class="account-fields">
-        <label>User ID<input name="userId" inputmode="numeric" pattern="[0-9]{1,20}" required></label>
-        <label>Server ID<input name="serverId" inputmode="numeric" pattern="[0-9]{1,12}" required></label>
-      </div><button>Cek region akun</button>
-    </form>` : '<p>Cek akun belum tersedia.</p>'}
-  </section>`
-  const accountCheck = isMl ? `<section class="account-check">
-    ${panel.verifiedAccount ? `<p><strong>${escape(panel.verifiedAccount.nickname)}</strong> · ${escape(panel.verifiedAccount.account)}${panel.verifiedAccount.region ? ' · ' + escape(panel.verifiedAccount.region) : ''}</p>` : ''}
-    ${panel.nicknameEnabled ? `<form method="post" action="/shop/nickname">
-      <input type="hidden" name="variant" value="${escape(variant[0])}">
-      <div class="account-fields"><label>User ID<input name="userId" inputmode="numeric" pattern="[0-9]{1,20}" required></label>
-      <label>Server ID<input name="serverId" inputmode="numeric" pattern="[0-9]{1,12}" required></label></div>
-      <button>${panel.verifiedAccount ? 'Cek akun lain' : 'Cek nickname'}</button></form>` : '<p>Cek nickname belum tersedia.</p>'}
-    </section>` : ''
+        <label>User ID<input name="userId" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" required value="${userId || ''}"></label>
+        <label>Server ID<input name="serverId" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required value="${serverId || ''}"></label>
+      </div><noscript><button>Cek akun</button></noscript></form>` : ''}
+      <div class="account-result" data-account-result role="status">
+        ${account ? `<p><strong>${escape(account.nickname)}</strong></p><p>Region akun · ${escape(region)}</p>
+          ${variantName ? '' : '<a class="back" href="/shop?tab=game&amp;q=Mobile%20Legends">Lihat varian Mobile Legends →</a>'}`
+          : panel.notice && panel.nicknameError ? `<p>${escape(panel.notice)}</p>`
+          : `<p>${panel.nicknameEnabled ? 'Cek otomatis setelah kedua kolom diisi.' : 'Cek akun belum tersedia.'}</p>`}
+      </div>`
+  }
+  const homeCheck = `<section class="section account-check"><h2>Cek region Mobile Legends</h2>${accountForm('',panel.homeAccount)}</section>`
+  const accountCheck = isMl ? `<section class="account-check">${accountForm(variant[0],panel.verifiedAccount)}</section>` : ''
   const orderStatuses = {
     queued: ['Menunggu dikirim','Pembayaran tercatat. SeaBot akan mengirim pesanan ke Melo.'],
     processing: ['Diproses','Melo sedang mengirim top-up ke akun tujuan.'],
@@ -190,14 +188,16 @@ dt{color:var(--muted)}dd{margin:0 0 12px;font-weight:700}
 .receipt p{font-size:13px}
 .receipt dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:5px 0 0;padding-top:8px;border-top:1px solid var(--line);font-size:12px}
 .receipt dd{margin:0;text-align:right}
+.account-result{margin-top:10px;padding:9px 11px;border-radius:8px;background:#fff7ee;font-size:13px}
 </style></head>
 <body><header><div><a href="/shop"><span class="brand" aria-hidden="true">S</span>SeaBot Shop</a></div></header>
 <main>
-${panel.notice ? `<p class="empty" role="status">${escape(panel.notice)}</p>` : ''}
+${panel.notice && !panel.nicknameError ? `<p class="empty" role="status">${escape(panel.notice)}</p>` : ''}
 ${tab === 'profil' ? profileView : tab === 'sosmed' && !game ? `<h1>Sosmed</h1><div class="grid">${cards(Object.entries(catalog).filter(([,item]) => item.category === 'sosmed')) || '<p>Belum ada layanan sosmed.</p>'}</div>` : game ? `<a class="back" href="/shop?tab=${tab}">← Katalog</a>
 <section class="hero"><div class="hero-copy"><h1>${escape(isMl ? variant[0] : game.name)}</h1><p>${isMl ? 'Bayar dengan saldo SeaBot.' : 'Pilih nominal untuk mengajukan top-up ke admin.'}</p></div><div class="art ${selected}" aria-hidden="true"><strong>${escape(game.mark)}</strong></div></section>
 ${accountCheck}
-${isMl && !panel.verifiedAccount ? diamondGrid : !packs.length ? (isMl ? diamondGrid : '<p>Paket belum tersedia.</p>') : isMl && !packs.some(pack => pack.sellable) ? diamondGrid : isMl && !panel.phone ? `${diamondGrid}<a class="back" href="/shop?tab=profil&notice=ml_login">Masuk untuk bayar dengan saldo →</a>` : `<form class="checkout" method="post" action="/shop/order"><input type="hidden" name="game" value="${selected}">${isMl ? `<input type="hidden" name="variant" value="${escape(variant[0])}"><input type="hidden" name="checkoutId" value="${escape(panel.checkoutId)}">` : ''}${isMl ? diamondGrid : `<label>Nominal<select name="pack">${packs.map(value => `<option value="${value}">${amount.format(value)} ${escape(game.currency)}</option>`).join('')}</select></label>`}${isMl ? `<input type="hidden" name="account" value="${escape(panel.verifiedAccount.account)}">` : `<label>${tab === 'sosmed' ? 'Username akun' : 'ID pemain'}${selected === 'ml' ? ' dan server' : ''}<input name="account" required maxlength="64" placeholder="${selected === 'ml' ? 'Contoh: 123456 (9876)' : tab === 'sosmed' ? '@username' : 'ID akun game'}"></label>`}${panel.phone ? `<p>WhatsApp · +${escape(panel.phone)}</p>` : phoneField}${isMl ? (panel.mlSandbox ? '<button>Kirim pesanan uji Sandbox</button>' : '<button>Bayar dengan saldo</button>') : '<p>Admin akan mengonfirmasi harga dan ketersediaan lewat WhatsApp sebelum pembayaran.</p><button>Ajukan top-up</button>'}</form>`}`
+<div data-checkout-content>
+${isMl && !panel.verifiedAccount ? diamondGrid : !packs.length ? (isMl ? diamondGrid : '<p>Paket belum tersedia.</p>') : isMl && !packs.some(pack => pack.sellable) ? diamondGrid : isMl && !panel.phone ? `${diamondGrid}<a class="back" href="/shop?tab=profil&notice=ml_login">Masuk untuk bayar dengan saldo →</a>` : `<form class="checkout" method="post" action="/shop/order"><input type="hidden" name="game" value="${selected}">${isMl ? `<input type="hidden" name="variant" value="${escape(variant[0])}"><input type="hidden" name="checkoutId" value="${escape(panel.checkoutId)}">` : ''}${isMl ? diamondGrid : `<label>Nominal<select name="pack">${packs.map(value => `<option value="${value}">${amount.format(value)} ${escape(game.currency)}</option>`).join('')}</select></label>`}${isMl ? `<input type="hidden" name="account" value="${escape(panel.verifiedAccount.account)}">` : `<label>${tab === 'sosmed' ? 'Username akun' : 'ID pemain'}${selected === 'ml' ? ' dan server' : ''}<input name="account" required maxlength="64" placeholder="${selected === 'ml' ? 'Contoh: 123456 (9876)' : tab === 'sosmed' ? '@username' : 'ID akun game'}"></label>`}${panel.phone ? `<p>WhatsApp · +${escape(panel.phone)}</p>` : phoneField}${isMl ? (panel.mlSandbox ? '<button>Kirim pesanan uji Sandbox</button>' : '<button>Bayar dengan saldo</button>') : '<p>Admin akan mengonfirmasi harga dan ketersediaan lewat WhatsApp sebelum pembayaran.</p><button>Ajukan top-up</button>'}</form>`}</div>`
 : `<form class="search" method="get" action="/shop" role="search"><input type="search" name="q" value="${escapedSearch}" aria-label="Cari game atau mata uang" placeholder="Cari game atau mata uang"><button>Cari</button></form>
 ${tab === 'game' ? '<a class="back" href="/shop">← Semua game</a>' : `<section class="banner-carousel" aria-label="Banner toko" tabindex="0">${(panel.banners?.length ? panel.banners.map(id => '/shop/banner/' + encodeURIComponent(id)) : ['/shop/hero.webp']).map((src,i) => `<img class="hero-image" src="${src}" alt="Banner toko ${i + 1}">`).join('')}</section>
 ${homeCheck}
@@ -210,5 +210,5 @@ ${saleCards ? `<div class="featured" tabindex="0" role="region" aria-label="Daft
     ['game','Game','M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z'],
     ['sosmed','Sosmed','M3 4h18v13H9l-6 4z M7 9h10 M7 13h6'],
     ['profil','Profil','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0']
-  ].map(([key,label,path]) => `<a href="${key === 'beranda' ? '/shop' : '/shop?tab='+key}" ${tab === key ? 'aria-current="page"' : ''}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg><span>${label}</span></a>`).join('')}</nav></body></html>`
+  ].map(([key,label,path]) => `<a href="${key === 'beranda' ? '/shop' : '/shop?tab='+key}" ${tab === key ? 'aria-current="page"' : ''}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg><span>${label}</span></a>`).join('')}</nav><script src="/shop/account-check.js" defer></script></body></html>`
 }
