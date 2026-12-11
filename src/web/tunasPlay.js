@@ -91,7 +91,7 @@ function render() {
       <small>${counts[i]?plant.rarity+' · ×'+counts[i]:'—'}</small></div>
     </article>`).join('')}</div></section>` :
   `<section class="opening-stage ${revealed?'has-result':''}">
-    <span class="scene-ribbon">Seri 1 · Tunas Kecil</span><button class="scene-goal" data-tab="album" aria-label="Lihat progres koleksi">${total}/${plants.length}</button><div class="series"><b>Rumah Kaca Cerah</b><span>Seri Tunas Kecil · ${total}/${plants.length} dikoleksi</span><progress max="${plants.length}" value="${total}" aria-label="Progres koleksi"></progress></div>
+    <span class="scene-ribbon">Seri 1 · Tunas Kecil</span><button class="scene-goal" data-tab="album" aria-label="Lihat progres koleksi"><small>Koleksi</small>${total}/${plants.length}</button><div class="series"><b>Rumah Kaca Cerah</b><span>Seri Tunas Kecil · ${total}/${plants.length} dikoleksi</span><progress max="${plants.length}" value="${total}" aria-label="Progres koleksi"></progress></div>
     ${revealed ? `<div class="reveal" role="status">${art(revealed,'hero-art')}
       <span class="rarity ${revealed.color}">${revealed.rarity}</span><h1>${revealed.name}</h1>
       <p>${result.isNew?'Baru di koleksi':'Koleksi · ×'+counts[result.index]}</p></div>` :
@@ -103,7 +103,8 @@ function render() {
     </div>
       </div></div>`}
     ${revealed?'':'<button class="illustrated-album" data-tab="album">Lihat koleksi</button>'}
-    <button class="primary" data-open ${opening?'disabled':''}>${opening?'Membuka…':revealed?'Buka lagi':'Buka 1 Kotak · Gratis'}</button>
+    ${revealed?'':'<small class="open-caption">Pembukaan gratis</small>'}
+    <button class="primary" data-open ${opening?'disabled':''}>${opening?'Membuka…':revealed?'Buka lagi':'Buka 1 Kotak'}</button>
   </section>`}
   <nav class="game-nav" aria-label="Menu Tunas Kecil">
     ${[['box','⌂','Rumah Kaca'],['album','❧','Kebunku'],['profile','◉','Profil']].map(([id,icon,label])=>`<button data-tab="${id}" ${tab===id?'aria-current="page"':''} ${opening?'disabled':''}><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}
