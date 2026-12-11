@@ -9,17 +9,17 @@ export const shopItems = {
 
 export function createShop({ getPublicUrl }) {
   return {
-    async open(socket, message, active, garden = false) {
+    async open(socket, message, active, blindBox = false) {
       const chat = message.key.remoteJid
       const reply = text => active() && socket.sendMessage(chat, { text }, { quoted: message })
       const base = URL.canParse(getPublicUrl()) ? new URL(getPublicUrl()) : null
       if (base?.protocol !== 'https:') return reply('Alamat web SeaBot belum diatur oleh admin SeaBot.')
-      const url = new URL(garden ? '/garden?v=6' : '/shop', base)
+      const url = new URL(blindBox ? '/blindbox' : '/shop', base)
       if (!active()) return
-      const text = garden ? '*Kebun Benteng* · Jaga kebun bersama tanamanmu.' : '*SeaBot Shop* · Lihat katalog top-up game.'
+      const text = blindBox ? '*Tunas Kecil* · Buka blind box tanaman.' : '*SeaBot Shop* · Lihat katalog top-up game.'
       try {
-        await socket.sendMessage(chat, { text, footer: garden ? 'SeaBot Arcade' : 'SeaBot Shop', nativeFlow: [
-          { text: garden ? 'Main Kebun Benteng' : 'Buka Shop', url: url.href, useWebview: true }
+        await socket.sendMessage(chat, { text, footer: blindBox ? 'SeaBot Arcade' : 'SeaBot Shop', nativeFlow: [
+          { text: blindBox ? 'Buka Tunas Kecil' : 'Buka Shop', url: url.href, useWebview: true }
         ] }, { quoted: message })
       } catch {
         await reply(text + '\n' + url.href)

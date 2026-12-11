@@ -1,0 +1,37 @@
+:root{color:#2e2442;background:#f5edff;font:15px/1.45 system-ui,sans-serif;--ink:#2e2442;--purple:#663baa}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 50% 14%,#fff4df,transparent 55%),linear-gradient(#f0e5ff,#faf7ff)}
+main{max-width:480px;margin:auto;padding:0 18px max(22px,env(safe-area-inset-bottom))}
+header{height:64px;display:flex;align-items:center;justify-content:space-between;letter-spacing:-.025em}
+header a{font-size:21px;font-weight:850;text-decoration:none;color:inherit}header span{font-size:12px;color:#655477}
+button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:3px solid var(--purple);outline-offset:4px}
+button:disabled{cursor:default}
+nav{display:grid;grid-template-columns:1fr 1fr;background:#e9dafa;border-radius:17px;padding:4px;gap:5px;margin-bottom:16px}
+nav button{padding:10px 6px;border-radius:13px;background:none;font-size:14px;font-weight:750}
+nav button[aria-current]{background:#fff;box-shadow:0 1px 4px #69478e26}
+nav span{font-size:11px;margin-left:3px;color:#684884}
+.opening-stage{min-height:min(510px,calc(100dvh - 144px));display:flex;flex-direction:column;justify-content:center;gap:18px;align-items:center;text-align:center;border:1px solid #fff;border-radius:30px;padding:22px 15px;background:radial-gradient(ellipse at 50% 35%,#fff8df 0,#f9e8ff 57%,#e7d6ff 100%);box-shadow:0 14px 32px #62408d16}
+h1,p{margin:0}h1{font-weight:850;font-size:clamp(23px,7vw,34px);letter-spacing:-.04em;line-height:1.12}
+p{margin-top:7px;color:#635373;font-size:14px}
+.gift{position:relative;margin:30px auto 26px;width:128px;height:100px;border-radius:15px 15px 22px 22px;background:linear-gradient(90deg,#a46ce4 0 41%,#ffe3a0 42% 58%,#ae83ea 59%);box-shadow:inset 0 -9px #7647bd52,0 15px 0 -8px #9d77c68a,0 22px 16px #77509b50;transform:rotate(-7deg)}
+.gift i{position:absolute;inset:-13px -7px auto;height:30px;border-radius:13px;background:linear-gradient(90deg,#c09af4 0 43%,#ffedaf 44% 57%,#c5a1f4 58%);box-shadow:0 4px #8750c2}
+.gift b{position:absolute;inset:32px auto auto 42px;width:44px;height:44px;border-radius:50%;background:#fff4c7;color:#8153be;font-size:26px;box-shadow:0 3px #ddb967;display:grid;place-items:center}
+.gift.shaking{animation:shake .18s alternate 3}
+@keyframes shake{from{transform:rotate(-13deg) translateY(-5px)}to{transform:rotate(10deg)}}
+.primary{background:linear-gradient(#8551cf,#6d3db5);color:white;font-weight:800;border-radius:15px;padding:12px 24px;min-height:47px;box-shadow:0 4px #4e3080}
+.primary:active{transform:translateY(2px);box-shadow:0 2px #4e3080}.primary:disabled{opacity:.7}
+.reveal{width:100%;animation:pop .32s both}
+@keyframes pop{from{opacity:.2;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+.plant-art{background-image:url('/blindbox/art.webp');background-size:300% 200%;aspect-ratio:1;background-repeat:no-repeat;border-radius:15px}
+.mint{background-position:0 0}.sun{background-position:50% 0}.pink{background-position:100% 0}
+.lilac{background-position:0 100%}.sky{background-position:50% 100%}.moon{background-position:100% 100%}
+.hero-art{width:min(54vw,210px);margin:0 auto 10px;border:3px solid #fff;box-shadow:0 8px 18px #71558738;border-radius:25px}
+.rarity{display:inline-block;color:#59397d;background:#fff3da;padding:4px 11px;border-radius:20px;font-size:11px;font-weight:800;margin-bottom:6px}
+.album h1{margin:12px 0 15px;font-size:26px}
+.album-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.collection-card{border:1px solid #fff;background:#fffafb;border-radius:18px;padding:6px;overflow:hidden}
+.collection-card>div:last-child{padding:8px 4px 4px}.collection-card strong,.collection-card small{display:block}
+.collection-card strong{font-size:13px}.collection-card small{color:#674d77;font-size:11px}
+.locked-art{display:grid;place-items:center;aspect-ratio:1;border-radius:15px;background:#eadef4;color:#806596;font-size:35px;font-weight:800}
+.storage-warning{padding:8px;margin-bottom:10px;background:#fff2cf;border-radius:9px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
