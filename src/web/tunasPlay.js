@@ -111,6 +111,32 @@ function render() {
   </nav>`
 }
 
+const parcelArt = `<svg viewBox="0 0 280 320" aria-hidden="true" class="parcel-art">
+  <defs>
+    <radialGradient id="box-glow"><stop stop-color="#fffde0"/><stop offset=".55" stop-color="#ffe090" stop-opacity=".85"/><stop offset="1" stop-color="#ffe090" stop-opacity="0"/></radialGradient>
+    <linearGradient id="box-front" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff0cb"/><stop offset="1" stop-color="#e2af77"/></linearGradient>
+  </defs>
+  <ellipse cx="137" cy="267" rx="79" ry="11" fill="#be9564" opacity=".22"/>
+  <g class="parcel-body" stroke="#8d6742" stroke-width="2.2" stroke-linejoin="round">
+    <path fill="url(#box-front)" d="M57 170l78-17 84 16-2 74-79 24-79-25z"/>
+    <path fill="#deb181" d="M138 193l81-24-2 74-79 24z"/>
+    <path fill="#99b572" d="M89 178l19 5v74l-19-6z M174 183l17-5v73l-17 5z"/>
+    <path fill="#926543" d="M57 170l77-22 85 21-81 24z"/>
+    <ellipse class="gift-glow" cx="137" cy="157" rx="112" ry="86" fill="url(#box-glow)" stroke="none"/>
+    <g class="parcel-lid">
+      <path fill="#efc796" d="M53 156l82-22 88 21-1 18-84 25-84-25z"/>
+      <path fill="#ffe4b5" d="M53 156l82-22 88 21-85 26z"/>
+      <path fill="#a7bc7c" d="M84 147l18-5 89 22v17l-18 6v-18z M80 164l80-24 19 5-79 25v16l-19-5z"/>
+      <g class="parcel-bow" fill="#a6c47d" stroke="#657b4d">
+        <path d="M136 151c-32 0-57-13-49-28 11-18 41 3 49 28z M139 150c7-26 34-48 46-32 10 17-14 34-46 32z"/>
+        <path d="M94 128q13 1 36 20m48-25q-20 4-34 24" fill="none"/>
+        <ellipse cx="137" cy="149" rx="9" ry="7" fill="#89ac64"/>
+      </g>
+    </g>
+  </g>
+  <g class="box-sparks" fill="#fff7bc" stroke="#dfad54"><path d="m77 110 3 10 8 3-8 3-3 10-3-10-8-3 8-3z M196 86l3 8 7 3-7 2-3 9-2-9-7-2 7-3z"/><circle cx="159" cy="92" r="3"/><circle cx="96" cy="86" r="2"/></g>
+</svg>`
+
 function choosePlant() {
   let roll = Math.random()*plants.reduce((sum,plant) => sum+plant.weight,0)
   return plants.findIndex(plant => (roll-=plant.weight)<0)
@@ -143,7 +169,7 @@ app.addEventListener('click',event => {
     const dialog=document.createElement('dialog')
     dialog.className='box-cinema'
     dialog.setAttribute('aria-label','Buka blind box')
-    dialog.innerHTML='<button class="parcel-frame" aria-label="Ketuk untuk buka kotak"><span>Ketuk untuk buka</span></button>'
+    dialog.innerHTML=`<button class="parcel-frame" aria-label="Ketuk untuk buka kotak">${parcelArt}<span>Ketuk untuk buka</span></button>`
     document.body.append(dialog)
     dialog.showModal()
     let timer
@@ -161,8 +187,7 @@ app.addEventListener('click',event => {
       frame.querySelector('span').hidden=true
       const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
       timer=setTimeout(()=>{
-        frame.classList.add('burst')
-        timer=setTimeout(()=>{
+
           const index=choosePlant()
           const isNew=counts[index]===0
           counts[index]++
@@ -175,8 +200,7 @@ app.addEventListener('click',event => {
           done.addEventListener('click',()=>dialog.close())
           done.focus()
           timer=setTimeout(()=>dialog.close(),3500)
-        },reduced?0:730)
-      },reduced?0:680)
+      },reduced?0:1650)
     },{once:true})
   }
 })

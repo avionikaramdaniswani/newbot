@@ -219,3 +219,21 @@ header{margin-bottom:8px}
 @keyframes parcel-hop{50%{transform:translateY(-2%) rotate(-2deg) scale(1.06)}}
 @keyframes parcel-light{from{filter:brightness(1.5)}}
 @media(prefers-reduced-motion:reduce){.parcel-frame.unwrap,.parcel-frame.burst{animation:none}}
+.parcel-frame{overflow:hidden;background:linear-gradient(177deg,#fff7e5 66%,#efd3ab 66.4%,#e7c093);padding:0}
+.parcel-art{display:block;width:100%;height:100%}
+.parcel-body,.parcel-lid,.parcel-bow,.box-sparks,.gift-glow{transform-box:fill-box;transform-origin:center}
+.parcel-frame.unwrap{animation:none}
+.gift-glow,.box-sparks{opacity:0}
+.unwrap .parcel-body{animation:box-bounce .85s ease-in-out both}
+.unwrap .parcel-lid{animation:lid-lift 1.25s .29s cubic-bezier(.22,.72,.25,1) both}
+.unwrap .parcel-bow{animation:bow-flex .5s ease-in-out both}
+.unwrap .gift-glow{animation:gift-light .85s .54s ease-out both}
+.unwrap .box-sparks{animation:sparks-rise 1s .6s ease-out both}
+.plant-prize .hero-art{animation:prize-appear .45s ease-out both}
+@keyframes box-bounce{20%{transform:translateY(3px) scale(1.03,.96)}50%{transform:translateY(-14px) rotate(-2deg)}76%{transform:translateY(1px) scale(1.02,.98)}}
+@keyframes lid-lift{0%{transform:none}35%{transform:translate(-5px,-38px) rotate(-9deg)}100%{transform:translate(16px,-89px) rotate(17deg)}}
+@keyframes bow-flex{45%{transform:scale(1.12,.84)}75%{transform:scale(.93,1.09)}}
+@keyframes gift-light{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1.12)}}
+@keyframes sparks-rise{from{opacity:0;transform:translateY(48px) scale(.65)}35%{opacity:1}to{opacity:.7;transform:translateY(-9px) scale(1.1)}}
+@keyframes prize-appear{from{opacity:0;transform:translateY(14px) scale(.9)}}
+@media(prefers-reduced-motion:reduce){.unwrap .parcel-body,.unwrap .parcel-lid,.unwrap .parcel-bow,.unwrap .gift-glow,.unwrap .box-sparks,.plant-prize .hero-art{animation:none}}
