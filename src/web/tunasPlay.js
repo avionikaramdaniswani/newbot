@@ -139,21 +139,45 @@ app.addEventListener('click',event => {
     render()
   }
   if (button.hasAttribute('data-open')) {
-    result=null
     opening=true
-    render()
-    const delay=matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1150
-    setTimeout(()=>{
-      const index=choosePlant()
-      result={index,isNew:counts[index]===0}
-      counts[index]++
-      profile.coins+=5
-      if (result.isNew) profile.clover++
-      save()
+    const dialog=document.createElement('dialog')
+    dialog.className='box-cinema'
+    dialog.setAttribute('aria-label','Buka blind box')
+    dialog.innerHTML='<button class="parcel-frame" aria-label="Ketuk untuk buka kotak"><span>Ketuk untuk buka</span></button>'
+    document.body.append(dialog)
+    dialog.showModal()
+    let timer
+    dialog.addEventListener('close',()=>{
+      clearTimeout(timer)
+      dialog.remove()
       opening=false
       render()
       app.querySelector('[data-open]')?.focus()
-    },delay)
+    },{once:true})
+    const frame=dialog.querySelector('.parcel-frame')
+    frame.addEventListener('click',()=>{
+      frame.disabled=true
+      frame.classList.add('unwrap')
+      frame.querySelector('span').hidden=true
+      const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+      timer=setTimeout(()=>{
+        frame.classList.add('burst')
+        timer=setTimeout(()=>{
+          const index=choosePlant()
+          const isNew=counts[index]===0
+          counts[index]++
+          profile.coins+=5
+          if (isNew) profile.clover++
+          save()
+          const plant=plants[index]
+          dialog.innerHTML=`<section class="plant-prize" role="status"><small>${isNew?'Baru di kebunmu':'Koleksi ×'+counts[index]}</small>${art(plant,'hero-art')}<h2>${plant.name}</h2><b>${plant.rarity}</b><p>+5 Koin${isNew?' · +1 Clover':''}</p><button>Kembali ke beranda</button></section>`
+          const done=dialog.querySelector('button')
+          done.addEventListener('click',()=>dialog.close())
+          done.focus()
+          timer=setTimeout(()=>dialog.close(),3500)
+        },reduced?0:730)
+      },reduced?0:680)
+    },{once:true})
   }
 })
 

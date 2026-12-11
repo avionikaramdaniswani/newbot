@@ -12,6 +12,7 @@ export function registerTunas(app) {
     '/blindbox/book.webp':['tunas-book.webp','image/webp'],
     '/blindbox/key.webp':['tunas-key.webp','image/webp'],
     '/blindbox/parcel.webp':['tunas-parcel.webp','image/webp'],
+    '/blindbox/unbox.webp':['tunas-unbox.webp','image/webp'],
     '/blindbox/art.webp':['tunas.webp','image/webp']
   }
   for(const [route,[file,type]] of Object.entries(files)) {
