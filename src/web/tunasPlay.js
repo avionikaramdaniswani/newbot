@@ -41,7 +41,12 @@ function render() {
     ${revealed ? `<div class="reveal" role="status">${art(revealed,'hero-art')}
       <span class="rarity ${revealed.color}">${revealed.rarity}</span><h1>${revealed.name}</h1>
       <p>${result.isNew?'Baru di koleksi':'Koleksi · ×'+counts[result.index]}</p></div>` :
-    `<div class="box-intro"><div class="gift ${opening?'shaking':''}" aria-hidden="true"><i></i><b>✿</b></div>
+    `<div class="box-intro"><div class="unboxing ${opening?'is-opening':''}" aria-hidden="true">
+      <div class="gift"><i></i><b>✿</b></div>
+      <div class="pouch pouch-left"><span>✿</span></div>
+      <div class="pouch pouch-right"><span>✿</span></div>
+      <div class="unbox-flash"></div>
+    </div>
       <h1>Blind box tanaman</h1><p>Temukan keenam tanaman kecil.</p></div>`}
     <button class="primary" data-open ${opening?'disabled':''}>${opening?'Membuka…':revealed?'Buka lagi':'Buka kotak gratis'}</button>
   </section>`}`
@@ -64,7 +69,7 @@ app.addEventListener('click',event => {
     result=null
     opening=true
     render()
-    const delay=matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 480
+    const delay=matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1150
     setTimeout(()=>{
       const index=choosePlant()
       result={index,isNew:counts[index]===0}
