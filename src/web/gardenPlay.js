@@ -3,6 +3,9 @@ import { plants, chapters, start, plant, move, launch, step } from './game.js'
 const app = document.querySelector('#app')
 const progressKey = 'seabot-garden-chapters-v1'
 let unlocked = 0
+let best = {}
+try { best = JSON.parse(localStorage.getItem('seabot-garden-stars-v1')) || {} } catch {}
+const stars = count => '★'.repeat(count)+'☆'.repeat(3-count)
 try { unlocked = Math.max(0,Math.min(chapters.length,Number(localStorage.getItem(progressKey)) || 0)) } catch {}
 let game, selection, timer
 let message = ''
@@ -11,7 +14,7 @@ let usingPortable = false
 const showRenderer = status => {
   document.querySelector('#renderer-status').textContent = status
 }
-const portable = status => import('./portable.js?v=5').then(({createPortableArena}) => {
+const portable = status => import('./portable.js?v=6').then(({createPortableArena}) => {
   if (arena && status === 'Memuat 3D…') return
   showRenderer(status)
   if (usingPortable) return
@@ -21,7 +24,7 @@ const portable = status => import('./portable.js?v=5').then(({createPortableAren
   if (game) draw()
 })
 const fallbackTimer = setTimeout(() => void portable('Memuat 3D…').catch(console.error),1800)
-import('./scene.js?v=5').then(({createGardenScene}) => {
+import('./scene.js?v=6').then(({createGardenScene}) => {
   clearTimeout(fallbackTimer)
   const nextArena = createGardenScene()
   arena?.mount(null)
@@ -47,11 +50,13 @@ function lobby() {
   arena?.mount(null)
   clearInterval(timer)
   game = selection = null
-  app.innerHTML = `<section class="hero"><span class="hero-art" aria-hidden="true">🌱</span><h1>Kebun Benteng</h1>
-    <p>Rakit barisan tanaman dan jaga gerbang sampai gelombang terakhir.</p></section>
-    <h2>Chapter</h2><div class="chapters">${chapters.map((chapter,i)=>`<button class="chapter" data-chapter="${i}" ${i>unlocked?'disabled':''}>
-      <span class="number">0${i+1}</span><span><strong>${chapter.name}</strong><small>${chapter.desc}</small></span>
-      <span>${i<unlocked?'✓':i===unlocked?'→':'Terkunci'}</span></button>`).join('')}</div>`
+  app.innerHTML = `<section class="campaign"><div class="campaign-heading"><small>KAMPANYE SOLO</small><h1>Kebun Benteng</h1></div>
+    <div class="map" aria-label="Peta chapter"><div class="trail" aria-hidden="true"></div>
+    ${chapters.map((chapter,i)=>`<button class="map-node node-${i}" data-chapter="${i}" ${i>unlocked?'disabled':''} aria-label="Chapter ${i+1} · ${chapter.name}">
+      <b>${i<unlocked?'✓':i+1}</b><strong>${chapter.name}</strong><small>${i>unlocked?'Terkunci':stars(best[i] || 0)}</small>
+    </button>`).join('')}</div>
+    <div class="chapter-note"><strong>${chapters[Math.min(unlocked,chapters.length-1)].name}</strong>
+    <p>${chapters[Math.min(unlocked,chapters.length-1)].desc}</p></div></section>`
 }
 
 function draw() {
@@ -61,8 +66,8 @@ function draw() {
   const battle = phase === 'battle'
   const ended = phase === 'won' || phase === 'lost'
   app.innerHTML = `<div class="match-title"><button class="back" data-action="lobby" aria-label="Kembali ke chapter">‹</button><h1>${level.name}</h1><button class="back" data-action="fullscreen" aria-label="Layar penuh">⛶</button></div>
-    <div class="stats"><span>Gerbang <b>${health}/6</b></span><span>Koin <b>${coins}</b></span>
-    <span>Gelombang <b>${Math.min(wave+1,level.waves.length)}/${level.waves.length}</b></span></div>
+    <div class="combat-hud"><div class="stats"><span>Gerbang <b>${health}/6</b></span><span>Koin <b>${coins}</b></span>
+    <span>Gelombang <b>${Math.min(wave+1,level.waves.length)}/${level.waves.length}</b></span></div><progress class="wave-progress" max="${level.waves.length}" value="${wave}" aria-label="Gelombang selesai"></progress></div>
     <div class="field"><div class="lanes">${level.waves[Math.min(wave,level.waves.length-1)].map((hp,i)=>{
       const enemy = battle ? enemies[i] : null
       const visible = enemy ? enemy.hp > 0 && enemy.position < 100 : hp > 0 && !ended
@@ -70,10 +75,10 @@ function draw() {
         <progress value="${enemy?.position ?? 0}" max="100" aria-label="Jarak musuh ke gerbang"></progress>`:''}</div>`
     }).join('')}</div><div class="board">${board.map((unit,i)=>`<button class="tile ${selection?.index===i?'selected':''}" data-tile="${i}" ${battle||ended?'disabled':''} aria-label="Petak ${i+1}${unit?', '+plants[unit.kind].name+' tingkat '+unit.rank:', kosong'}">
     ${unit?`<span>${plants[unit.kind].icon}</span><small>Tk. ${unit.rank}</small>`:'+'}</button>`).join('')}</div></div>
-    <div class="match-controls">${ended?`<section class="result"><h2>${phase==='won'?'Kebun selamat':'Gerbang jebol'}</h2>
+    <div class="match-controls">${ended?`<section class="result"><h2>${phase==='won'?'Kebun selamat':'Gerbang jebol'}</h2>${phase==='won'?`<p class="earned-stars" aria-label="${best[chapter]} bintang">${stars(best[chapter])}</p>`:''}
       <button class="primary" data-action="${phase==='won'&&chapter+1<chapters.length?'next':'retry'}">${phase==='won'&&chapter+1<chapters.length?'Chapter berikutnya':'Main lagi'}</button></section>`:
     `<div class="plants" aria-label="Pilih tanaman">${Object.entries(plants).map(([id,spec])=>`<button data-plant="${id}" class="${selection?.kind===id?'selected':''}" ${battle?'disabled':''}>
-      <span>${spec.icon}</span><strong>${spec.name}</strong><small>${spec.cost} koin</small></button>`).join('')}</div>
+      <span class="plant-emblem ${id}" aria-hidden="true"></span><strong>${spec.name}</strong><small>${spec.cost} koin</small></button>`).join('')}</div>
       <p class="hint" role="status">${battle?'Tanaman sedang bertahan.':message || 'Tap kartu lalu petak. Gabungkan tanaman sejenis dan setingkat.'}</p>
       <button class="primary" data-action="launch" ${battle?'disabled':''}>${battle?'Gelombang berjalan…':'Mulai gelombang'}</button>`}</div>`
   arena?.mount(app.querySelector('.field'),game,selection)
@@ -136,6 +141,9 @@ app.addEventListener('click', event => {
         step(game)
         if (game.phase !== 'battle') clearInterval(timer)
         if (game.phase === 'won') {
+          const score = 1 + Number(game.health >= 5) + Number(game.board.some(unit=>unit?.rank===3))
+          best[game.chapter] = Math.max(best[game.chapter] || 0,score)
+          try { localStorage.setItem('seabot-garden-stars-v1',JSON.stringify(best)) } catch {}
           unlocked = Math.max(unlocked,game.chapter+1)
           try { localStorage.setItem(progressKey,String(unlocked)) } catch {}
         }

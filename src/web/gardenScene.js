@@ -3,11 +3,11 @@ import * as THREE from './three.module.js'
 export function createGardenScene() {
   const renderer = new THREE.WebGLRenderer({antialias:true,alpha:false})
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
-  renderer.setClearColor(0x142f2a)
+  renderer.setClearColor(0x302519)
   renderer.domElement.setAttribute('aria-hidden','true')
   const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-5.1,5.1,4.1,-4.1,.1,80)
-  camera.position.set(0,10,10)
+  camera.position.set(0,13,10)
   camera.lookAt(0,0,0)
   camera.updateMatrixWorld()
   scene.add(new THREE.HemisphereLight(0xfff4d8,0x62785f,2.5))
@@ -28,7 +28,7 @@ export function createGardenScene() {
   }
   const ground = new THREE.Group()
   scene.add(ground)
-  piece(ground,box,0x6f9b53,[0,-.52,0],[8.2,.8,8.2])
+  piece(ground,box,0x786443,[0,-.52,0],[8.2,.8,8.2])
   for (let lane=0;lane<3;lane++) {
     const x = (lane-1)*2.35
     piece(ground,box,0x87704d,[x,-.1,-1.82],[2.04,.16,4.2])
@@ -37,7 +37,7 @@ export function createGardenScene() {
     }
     piece(ground,box,0x634c37,[x,.15,-3.8],[1.85,.4,.24])
     for (let row=0;row<3;row++) {
-      piece(ground,box,(row+lane)%2?0x8aaa56:0x98b769,[x,-.03,.48+row*1.03],[1.95,.24,.92])
+      piece(ground,box,(row+lane)%2?0x9a7951:0xa7895c,[x,-.03,.48+row*1.03],[1.95,.24,.92])
     }
   }
   for (const x of [-3.65,3.65]) {
@@ -46,11 +46,17 @@ export function createGardenScene() {
       piece(ground,sphere,0x759c51,[x-.12,.49,z+.08],[.25,.28,.27])
     }
   }
-  piece(ground,box,0x81543e,[0,.13,3.61],[6.6,.55,.34])
+  piece(ground,box,0x826f56,[0,.13,3.61],[6.6,.55,.34])
   for (const x of [-3.25,-1.08,1.08,3.25]) piece(ground,box,0xd3a56d,[x,.42,3.61],[.22,.98,.25])
 
   const actors = new THREE.Group()
   scene.add(actors)
+  for (const x of [-3.63,3.63]) {
+    for (const z of [-3.2,3.15]) {
+      piece(ground,box,0x6e5036,[x,.35,z],[.28,.92,.28])
+      piece(ground,sphere,0xffb740,[x,.89,z],[.18,.26,.18])
+    }
+  }
   const tilePosition = index => [(index%3-1)*2.35,.11,.48+Math.floor(index/3)*1.03]
   let enemyActors = []
   let shots = []
