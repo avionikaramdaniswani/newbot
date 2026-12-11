@@ -1,0 +1,22 @@
+:root{font-family:system-ui,sans-serif;color:#173d31;background:#f2f4e9;line-height:1.45}
+*{box-sizing:border-box}body{margin:0}main{max-width:520px;margin:auto;padding:0 18px 36px}
+header{height:62px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dbe2d2;margin-bottom:18px;font-size:13px}
+header a{font-weight:750;color:inherit;text-decoration:none}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,7vw,36px);letter-spacing:-.04em}h2{font-size:17px;margin:18px 0 9px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid #d1dbc8;background:#fffdf3;border-radius:13px;min-height:44px}
+button:disabled{cursor:default}button:focus-visible{outline:2px solid #416d2b;outline-offset:2px}
+.hero{position:relative;overflow:hidden;background:#173d31;color:#fffdf2;border-radius:23px;padding:28px 24px;min-height:165px}
+.hero p{max-width:24ch;color:#dce8c9}.hero-art{position:absolute;right:15px;bottom:8px;font-size:clamp(45px,16vw,90px);opacity:.5;pointer-events:none}
+.chapters{display:grid;gap:10px}.chapter{display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:10px;text-align:left;padding:13px}
+.chapter small{display:block;color:#466054}.chapter:disabled{opacity:.6}.number{background:#e5ebd8;padding:7px;border-radius:8px;text-align:center;font-weight:700}
+.back{padding:5px 12px;margin-bottom:10px}.stats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;margin:9px 0 12px}
+.field{padding:10px;background:#dfe9cb;border:1px solid #c5d3b4;border-radius:18px}
+.lanes,.board,.plants{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.lane{background:#f0e4cc;border-radius:10px;min-height:68px;text-align:center;padding:4px;margin-bottom:8px}
+.lane span,.tile span,.plants span{display:block;font-size:24px}.lane small{display:block;font-size:11px}
+progress{width:80%;height:7px;display:block;margin:3px auto;accent-color:#984526}
+.tile{height:52px;background:#f6f8e9;border-color:#bacba7}.tile small{display:block;font-size:10px}
+.plants button{padding:6px}.plants small,.plants strong{display:block}.plants small,.hint{font-size:12px}
+.selected{outline:2px solid #42672a;background:#e0efc5}.hint{min-height:38px;margin:9px 0;color:#405846}
+.primary{width:100%;background:#214d3b;color:#fff;padding:10px;font-weight:750;border:0}.primary:disabled{opacity:.65}
+.result{margin-top:16px;background:#fffdf3;border-radius:15px;padding:12px}.result h2{margin:0 0 10px}

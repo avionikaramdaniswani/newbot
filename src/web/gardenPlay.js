@@ -1,0 +1,97 @@
+import { plants, chapters, start, plant, move, launch, step } from './game.js'
+
+const app = document.querySelector('#app')
+const progressKey = 'seabot-garden-chapters-v1'
+let unlocked = 0
+try { unlocked = Math.max(0,Math.min(chapters.length,Number(localStorage.getItem(progressKey)) || 0)) } catch {}
+let game, selection, timer
+let message = ''
+
+function lobby() {
+  clearInterval(timer)
+  game = selection = null
+  app.innerHTML = `<section class="hero"><span class="hero-art" aria-hidden="true">🌱</span><h1>Kebun Benteng</h1>
+    <p>Rakit barisan tanaman dan jaga gerbang sampai gelombang terakhir.</p></section>
+    <h2>Chapter</h2><div class="chapters">${chapters.map((chapter,i)=>`<button class="chapter" data-chapter="${i}" ${i>unlocked?'disabled':''}>
+      <span class="number">0${i+1}</span><span><strong>${chapter.name}</strong><small>${chapter.desc}</small></span>
+      <span>${i<unlocked?'✓':i===unlocked?'→':'Terkunci'}</span></button>`).join('')}</div>`
+}
+
+function draw() {
+  const {phase,chapter,wave,health,coins,board,enemies} = game
+  const level = chapters[chapter]
+  const battle = phase === 'battle'
+  const ended = phase === 'won' || phase === 'lost'
+  app.innerHTML = `<button class="back" data-action="lobby">← Chapter</button>
+    <h1>${level.name}</h1>
+    <div class="stats"><span>Gerbang <b>${health}/6</b></span><span>Koin <b>${coins}</b></span>
+    <span>Gelombang <b>${Math.min(wave+1,level.waves.length)}/${level.waves.length}</b></span></div>
+    <div class="field"><div class="lanes">${level.waves[Math.min(wave,level.waves.length-1)].map((hp,i)=>{
+      const enemy = battle ? enemies[i] : null
+      const visible = enemy ? enemy.hp > 0 && enemy.position < 100 : hp > 0 && !ended
+      return `<div class="lane">${visible?`<span aria-label="Musuh jalur ${i+1}">${hp>=34?'🪲':'🐛'}</span><small>${Math.max(0,enemy?.hp ?? hp)} HP</small>
+        <progress value="${enemy?.position ?? 0}" max="100" aria-label="Jarak musuh ke gerbang"></progress>`:''}</div>`
+    }).join('')}</div><div class="board">${board.map((unit,i)=>`<button class="tile ${selection?.index===i?'selected':''}" data-tile="${i}" ${battle||ended?'disabled':''} aria-label="Petak ${i+1}${unit?', '+plants[unit.kind].name+' tingkat '+unit.rank:', kosong'}">
+    ${unit?`<span>${plants[unit.kind].icon}</span><small>Tk. ${unit.rank}</small>`:'+'}</button>`).join('')}</div></div>
+    ${ended?`<section class="result"><h2>${phase==='won'?'Kebun selamat':'Gerbang jebol'}</h2>
+      <button class="primary" data-action="${phase==='won'&&chapter+1<chapters.length?'next':'retry'}">${phase==='won'&&chapter+1<chapters.length?'Chapter berikutnya':'Main lagi'}</button></section>`:
+    `<h2>Tanaman</h2><div class="plants">${Object.entries(plants).map(([id,spec])=>`<button data-plant="${id}" class="${selection?.kind===id?'selected':''}" ${battle?'disabled':''}>
+      <span>${spec.icon}</span><strong>${spec.name}</strong><small>${spec.cost} koin</small></button>`).join('')}</div>
+      <p class="hint" role="status">${battle?'Tanaman sedang bertahan.':message || 'Pilih tanaman lalu tap petak. Pilih dua tanaman sejenis dan setingkat untuk merge.'}</p>
+      <button class="primary" data-action="launch" ${battle?'disabled':''}>${battle?'Gelombang berjalan…':'Mulai gelombang'}</button>`}`
+}
+
+function openChapter(chapter) {
+  clearInterval(timer)
+  game = start(chapter)
+  message = ''
+  selection = null
+  draw()
+}
+
+app.addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (!button || button.disabled) return
+  const {chapter,action,tile,plant:kind} = button.dataset
+  if (chapter !== undefined) {
+    const id = Number(chapter)
+    if (id <= unlocked && chapters[id]) openChapter(id)
+    return
+  }
+  if (!game) return
+  if (action === 'lobby') return lobby()
+  if (action === 'retry') return openChapter(game.chapter)
+  if (action === 'next') return openChapter(game.chapter+1)
+  message = ''
+  if (kind) {
+    selection = {kind}
+    message = plants[kind].role
+  }
+  if (tile !== undefined) {
+    const index = Number(tile)
+    if (selection?.kind) {
+      if (plant(game,index,selection.kind)) selection = null
+      else message = 'Periksa koin, jenis tanaman, atau tingkat tanaman di petak itu.'
+    } else if (selection?.index !== undefined) {
+      move(game,selection.index,index)
+      selection = null
+    } else if (game.board[index]) selection = {index}
+  }
+  if (action === 'launch') {
+    if (!launch(game)) message = 'Tanam minimal satu tanaman dulu.'
+    else {
+      selection = null
+      timer = setInterval(() => {
+        step(game)
+        if (game.phase !== 'battle') clearInterval(timer)
+        if (game.phase === 'won') {
+          unlocked = Math.max(unlocked,game.chapter+1)
+          try { localStorage.setItem(progressKey,String(unlocked)) } catch {}
+        }
+        draw()
+      },650)
+    }
+  }
+  draw()
+})
+lobby()

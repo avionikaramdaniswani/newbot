@@ -91,9 +91,9 @@ export function attachBotHandlers({
 
         const body = message.message
         const text = body?.imageMessage?.caption ?? body?.videoMessage?.caption ?? body?.conversation ?? body?.extendedTextMessage?.text
-        if (text?.trim().toLowerCase() === '.shop') {
+        if (['.shop','.kebun'].includes(text?.trim().toLowerCase())) {
           if (markSeen('shop:' + JSON.stringify([key.remoteJid, key.id]))) {
-            shop.open(sock, message, active).catch(() => log.warn('Gagal membuka Shop'))
+            shop.open(sock, message, active, text.trim().toLowerCase() === '.kebun').catch(() => log.warn('Gagal membuka Shop'))
           }
           continue
         }

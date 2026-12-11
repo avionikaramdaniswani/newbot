@@ -1,3 +1,4 @@
+import { registerGarden } from './web/gardenRoutes.js'
 import Fastify from 'fastify'
 import pino from 'pino'
 import { registerWebRoutes } from './web/routes.js'
@@ -69,6 +70,7 @@ await shopAccess.init()
 const banners = shopBanners(settings)
 const mlCheckout = createMlCheckout(mongo, db)
 mlCheckout.startStatusWorker(app)
+registerGarden(app)
 registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog), banners, mlCheckout, settings)
 registerWebRoutes({
   app,
