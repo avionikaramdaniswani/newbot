@@ -8,28 +8,37 @@ let game, selection, timer
 let message = ''
 let arena
 let usingPortable = false
-const portable = () => import('./portable.js?v=3').then(({createPortableArena}) => {
+const showRenderer = status => {
+  document.querySelector('#renderer-status').textContent = status
+}
+const portable = status => import('./portable.js?v=4').then(({createPortableArena}) => {
+  if (arena && status === 'Memuat 3D…') return
+  showRenderer(status)
   if (usingPortable) return
   arena?.mount(null)
   arena = createPortableArena()
   usingPortable = true
   if (game) draw()
 })
-const fallbackTimer = setTimeout(() => void portable().catch(console.error),1800)
-import('./scene.js?v=3').then(({createGardenScene}) => {
+const fallbackTimer = setTimeout(() => void portable('Memuat 3D…').catch(console.error),1800)
+import('./scene.js?v=4').then(({createGardenScene}) => {
   clearTimeout(fallbackTimer)
-  if (usingPortable) return
-  arena = createGardenScene()
+  const nextArena = createGardenScene()
+  arena?.mount(null)
+  arena = nextArena
+  usingPortable = false
+  showRenderer('3D · WebGL 2')
   if (game) draw()
 }).catch(error => {
   clearTimeout(fallbackTimer)
   console.warn('WebGL arena unavailable',error)
-  return portable()
+  const reason = /context|WebGL/i.test(error.message) ? 'WebGL 2 gagal aktif' : 'File 3D gagal dimuat'
+  return portable(reason)
 }).catch(console.error)
 
 document.addEventListener('webglcontextlost',event => {
   event.preventDefault()
-  void portable().catch(console.error)
+  void portable('Koneksi GPU terputus').catch(console.error)
 },true)
 
 
