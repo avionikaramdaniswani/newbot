@@ -11,7 +11,7 @@ let usingPortable = false
 const showRenderer = status => {
   document.querySelector('#renderer-status').textContent = status
 }
-const portable = status => import('./portable.js?v=4').then(({createPortableArena}) => {
+const portable = status => import('./portable.js?v=5').then(({createPortableArena}) => {
   if (arena && status === 'Memuat 3D…') return
   showRenderer(status)
   if (usingPortable) return
@@ -21,7 +21,7 @@ const portable = status => import('./portable.js?v=4').then(({createPortableAren
   if (game) draw()
 })
 const fallbackTimer = setTimeout(() => void portable('Memuat 3D…').catch(console.error),1800)
-import('./scene.js?v=4').then(({createGardenScene}) => {
+import('./scene.js?v=5').then(({createGardenScene}) => {
   clearTimeout(fallbackTimer)
   const nextArena = createGardenScene()
   arena?.mount(null)
@@ -43,6 +43,7 @@ document.addEventListener('webglcontextlost',event => {
 
 
 function lobby() {
+  document.body.classList.remove('playing')
   arena?.mount(null)
   clearInterval(timer)
   game = selection = null
@@ -54,12 +55,12 @@ function lobby() {
 }
 
 function draw() {
+  document.body.classList.add('playing')
   const {phase,chapter,wave,health,coins,board,enemies} = game
   const level = chapters[chapter]
   const battle = phase === 'battle'
   const ended = phase === 'won' || phase === 'lost'
-  app.innerHTML = `<button class="back" data-action="lobby">← Chapter</button>
-    <h1>${level.name}</h1>
+  app.innerHTML = `<div class="match-title"><button class="back" data-action="lobby" aria-label="Kembali ke chapter">‹</button><h1>${level.name}</h1><button class="back" data-action="fullscreen" aria-label="Layar penuh">⛶</button></div>
     <div class="stats"><span>Gerbang <b>${health}/6</b></span><span>Koin <b>${coins}</b></span>
     <span>Gelombang <b>${Math.min(wave+1,level.waves.length)}/${level.waves.length}</b></span></div>
     <div class="field"><div class="lanes">${level.waves[Math.min(wave,level.waves.length-1)].map((hp,i)=>{
@@ -69,12 +70,12 @@ function draw() {
         <progress value="${enemy?.position ?? 0}" max="100" aria-label="Jarak musuh ke gerbang"></progress>`:''}</div>`
     }).join('')}</div><div class="board">${board.map((unit,i)=>`<button class="tile ${selection?.index===i?'selected':''}" data-tile="${i}" ${battle||ended?'disabled':''} aria-label="Petak ${i+1}${unit?', '+plants[unit.kind].name+' tingkat '+unit.rank:', kosong'}">
     ${unit?`<span>${plants[unit.kind].icon}</span><small>Tk. ${unit.rank}</small>`:'+'}</button>`).join('')}</div></div>
-    ${ended?`<section class="result"><h2>${phase==='won'?'Kebun selamat':'Gerbang jebol'}</h2>
+    <div class="match-controls">${ended?`<section class="result"><h2>${phase==='won'?'Kebun selamat':'Gerbang jebol'}</h2>
       <button class="primary" data-action="${phase==='won'&&chapter+1<chapters.length?'next':'retry'}">${phase==='won'&&chapter+1<chapters.length?'Chapter berikutnya':'Main lagi'}</button></section>`:
-    `<h2>Tanaman</h2><div class="plants">${Object.entries(plants).map(([id,spec])=>`<button data-plant="${id}" class="${selection?.kind===id?'selected':''}" ${battle?'disabled':''}>
+    `<div class="plants" aria-label="Pilih tanaman">${Object.entries(plants).map(([id,spec])=>`<button data-plant="${id}" class="${selection?.kind===id?'selected':''}" ${battle?'disabled':''}>
       <span>${spec.icon}</span><strong>${spec.name}</strong><small>${spec.cost} koin</small></button>`).join('')}</div>
-      <p class="hint" role="status">${battle?'Tanaman sedang bertahan.':message || 'Pilih tanaman lalu tap petak. Pilih dua tanaman sejenis dan setingkat untuk merge.'}</p>
-      <button class="primary" data-action="launch" ${battle?'disabled':''}>${battle?'Gelombang berjalan…':'Mulai gelombang'}</button>`}`
+      <p class="hint" role="status">${battle?'Tanaman sedang bertahan.':message || 'Tap kartu lalu petak. Gabungkan tanaman sejenis dan setingkat.'}</p>
+      <button class="primary" data-action="launch" ${battle?'disabled':''}>${battle?'Gelombang berjalan…':'Mulai gelombang'}</button>`}</div>`
   arena?.mount(app.querySelector('.field'),game,selection)
 }
 
@@ -97,6 +98,19 @@ app.addEventListener('click', event => {
   }
   if (!game) return
   if (action === 'lobby') return lobby()
+  if (action === 'fullscreen') {
+    if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {})
+    else if (document.documentElement.requestFullscreen) {
+      void document.documentElement.requestFullscreen().catch(() => {
+        message = 'Untuk menutup bilah WhatsApp, buka game di browser.'
+        draw()
+      })
+    } else {
+      message = 'Untuk menutup bilah WhatsApp, buka game di browser.'
+      draw()
+    }
+    return
+  }
   if (action === 'retry') return openChapter(game.chapter)
   if (action === 'next') return openChapter(game.chapter+1)
   message = ''

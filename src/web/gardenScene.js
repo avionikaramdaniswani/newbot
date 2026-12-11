@@ -3,11 +3,11 @@ import * as THREE from './three.module.js'
 export function createGardenScene() {
   const renderer = new THREE.WebGLRenderer({antialias:true,alpha:false})
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
-  renderer.setClearColor(0x213a32)
+  renderer.setClearColor(0x142f2a)
   renderer.domElement.setAttribute('aria-hidden','true')
   const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-5.1,5.1,4.1,-4.1,.1,80)
-  camera.position.set(0,12,10)
+  camera.position.set(0,10,10)
   camera.lookAt(0,0,0)
   camera.updateMatrixWorld()
   scene.add(new THREE.HemisphereLight(0xfff4d8,0x62785f,2.5))
@@ -31,7 +31,11 @@ export function createGardenScene() {
   piece(ground,box,0x6f9b53,[0,-.52,0],[8.2,.8,8.2])
   for (let lane=0;lane<3;lane++) {
     const x = (lane-1)*2.35
-    piece(ground,box,0xb89a68,[x,-.08,-1.82],[1.95,.16,4.2])
+    piece(ground,box,0x87704d,[x,-.1,-1.82],[2.04,.16,4.2])
+    for (let slab=0;slab<6;slab++) {
+      piece(ground,box,slab%2 ? 0xad8a5b : 0xb89663,[x,-.035,-3.51+slab*.65],[1.82,.13,.58])
+    }
+    piece(ground,box,0x634c37,[x,.15,-3.8],[1.85,.4,.24])
     for (let row=0;row<3;row++) {
       piece(ground,box,(row+lane)%2?0x8aaa56:0x98b769,[x,-.03,.48+row*1.03],[1.95,.24,.92])
     }
@@ -51,11 +55,26 @@ export function createGardenScene() {
   let enemyActors = []
   let shots = []
   let currentField
-  const resize = new ResizeObserver(() => {
+  function fit() {
     if (!currentField?.isConnected) return
     const width = currentField.clientWidth
-    renderer.setSize(width,currentField.clientHeight,false)
-  })
+    const height = currentField.clientHeight
+    if (!width || !height) return
+    const aspect = width/height
+    const halfWidth = Math.max(4.25,3.5*aspect)
+    camera.left = -halfWidth
+    camera.right = halfWidth
+    camera.top = halfWidth/aspect
+    camera.bottom = -camera.top
+    camera.updateProjectionMatrix()
+    renderer.setSize(width,height,false)
+    for (const button of currentField.querySelectorAll('[data-tile]')) {
+      const point = new THREE.Vector3(...tilePosition(Number(button.dataset.tile))).project(camera)
+      button.style.left = (point.x+1)*50+'%'
+      button.style.top = (1-point.y)*50+'%'
+    }
+  }
+  const resize = new ResizeObserver(fit)
   renderer.domElement.className = 'arena-canvas'
 
   function mount(field,state,selection) {
@@ -70,17 +89,14 @@ export function createGardenScene() {
       field.classList.add('arena-3d')
       field.prepend(renderer.domElement)
       resize.observe(field)
-      renderer.setSize(field.clientWidth,field.clientHeight,false)
+      fit()
     }
     actors.clear()
     shots = []
-    for (const button of field.querySelectorAll('[data-tile]')) {
-      const index = Number(button.dataset.tile)
+    for (let index=0;index<state.board.length;index++) {
       const [x,y,z] = tilePosition(index)
-      const point = new THREE.Vector3(x,y,z).project(camera)
-      button.style.left = (point.x+1)*50+'%'
-      button.style.top = (1-point.y)*50+'%'
       const unit = state.board[index]
+      if (unit) piece(actors,sphere,0x5e8244,[x,y+.035,z],[.42,.033,.28])
       if (selection?.index === index) piece(actors,box,0xffdf87,[x,y+.01,z],[1.91,.07,.89])
       if (!unit) continue
       for (let stem=0;stem<unit.rank;stem++) {

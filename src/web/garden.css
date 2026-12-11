@@ -30,3 +30,23 @@ progress{width:80%;height:7px;display:block;margin:3px auto;accent-color:#984526
 .arena-3d .lane{background:#173d31dd;color:#fff5d9;border-radius:9px;min-height:0;padding:3px}
 .arena-3d .lane:empty{visibility:hidden}
 .arena-3d .lane span,.arena-3d .lane progress{display:none}
+body.playing{background:#142f2a;color:#f4f7e7;overflow:hidden}
+.playing main{max-width:none;padding:0}
+.playing main>header{display:none}
+.playing #app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden;max-width:680px;margin:auto;background:#142f2a}
+.match-title{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;text-align:center;gap:8px;padding:7px 12px 0}
+.match-title h1{font-size:clamp(16px,4.9vw,22px)}
+.match-title .back{margin:0;background:#244638;color:#fff;border-color:#43634b;font-size:23px;padding:0;min-height:38px}
+.playing .stats{margin:0;padding:8px 12px;gap:5px;justify-content:space-around;font-size:clamp(10px,3.1vw,13px);color:#e3edcf}
+.playing .stats b{color:#ffd992}
+.playing .field{aspect-ratio:auto;border-radius:0;border-width:1px 0;min-height:0;box-shadow:none}
+.match-controls{padding:8px 12px max(8px,env(safe-area-inset-bottom));background:#1b392e;border-top:1px solid #557053}
+.match-controls .plants button{background:#29483a;color:#f4f7e7;border-color:#597152;border-radius:9px;padding:3px}
+.match-controls .plants button.selected{background:#4b6440;outline-color:#ffd07e}
+.match-controls .plants span{font-size:19px;line-height:1.15}
+.match-controls .plants strong,.match-controls .plants small{font-size:11px}
+.match-controls .hint{min-height:0;margin:5px 0;color:#d4e1c7;line-height:1.25;font-size:11px}
+.match-controls .primary{background:#ffcf79;color:#2c2a17;padding:6px;min-height:38px}
+.match-controls .result{background:#29483a;margin:0}
+.playing .arena-3d .lane{background:#173d31a8}
+@media(max-height:510px){.match-controls .hint{display:none}.match-controls .plants span{display:inline;margin-right:3px}.match-controls .plants strong{display:inline}.match-controls .primary{margin-top:4px}}
