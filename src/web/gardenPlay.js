@@ -7,10 +7,30 @@ try { unlocked = Math.max(0,Math.min(chapters.length,Number(localStorage.getItem
 let game, selection, timer
 let message = ''
 let arena
-import('./scene.js').then(({createGardenScene}) => {
+let usingPortable = false
+const portable = () => import('./portable.js?v=3').then(({createPortableArena}) => {
+  if (usingPortable) return
+  arena?.mount(null)
+  arena = createPortableArena()
+  usingPortable = true
+  if (game) draw()
+})
+const fallbackTimer = setTimeout(() => void portable().catch(console.error),1800)
+import('./scene.js?v=3').then(({createGardenScene}) => {
+  clearTimeout(fallbackTimer)
+  if (usingPortable) return
   arena = createGardenScene()
   if (game) draw()
-}).catch(() => {})
+}).catch(error => {
+  clearTimeout(fallbackTimer)
+  console.warn('WebGL arena unavailable',error)
+  return portable()
+}).catch(console.error)
+
+document.addEventListener('webglcontextlost',event => {
+  event.preventDefault()
+  void portable().catch(console.error)
+},true)
 
 
 function lobby() {
