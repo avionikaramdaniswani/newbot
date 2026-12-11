@@ -7,31 +7,82 @@ const plants = [
   {name:'Luna Mekar', color:'moon', rarity:'Langka', weight:5}
 ]
 const app = document.querySelector('#game')
-const storageKey = 'seabot-tunas-kecil-v1'
-let counts = plants.map(() => 0)
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey))
-  counts = plants.map((_,i) => Number.isSafeInteger(saved?.[i]) && saved[i] >= 0 ? saved[i] : 0)
-} catch {}
+const storageKey = 'seabot-tunas-kecil-v2'
+const avatars = ['🌱','🌻','🍓','🍄','🫐','🌙']
+const themes = {
+  lilac:{label:'Lilac',cost:0,currency:'coins'},
+  peach:{label:'Peach',cost:60,currency:'coins'},
+  meadow:{label:'Meadow',cost:3,currency:'clover'}
+}
+const normalizeCount = value => Number.isSafeInteger(value) && value >= 0 ? value : 0
+let stored = null
+let legacy = null
+try { stored = JSON.parse(localStorage.getItem(storageKey)) } catch {}
+if (!stored) {
+  try { legacy = JSON.parse(localStorage.getItem('seabot-tunas-kecil-v1')) } catch {}
+}
+const counts = plants.map((_,i)=>normalizeCount((stored?.counts ?? legacy)?.[i]))
+const profile = {
+  name: typeof stored?.name === 'string' && stored.name.trim() ? stored.name.trim().slice(0,20) : 'Penanam',
+  avatar: avatars.includes(stored?.avatar) ? stored.avatar : avatars[0],
+  coins: stored ? normalizeCount(stored.coins) : 30,
+  clover: stored ? normalizeCount(stored.clover) : counts.filter(Boolean).length,
+  owned: ['lilac',...Object.keys(themes).filter(theme=>theme!=='lilac' && stored?.owned?.includes?.(theme))],
+  theme: 'lilac'
+}
+if (profile.owned.includes(stored?.theme)) profile.theme=stored.theme
+const safe = value => String(value).replace(/[&<>"']/g,char=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+})[char])
+const number = new Intl.NumberFormat('id-ID')
+function save() {
+  try { localStorage.setItem(storageKey,JSON.stringify({...profile,counts})) }
+  catch { storageWarning=true }
+}
 
 let tab = 'box'
 let opening = false
 let result = null
 let storageWarning = false
+let feedback = ''
 
 function art(plant,extra='') {
   return `<div class="plant-art ${plant.color} ${extra}" role="img" aria-label="${plant.name}"></div>`
 }
 
+function profilePage(total) {
+  return `<section class="profile-page"><h1>Profil game</h1>
+  <form id="profile-form">
+    <label for="username">Username</label>
+    <input id="username" name="username" required maxlength="20" value="${safe(profile.name)}" autocomplete="off">
+    <fieldset><legend>Avatar</legend><div class="avatars">${avatars.map((avatar,i)=>`<label>
+      <input type="radio" name="avatar" value="${i}" ${profile.avatar===avatar?'checked':''}>
+      <span>${avatar}</span><span class="sr-only">Avatar ${i+1}</span></label>`).join('')}</div></fieldset>
+    <button class="primary">Simpan profil</button>
+  </form>
+  <div class="profile-stats"><div><b>${number.format(counts.reduce((sum,count)=>sum+count,0))}</b><span>Kotak dibuka</span></div>
+  <div><b>${total}/${plants.length}</b><span>Tanaman ditemukan</span></div></div>
+  <h2>Tema</h2><div class="theme-list">${Object.entries(themes).map(([id,theme])=>{
+    const owned=profile.owned.includes(id)
+    const active=profile.theme===id
+    const currency=theme.currency==='coins'?'Koin':'Clover'
+    return `<button data-theme="${id}" ${active || (!owned && profile[theme.currency]<theme.cost)?'disabled':''}>
+      <span class="theme-swatch ${id}"></span><b>${theme.label}</b><small>${active?'Dipakai':owned?'Pakai':theme.cost+' '+currency}</small>
+    </button>`
+  }).join('')}</div><p class="economy-note">+5 Koin per kotak · +1 Clover per tanaman baru</p>
+  <p class="profile-feedback" role="status">${feedback}</p></section>`
+}
+
 function render() {
   const total = counts.filter(Boolean).length
   const revealed = result !== null ? plants[result.index] : null
-  app.innerHTML = `<nav aria-label="Tunas Kecil">
-    <button data-tab="box" ${tab==='box'?'aria-current="page"':''} ${opening?'disabled':''}>Blind box</button>
-    <button data-tab="album" ${tab==='album'?'aria-current="page"':''} ${opening?'disabled':''}>Koleksi <span>${total}/${plants.length}</span></button>
-  </nav>
-  ${storageWarning ? '<p class="storage-warning">Browser ini tidak bisa menyimpan koleksi.</p>' : ''}
-  ${tab==='album' ? `<section class="album"><h1>Koleksi tanaman</h1><div class="album-grid">
+  document.body.dataset.theme=profile.theme
+  app.innerHTML = `<div class="game-hud"><button class="profile-shortcut" data-tab="profile" ${opening?'disabled':''}>
+    <span class="avatar" aria-hidden="true">${profile.avatar}</span><b>${safe(profile.name)}</b></button>
+    <div class="wallet"><span><i class="coin-icon" aria-hidden="true"></i><b>${number.format(profile.coins)}</b><small>Koin</small></span>
+    <span><i class="clover-icon" aria-hidden="true">✿</i><b>${number.format(profile.clover)}</b><small>Clover</small></span></div></div>
+  ${storageWarning ? '<p class="storage-warning">Browser ini tidak bisa menyimpan progres game.</p>' : ''}
+  ${tab==='profile' ? profilePage(total) : tab==='album' ? `<section class="album"><h1>Koleksi tanaman</h1><div class="album-grid">
     ${plants.map((plant,i)=>`<article class="collection-card ${counts[i]?'':'unknown'}">
       ${counts[i] ? art(plant) : '<div class="locked-art" aria-hidden="true">?</div>'}
       <div><strong>${counts[i]?plant.name:'Belum ditemukan'}</strong>
@@ -49,7 +100,10 @@ function render() {
     </div>
       <h1>Blind box tanaman</h1><p>Temukan keenam tanaman kecil.</p></div>`}
     <button class="primary" data-open ${opening?'disabled':''}>${opening?'Membuka…':revealed?'Buka lagi':'Buka kotak gratis'}</button>
-  </section>`}`
+  </section>`}
+  <nav class="game-nav" aria-label="Menu Tunas Kecil">
+    ${[['box','◈','Kotak'],['album','✿','Koleksi'],['profile','◉','Profil']].map(([id,icon,label])=>`<button data-tab="${id}" ${tab===id?'aria-current="page"':''} ${opening?'disabled':''}><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}
+  </nav>`
 }
 
 function choosePlant() {
@@ -61,9 +115,23 @@ app.addEventListener('click',event => {
   const button=event.target.closest('button')
   if (!button || opening) return
   if (button.dataset.tab) {
+    feedback=''
     tab=button.dataset.tab
     render()
     app.querySelector('[aria-current="page"]')?.focus()
+  }
+  const themeId=button.dataset.theme
+  if (Object.hasOwn(themes,themeId)) {
+    const theme=themes[themeId]
+    if (!profile.owned.includes(themeId)) {
+      if (profile[theme.currency]<theme.cost) return
+      profile[theme.currency]-=theme.cost
+      profile.owned.push(themeId)
+    }
+    profile.theme=themeId
+    save()
+    feedback='Tema dipakai.'
+    render()
   }
   if (button.hasAttribute('data-open')) {
     result=null
@@ -74,13 +142,32 @@ app.addEventListener('click',event => {
       const index=choosePlant()
       result={index,isNew:counts[index]===0}
       counts[index]++
-      try { localStorage.setItem(storageKey,JSON.stringify(counts)) }
-      catch { storageWarning=true }
+      profile.coins+=5
+      if (result.isNew) profile.clover++
+      save()
       opening=false
       render()
       app.querySelector('[data-open]')?.focus()
     },delay)
   }
+})
+
+app.addEventListener('submit',event=>{
+  if (event.target.id!=='profile-form') return
+  event.preventDefault()
+  const form=new FormData(event.target)
+  const name=String(form.get('username') ?? '').trim()
+  const avatar=avatars[Number(form.get('avatar'))]
+  if (!name || name.length>20 || !avatar) {
+    event.target.querySelector('[name="username"]').focus()
+    return
+  }
+  profile.name=name
+  profile.avatar=avatar
+  save()
+  feedback='Profil tersimpan.'
+  render()
+  app.querySelector('#username')?.focus()
 })
 
 render()
