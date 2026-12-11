@@ -20,3 +20,13 @@ progress{width:80%;height:7px;display:block;margin:3px auto;accent-color:#984526
 .selected{outline:2px solid #42672a;background:#e0efc5}.hint{min-height:38px;margin:9px 0;color:#405846}
 .primary{width:100%;background:#214d3b;color:#fff;padding:10px;font-weight:750;border:0}.primary:disabled{opacity:.65}
 .result{margin-top:16px;background:#fffdf3;border-radius:15px;padding:12px}.result h2{margin:0 0 10px}
+.arena-3d{position:relative;aspect-ratio:1.244;background:#213a32;overflow:hidden;padding:0;border-color:#31584a;box-shadow:0 12px 28px #223e3528}
+.arena-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.arena-3d .board{position:absolute;inset:0;pointer-events:none}
+.arena-3d .tile{position:absolute;transform:translate(-50%,-50%);width:18%;height:10%;min-height:0;pointer-events:auto;background:transparent;border:0;color:transparent;box-shadow:none}
+.arena-3d .tile:hover,.arena-3d .tile.selected{border:1px solid #ffe6ae}
+.arena-3d .tile span,.arena-3d .tile small{visibility:hidden}
+.arena-3d .lanes{position:absolute;inset:6px 12% auto;pointer-events:none}
+.arena-3d .lane{background:#173d31dd;color:#fff5d9;border-radius:9px;min-height:0;padding:3px}
+.arena-3d .lane:empty{visibility:hidden}
+.arena-3d .lane span,.arena-3d .lane progress{display:none}

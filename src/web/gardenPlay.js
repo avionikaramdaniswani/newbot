@@ -6,8 +6,15 @@ let unlocked = 0
 try { unlocked = Math.max(0,Math.min(chapters.length,Number(localStorage.getItem(progressKey)) || 0)) } catch {}
 let game, selection, timer
 let message = ''
+let arena
+import('./scene.js').then(({createGardenScene}) => {
+  arena = createGardenScene()
+  if (game) draw()
+}).catch(() => {})
+
 
 function lobby() {
+  arena?.mount(null)
   clearInterval(timer)
   game = selection = null
   app.innerHTML = `<section class="hero"><span class="hero-art" aria-hidden="true">🌱</span><h1>Kebun Benteng</h1>
@@ -39,6 +46,7 @@ function draw() {
       <span>${spec.icon}</span><strong>${spec.name}</strong><small>${spec.cost} koin</small></button>`).join('')}</div>
       <p class="hint" role="status">${battle?'Tanaman sedang bertahan.':message || 'Pilih tanaman lalu tap petak. Pilih dua tanaman sejenis dan setingkat untuk merge.'}</p>
       <button class="primary" data-action="launch" ${battle?'disabled':''}>${battle?'Gelombang berjalan…':'Mulai gelombang'}</button>`}`
+  arena?.mount(app.querySelector('.field'),game,selection)
 }
 
 function openChapter(chapter) {
