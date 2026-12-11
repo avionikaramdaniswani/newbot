@@ -5,6 +5,7 @@ export function registerTunas(app) {
     '/blindbox':['tunas.html','text/html; charset=utf-8'],
     '/blindbox/style.css':['tunas.css','text/css; charset=utf-8'],
     '/blindbox/play.js':['tunasPlay.js','application/javascript; charset=utf-8'],
+    '/blindbox/greenhouse.webp':['tunas-home.webp','image/webp'],
     '/blindbox/art.webp':['tunas.webp','image/webp']
   }
   for(const [route,[file,type]] of Object.entries(files)) {
