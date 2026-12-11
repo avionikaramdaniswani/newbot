@@ -156,3 +156,26 @@ header{margin-bottom:8px}
 .game-nav button[aria-current]{background:#f3deb3;color:#5c462e}
 .game-nav button span{color:#597a45}
 @media(max-height:600px){.greenhouse .unboxing{transform:translate(-50%,-50%) scale(.43)}}
+.sketch-home main{max-width:590px;padding-inline:0}
+.sketch-home header{display:none}
+.sketch-home #game{position:relative;container-type:inline-size;margin:auto;width:min(100%,calc((100dvh - 68px)*.902));aspect-ratio:864/958;background:url('/blindbox/stage.webp') center/100% 100% no-repeat;color:#50361e}
+.sketch-home .opening-stage,.sketch-home .game-hud,.sketch-home .box-intro{display:contents}
+.sketch-home .profile-shortcut,.sketch-home .wallet,.sketch-home .series,.sketch-home .illustrated-album,.sketch-home .opening-stage .primary{position:absolute;z-index:2;margin:0}
+.sketch-home .profile-shortcut{inset:2% auto auto 3%;width:28%;height:8%;padding-left:10%;border:0;background:none;box-shadow:none;font-size:3cqw}
+.sketch-home .profile-shortcut b{font-size:3.1cqw}
+.sketch-home .avatar{display:none}
+.sketch-home .wallet{right:3%;top:3%;gap:1.4cqw}
+.sketch-home .wallet>span{font-size:3.1cqw;padding:.7cqw 2cqw}.sketch-home .wallet small{font-size:2.2cqw}
+.sketch-home .series{left:26%;top:14.4%;width:47%;height:8.4%;padding:0;display:flex;flex-direction:column;justify-content:center;align-items:center;background:none;border:0;box-shadow:none}
+.sketch-home .series b{font:750 3.5cqw/1.1 system-ui}.sketch-home .series span{font-size:2.5cqw}
+.sketch-home .series progress{width:62%;height:1.2cqw}
+.sketch-home .greenhouse{position:absolute;inset:29% 14% auto;width:72%;height:54%;min-width:0;background:none;margin:0}
+.sketch-home .illustrated-album,.sketch-home .opening-stage .primary{left:18%;top:84.8%;width:30.8%;height:8.5%;min-height:0;border:0;background:transparent;box-shadow:none;color:#344720;padding:0 1% 0 7%;font-size:3cqw;text-shadow:none;font-weight:800}
+.sketch-home .illustrated-album{left:51.5%;color:#614220}
+.sketch-home .storage-warning{position:absolute;z-index:4;bottom:0}
+.sketch-home .game-nav{max-width:530px;background:#fff1d2;border:3px double #ad7f51}
+.scene-ribbon,.scene-goal,.illustrated-album{display:none}
+.sketch-home .scene-ribbon,.sketch-home .scene-goal,.sketch-home .illustrated-album{display:grid;place-items:center}
+.sketch-home .scene-ribbon,.sketch-home .scene-goal{position:absolute;z-index:2;font-weight:650;font-size:2.7cqw}
+.sketch-home .scene-ribbon{left:25%;width:50%;top:25.4%}
+.sketch-home .scene-goal{right:0;top:14.3%;width:17%;height:7%;background:transparent;color:#67472c;padding-left:6%}
