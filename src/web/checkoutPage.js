@@ -1,3 +1,4 @@
+import { receiptLayout } from './mobileLayout.js'
 import {baseStyles} from './baseStyles.js'
 import {mobileLegendsTarget} from './vipayment.js'
 
@@ -32,14 +33,13 @@ export function checkoutPage(data,{receipt=false,balance,error}={}) {
     <button id="print" hidden>Cetak / PDF</button></header>
     <article>
       <div class="merchant"><b>SeaBot</b><div>${sandbox?'SIMULASI · TANPA DEBIT':'STRUK PEMBELIAN'}</div></div>
-      <section><div class="status"><span>No. ${esc(ref)}</span><strong class="${esc(data.status)}">${sandbox && data.status==='done'?'Simulasi berhasil':title}</strong></div>
-      <time>${esc(date)} WIB</time>${pending ? `<p role="status">${description}</p>` : ''}</section>
+      <section class="overview"><strong class="${esc(data.status)}">${sandbox && data.status==='done'?'Simulasi berhasil':title}</strong><b class="amount">${money(total)}</b><time>${esc(date)} WIB</time>${pending ? `<p role="status">${description}</p>` : ''}</section>
       <section><h1>${esc(data.variant)}</h1>${account}</section>
       <section>${product}<dl>${promo}</dl>
-      <div class="sum"><span>${sandbox?'Total simulasi':'Total pesanan'}</span><b>${money(total)}</b></div>
+
       ${sandbox ? '' : `<dl>${row('Metode','Saldo SeaBot')}${data.refundedAmount ? row('Saldo dikembalikan',money(data.refundedAmount)) : ''}</dl>`}
       </section>
-      ${data.meloTrxid ? `<div class="transaction">ID MELO<br>${esc(data.meloTrxid)}</div>` : ''}
+      <div class="transaction">No. ${esc(ref)}${data.meloTrxid ? `<br>ID Melo · ${esc(data.meloTrxid)}` : ''}</div>
     </article>${pending?'<a class="refresh" href="">Cek status</a>':''}
     <script defer src="/shop/print-receipt.js"></script>`
   const confirm = () => `<header><a href="${back}">← Paket</a><strong>Checkout</strong></header>
@@ -97,5 +97,6 @@ article dt,time{color:#565350}article p{margin-top:8px;font:13px/1.45 system-ui}
 .refresh{display:block;text-align:center;margin-top:24px}
 @media(max-width:370px){article{padding:20px 14px}.sum{font-size:14px}.receipt{padding-inline:10px}}
 @media print{body{background:white}header,.refresh,article:after{display:none}.receipt{padding:0;max-width:80mm}article{padding:3mm;box-shadow:none;break-inside:avoid}article dt,.status strong,time{color:black}}
+${receiptLayout}
 </style></head><body><main class="${receipt?'receipt':'checkout'}">${receipt?slip():confirm()}</main></body></html>`
 }
