@@ -202,8 +202,8 @@ header{margin-bottom:8px}
 .sketch-home .game-nav{grid-row:5;position:relative;inset:auto;transform:none;width:94%;margin:auto;align-self:center}
 .game-nav button span{font-size:0;width:29px;height:22px;background:center/contain no-repeat;mix-blend-mode:multiply}
 .game-nav [data-tab=box] span{background-image:url('/blindbox/house.webp')}
-.game-nav [data-tab=album] span{background-image:url('/blindbox/plant.webp')}
-.game-nav [data-tab=profile] span{background-image:url('/blindbox/book.webp')}
+.game-nav [data-tab=shop] span{background-image:url('/blindbox/plant.webp')}
+.game-nav [data-tab=album] span{background-image:url('/blindbox/book.webp')}
 .sketch-home #game{grid-template-columns:minmax(0,1fr)}.sketch-home .box-intro,.sketch-home .greenhouse{min-width:0}
 .sketch-home #game{height:min(100dvh,calc(100vw * 1.65));margin:auto}.sketch-home main{min-height:100dvh;display:grid;align-items:center}.sketch-home .greenhouse{mix-blend-mode:normal}.sketch-home .scene-ribbon{top:calc(var(--head)*.86)}
 
@@ -264,3 +264,14 @@ header{margin-bottom:8px}
 @media(prefers-reduced-motion:reduce){.garden-sheet[open]{animation:none}}
 #ek-toast{position:fixed;z-index:8;bottom:calc(84px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:88vw;padding:11px 18px;border:1px solid #a77a4c;border-radius:18px;background:#513b29;color:#fff3d4;font-weight:650;box-shadow:0 5px 16px #49351c38;pointer-events:none}
 .garden-sheet .stock-quantity{width:5em}.garden-sheet select,.garden-sheet .stock-quantity{max-width:100%;padding:7px;border:1px solid #c7a882;border-radius:8px;background:#fff9ea;color:inherit}.garden-sheet .seed-grid{margin-top:12px}
+
+body:not(.sketch-home) .game-hud{justify-content:flex-end}
+.flower-store{--timber:#a57147;overflow:hidden;padding:0 0 12px;background:#fbefcf;border:3px solid var(--timber);box-shadow:0 6px 0 #dbc39a}
+.garden-rack .store-sign{display:grid;justify-content:center;text-align:center;gap:0;padding:12px;background:#ecd1a3;color:#513622}
+.store-sign h1{margin:0;font:700 clamp(24px,6vw,34px)/1.15 Georgia,serif}.store-sign span{overflow-wrap:anywhere}
+.store-awning{height:34px;background:repeating-linear-gradient(90deg,#aabf89 0 8.333%,#fff2cc 8.333% 16.666%);border-top:2px solid var(--timber);border-bottom:5px solid #828f67;border-radius:0 0 10px 10px;box-shadow:0 4px 8px #61422332;position:relative;z-index:1}
+.store-window{margin:0 9px;padding:10px 9px 0;border-inline:6px solid #b88d62;background:linear-gradient(120deg,#f7fcdf99 12%,transparent 12% 18%,#ffffec69 18% 22%,transparent 22%),linear-gradient(#c5dfc4,#f8edca)}
+.flower-store .rack-grid{margin:0;padding-top:12px;min-height:98px;align-items:end;border-bottom-color:#ba8c5f}
+.flower-store .rack-pot strong{background:#fff3d5;padding:2px 5px;border-radius:4px}
+.store-counter{padding:8px 12px;text-align:right;color:#513520;background:repeating-linear-gradient(90deg,#e3ba89 0 40px,#cca16e 40px 42px);border-block:3px solid var(--timber);font-size:.8rem}
+.store-counter span{background:#fff4d6;padding:2px 7px;border-radius:4px}.flower-store footer,.flower-store>p{margin:12px 12px 0}

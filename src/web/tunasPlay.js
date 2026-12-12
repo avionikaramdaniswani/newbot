@@ -105,9 +105,13 @@ function gardenPage(){
     return `<button class="rack-pot" data-pot="${i}" aria-label="Etalase ${i+1}, ${label}" ${locked?'disabled':''}>
       ${item?art(plants[item.index]):`<span class="clay-pot" aria-hidden="true">${locked?'🔒':'+'}</span>`}
       <strong>${label}</strong>${item?`<small>${'★'.repeat(item.star+1)} ×${item.qty}<br>${number.format(sellingPrice(item.index,item.star))} Ek</small>`:''}</button>`
-  }).join('')
-  return `<section class="garden-rack"><header><h2>Toko bunga</h2><span>${garden.level}/8 etalase</span></header>
-    <div class="rack-grid">${cards}</div>
+  })
+  return `<section class="garden-rack flower-store">
+    <header class="store-sign"><h1>Toko bunga</h1><span>Milik ${safe(profile.name)}</span></header>
+    <div class="store-awning" aria-hidden="true"></div>
+    <div class="store-window"><div class="rack-grid">${cards.slice(0,4).join('')}</div>
+    <div class="rack-grid">${cards.slice(4).join('')}</div></div>
+    <div class="store-counter"><span>${garden.level}/8 etalase terbuka</span></div>
     ${garden.lastSale?'<p>Terjual · '+garden.lastSale+'</p>':''}
     <footer>${needsSeed()?'<button data-seed>Ambil bibit dagangan gratis</button>':''}
     ${garden.level<8?`<button data-upgrade ${profile.coins<upgradeCosts[garden.level-1]?'disabled':''}>Buka etalase ${garden.level+1} · ${number.format(upgradeCosts[garden.level-1])} Ek</button>`:''}</footer></section>`
@@ -203,7 +207,7 @@ function save() {
   catch { storageWarning=true }
 }
 
-let tab = location.hash === '#kebunku' ? 'album' : 'box'
+let tab = ({'#kebunku':'shop','#toko':'shop','#album':'album'})[location.hash] ?? 'box'
 let opening = false
 let result = null
 let storageWarning = false
@@ -245,12 +249,12 @@ function render() {
   document.body.classList.toggle("sketch-home",tab==="box" && result===null)
   const revealed = result !== null ? plants[result.index] : null
   document.body.dataset.theme=profile.theme
-  app.innerHTML = `<div class="game-hud"><button class="profile-shortcut" data-tab="profile" ${opening?'disabled':''}>
-    <span class="avatar" aria-hidden="true">${profile.avatar}</span><b>${safe(profile.name)}</b></button>
+  app.innerHTML = `<div class="game-hud">${tab==='box'?`<button class="profile-shortcut" aria-label="Buka profil game" data-tab="profile" ${opening?'disabled':''}>
+    <span class="avatar" aria-hidden="true">${profile.avatar}</span><b>${safe(profile.name)}</b></button>`: ''}
     <div class="wallet"><span><i class="acorn-icon" aria-hidden="true"></i><b data-ek>${number.format(profile.coins)}</b><small>Biji Ek</small></span>
     <span><i class="clover-icon" aria-hidden="true">✿</i><b>${number.format(profile.clover)}</b><small>Clover</small></span></div></div>
   ${storageWarning ? '<p class="storage-warning">Browser ini tidak bisa menyimpan progres game.</p>' : ''}
-  ${tab==='profile' ? profilePage(total) : tab==='album' ? `<section class="album"><div class="shelf-heading"><h1>Kebunku</h1><span>${total}/${plants.length} ditemukan</span></div>${gardenPage()}<h2>Album tanaman</h2><div class="album-grid">
+  ${tab==='profile' ? profilePage(total) : tab==='shop' ? gardenPage() : tab==='album' ? `<section class="album"><div class="shelf-heading"><h1>Album tanaman</h1><span>${total}/${plants.length} ditemukan</span></div><div class="album-grid">
     ${plants.map((plant,i)=>`<article class="collection-card ${counts[i]?'':'unknown'}">
       ${counts[i] ? art(plant) : '<div class="locked-art" aria-hidden="true">?</div>'}
       <div><strong>${counts[i]?plant.name:'Belum ditemukan'}</strong>
@@ -268,12 +272,12 @@ function render() {
       <div class="unbox-flash"></div>
     </div>
       </div></div>`}
-    ${revealed?'':'<button class="illustrated-album" data-tab="album">Toko bunga</button>'}
+    ${revealed?'':'<button class="illustrated-album" data-tab="shop">Toko bunga</button>'}
     ${revealed?'':'<small class="open-caption">'+(boxCost()?'600 Biji Ek':'Kotak pertama gratis')+'</small>'}
     <button class="primary" data-open ${opening?'disabled':''}>${opening?'Membuka…':revealed?'Buka lagi':'Buka 1 Kotak'}</button>
   </section>`}
   <nav class="game-nav" aria-label="Menu Tunas Kecil">
-    ${[['box','⌂','Rumah Kaca'],['album','❧','Kebunku'],['profile','◉','Profil']].map(([id,icon,label])=>`<button data-tab="${id}" ${tab===id?'aria-current="page"':''} ${opening?'disabled':''}><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}
+    ${[['box','⌂','Rumah Kaca'],['shop','❧','Toko'],['album','◉','Album']].map(([id,icon,label])=>`<button data-tab="${id}" ${tab===id?'aria-current="page"':''} ${opening?'disabled':''}><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}
   </nav>`
 }
 
