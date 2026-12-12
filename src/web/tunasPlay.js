@@ -32,7 +32,7 @@ const profile = {
 }
 if (profile.owned.includes(stored?.theme)) profile.theme=stored.theme
 const saleChance = 0.65
-const upgradeCosts = [600,1800,4500,10000,22000,45000,90000]
+const upgradeCosts = [3000,9000,24000,60000,135000,270000,540000]
 const garden = stored?.garden ?? {
   level:1, slots:[null,null,null,null], stock:counts.map(count=>[count,0,0]),
   since:Date.now(), bank:0
@@ -101,20 +101,50 @@ function needsSeed(){
 function gardenPage(){
   const cards=garden.slots.map((item,i)=>{
     const locked=i>=garden.level
-    const label=item?plants[item.index].name:locked?'Lv. '+(i+1):'Pilih'
-    return `<button class="rack-pot" data-pot="${i}" aria-label="Etalase ${i+1}, ${label}" ${locked?'disabled':''}>
+    const label=item?plants[item.index].name:locked?'Etalase '+(i+1):'Pilih'
+    return `<button class="rack-pot" data-pot="${i}" aria-label="Etalase ${i+1}, ${label}" ${locked?'aria-haspopup="dialog"':''}>
       ${item?art(plants[item.index]):`<span class="clay-pot" aria-hidden="true">${locked?'🔒':'+'}</span>`}
       <strong>${label}</strong>${item?`<small>${'★'.repeat(item.star+1)} ×${item.qty}<br>${number.format(sellingPrice(item.index,item.star))} Ek</small>`:''}</button>`
   })
   return `<section class="garden-rack flower-store">
-    <header class="store-sign"><h1>Toko bunga</h1><span>Milik ${safe(profile.name)}</span></header>
+    <header class="store-sign"><h1>Toko Bunga ${safe(profile.name)}</h1></header>
     <div class="store-awning" aria-hidden="true"></div>
     <div class="store-window"><div class="rack-grid">${cards.slice(0,4).join('')}</div>
     <div class="rack-grid">${cards.slice(4).join('')}</div></div>
     <div class="store-counter"><span>${garden.level}/8 etalase terbuka</span></div>
     ${garden.lastSale?'<p>Terjual · '+garden.lastSale+'</p>':''}
-    <footer>${needsSeed()?'<button data-seed>Ambil bibit dagangan gratis</button>':''}
-    ${garden.level<8?`<button data-upgrade ${profile.coins<upgradeCosts[garden.level-1]?'disabled':''}>Buka etalase ${garden.level+1} · ${number.format(upgradeCosts[garden.level-1])} Ek</button>`:''}</footer></section>`
+    ${needsSeed()?'<footer><button data-seed>Ambil bibit dagangan gratis</button></footer>':''}</section>`
+}
+function showLockedPot(index){
+  const cost=upgradeCosts[index-1]
+  const sheet=document.createElement('dialog')
+  sheet.className='garden-sheet'
+  sheet.setAttribute('aria-label','Buka etalase '+(index+1))
+  sheet.innerHTML=`<header><h2>Etalase ${index+1}</h2><button data-dismiss aria-label="Tutup">×</button></header>
+    <p>Harga buka <strong>${number.format(cost)} Biji Ek</strong></p>
+    ${index===garden.level?'<button data-buy>Buka etalase</button>':'<p>Buka etalase '+index+' terlebih dahulu.</p>'}`
+  sheet.addEventListener('click',event=>{
+    if(event.target.closest('[data-buy]')){
+      settleGarden()
+      if(index!==garden.level) return
+      if(profile.coins<cost){
+        sheet.close()
+        showShortfall(cost-profile.coins)
+        return
+      }
+      profile.coins-=cost
+      garden.level++
+      save()
+      render()
+    } else if(event.target!==sheet && !event.target.closest('[data-dismiss]')) return
+    sheet.close()
+  })
+  sheet.addEventListener('close',()=>{
+    sheet.remove()
+    app.querySelector(`[data-pot="${index}"]`)?.focus()
+  },{once:true})
+  document.body.append(sheet)
+  sheet.showModal()
 }
 function showPot(index){
   selectedPot=index
@@ -149,30 +179,26 @@ function showPot(index){
 function gardenAction(button) {
   settleGarden()
   if(button.hasAttribute('data-seed') && needsSeed()){garden.stock[0][0]++;if(!counts[0]) counts[0]=1;save();render();return}
-  if (button.hasAttribute('data-pot')) return showPot(Number(button.dataset.pot))
-  if(button.hasAttribute('data-upgrade')) {
-    const cost=upgradeCosts[garden.level-1]
-    if(!cost || profile.coins<cost) return
-    profile.coins-=cost
-    garden.level++
-  } else {
-    if(selectedPot===null || selectedPot>=garden.level) return
-    settleGarden()
-
-    if(button.hasAttribute('data-place')){
-      const [index,star]=button.dataset.place.split('-').map(Number)
-      const free=available(index,star)
-      if(free>0){
-        const previous=garden.slots[selectedPot]
-        const alreadyListed=previous?.index===index && previous.star===star ? previous.qty : 0
-        garden.slots[selectedPot]={index,star,qty:free+alreadyListed}
-        if(!garden.nextVisit) garden.nextVisit=Date.now()+visitDelay()
-        garden.hasDisplayed=true
-      }
-    } else if(button.hasAttribute('data-remove')) garden.slots[selectedPot]=null
-    if(!garden.slots.some(Boolean)) garden.nextVisit=0
-    selectedPot=null
+  if(button.hasAttribute('data-pot')){
+    const index=Number(button.dataset.pot)
+    return index>=garden.level ? showLockedPot(index) : showPot(index)
   }
+  if(selectedPot===null || selectedPot>=garden.level) return
+  settleGarden()
+
+  if(button.hasAttribute('data-place')){
+    const [index,star]=button.dataset.place.split('-').map(Number)
+    const free=available(index,star)
+    if(free>0){
+      const previous=garden.slots[selectedPot]
+      const alreadyListed=previous?.index===index && previous.star===star ? previous.qty : 0
+      garden.slots[selectedPot]={index,star,qty:free+alreadyListed}
+      if(!garden.nextVisit) garden.nextVisit=Date.now()+visitDelay()
+      garden.hasDisplayed=true
+    }
+  } else if(button.hasAttribute('data-remove')) garden.slots[selectedPot]=null
+  if(!garden.slots.some(Boolean)) garden.nextVisit=0
+  selectedPot=null
   save()
   render()
 }
@@ -180,8 +206,6 @@ function refreshIncome(){
   if(settleGarden()) render()
   const wallet=app.querySelector('[data-ek]')
   if(wallet) wallet.textContent=number.format(profile.coins)
-  const upgrade=app.querySelector('[data-upgrade]')
-  if(upgrade) upgrade.disabled=profile.coins<upgradeCosts[garden.level-1]
   for(const button of app.querySelectorAll('[data-theme]')){
     const id=button.dataset.theme
     const theme=themes[id]
