@@ -52,25 +52,50 @@ function available(index,star) {
   return garden.stock[index][star]-garden.slots.filter(pot=>pot?.index===index && pot.star===star).length
 }
 function gardenPage(){
-  const pot=garden.slots[selectedPot]
   const cards=garden.slots.map((item,i)=>{
     const locked=i>=garden.level
-    return `<button class="rack-pot" data-pot="${i}" aria-pressed="${selectedPot===i}" ${locked?'disabled':''}>
-      ${item?art(plants[item.index]):'<i aria-hidden="true">'+(locked?'◇':'+')+'</i>'}
-      <strong>${item?plants[item.index].name:locked?'Lv. '+(i+1):'Pajang tanaman'}</strong>
-      <small>${item?'★'.repeat(item.star+1)+' · '+rates[item.star]+' Ek/detik':locked?'Terkunci':'Pot kosong'}</small></button>`
+    const label=item?plants[item.index].name:locked?'Lv. '+(i+1):'Pilih'
+    return `<button class="rack-pot" data-pot="${i}" aria-label="Pot ${i+1}, ${label}" ${locked?'disabled':''}>
+      ${item?art(plants[item.index]):`<span class="clay-pot" aria-hidden="true">${locked?'🔒':'+'}</span>`}
+      <strong>${label}</strong>${item?`<small>${'★'.repeat(item.star+1)}</small>`:''}</button>`
   }).join('')
-  const choices=plants.flatMap((plant,index)=>rates.map((_,star)=>available(index,star)>0?
-    `<button data-place="${index}-${star}">${plant.name} ${'★'.repeat(star+1)}</button>`:'')).join('')
   return `<section class="garden-rack"><header><h2>Rak tanaman</h2><span>Lv. ${garden.level} · +${income()} Ek/detik</span></header>
     <div class="rack-grid">${cards}</div>
-    ${selectedPot!==null?`<div class="pot-picker"><strong>Pot ${selectedPot+1}</strong>${choices}
-      ${pot?`<button data-remove>Angkat tanaman</button>${pot.star<2?`<button data-merge ${garden.stock[pot.index][pot.star]<3?'disabled':''}>Gabung · ${garden.stock[pot.index][pot.star]}/3</button>`:''}`:choices?'':'<small>Buka kotak untuk mendapatkan tanaman.</small>'}</div>`:''}
     <footer><button data-harvest>Panen · <b data-bank>${number.format(pendingEk())}</b> Ek</button>
     ${garden.level<4?`<button data-upgrade ${profile.coins<upgradeCosts[garden.level-1]?'disabled':''}>Buka pot ${garden.level+1} · ${upgradeCosts[garden.level-1]} Ek</button>`:''}</footer></section>`
 }
+function showPot(index){
+  selectedPot=index
+  const current=garden.slots[index]
+  const choices=plants.flatMap((plant,id)=>rates.map((rate,star)=>{
+    const qty=available(id,star)
+    if(qty<=0) return ''
+    return `<button class="seed-card" data-place="${id}-${star}">${art(plant)}<small>×${qty}</small>
+      <strong>${plant.name}</strong><span>${'★'.repeat(star+1)} · ${rate} Ek/detik</span></button>`
+  })).join('')
+  const sheet=document.createElement('dialog')
+  sheet.className='garden-sheet'
+  sheet.setAttribute('aria-labelledby','pot-heading')
+  sheet.innerHTML=`<header><div><small>Pot ${index+1}</small><h2 id="pot-heading">Pilih tanaman</h2></div><button data-dismiss aria-label="Tutup">×</button></header>
+    ${current?`<div class="current-plant">${art(plants[current.index])}<strong>${plants[current.index].name} ${'★'.repeat(current.star+1)}</strong>
+      <button data-remove>Angkat</button>${current.star<2?`<button data-merge ${garden.stock[current.index][current.star]<3?'disabled':''}>Gabung (${garden.stock[current.index][current.star]}/3)</button>`:''}</div>`:''}
+    ${choices?`<div class="seed-grid">${choices}</div>`:'<p>Belum ada tanaman cadangan. Buka kotak untuk menambah koleksi.</p>'}`
+  document.body.append(sheet)
+  sheet.addEventListener('click',event=>{
+    const button=event.target.closest('button')
+    if(!button && event.target!==sheet) return
+    if(button && !button.hasAttribute('data-dismiss')) gardenAction(button)
+    sheet.close()
+  })
+  sheet.addEventListener('close',()=>{
+    selectedPot=null
+    sheet.remove()
+    app.querySelector(`[data-pot="${index}"]`)?.focus()
+  },{once:true})
+  sheet.showModal()
+}
 function gardenAction(button) {
-  if (button.hasAttribute('data-pot')) selectedPot=Number(button.dataset.pot)
+  if (button.hasAttribute('data-pot')) return showPot(Number(button.dataset.pot))
   else if(button.hasAttribute('data-harvest')) {
     settleGarden()
     profile.coins+=garden.bank

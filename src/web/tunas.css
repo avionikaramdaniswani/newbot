@@ -250,3 +250,15 @@ header{margin-bottom:8px}
 .garden-rack button:disabled{opacity:.62;cursor:default}.rack-pot small{font-size:.73rem}
 .pot-picker{padding:10px 0;border-top:1px solid #d4bc98}.pot-picker strong{width:100%}
 .pot-picker button,.garden-rack footer button{border:1px solid #ba9b70;border-radius:12px;padding:8px 11px;background:#fff6df}.garden-rack footer button:first-child{background:#dce9bd}
+.garden-rack .rack-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:12px 0 5px;border-bottom:8px solid #b98558;border-radius:0 0 6px 6px;box-shadow:0 3px #835939}
+.garden-rack .rack-pot{min-width:0;align-content:end;align-items:end;justify-items:center;padding:4px 0;border:0;background:none;box-shadow:none;font-size:12px}
+.rack-pot strong{overflow-wrap:anywhere}.rack-pot .plant-art{width:min(100%,66px);height:auto;aspect-ratio:1}
+.clay-pot{display:grid;place-items:center;width:74%;max-width:58px;aspect-ratio:1.1;color:#fff5de;font:bold 22px Georgia;background:linear-gradient(#f3bc8f 0 16%,#bd805a 17% 24%,#e4a375 25%,#be7950);clip-path:polygon(0 0,100% 0,100% 23%,92% 25%,80% 95%,70% 100%,29% 100%,19% 95%,8% 25%,0 23%)}
+.rack-pot:disabled .clay-pot{filter:saturate(.4);font-size:14px}
+.garden-sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-width:100vw;box-sizing:border-box;max-height:75dvh;overflow:auto;padding:16px 18px max(22px,env(safe-area-inset-bottom));border:2px solid #bd946c;border-bottom:0;border-radius:25px 25px 0 0;background:#fff8e8;color:#563e29;box-shadow:0 -6px 28px #49351930}
+.garden-sheet::backdrop{background:#30271f70}.garden-sheet[open]{animation:rise-sheet .22s ease-out}
+.garden-sheet header{position:static;display:flex;align-items:center;justify-content:space-between;background:none;padding:0;margin:0 0 12px}.garden-sheet h2{margin:0}.garden-sheet button{font:inherit;color:inherit;cursor:pointer;border:1px solid #c7a882;border-radius:12px;background:#fff9ea;padding:7px}.garden-sheet header button{width:40px;height:40px;font-size:20px}
+.seed-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr));gap:8px}.seed-grid .seed-card{position:relative;text-align:left;display:grid;gap:4px;max-width:160px}.seed-card .plant-art{width:100%}.seed-card small{position:absolute;right:9px;top:9px;background:#fff8e9;border-radius:9px;padding:1px 6px}.seed-card span,.current-plant{font-size:12px}
+.current-plant{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:12px 0}.current-plant .plant-art{width:45px}.current-plant button:disabled{opacity:.5}
+@keyframes rise-sheet{from{transform:translateY(70%);opacity:.4}}
+@media(prefers-reduced-motion:reduce){.garden-sheet[open]{animation:none}}
