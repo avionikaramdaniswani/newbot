@@ -32,7 +32,7 @@ const profile = {
 }
 if (profile.owned.includes(stored?.theme)) profile.theme=stored.theme
 const rates = [2,7,24]
-const upgradeCosts = [120,300,600]
+const upgradeCosts = [600,40000,600000]
 const garden = stored?.garden ?? {
   level:1, slots:[null,null,null,null], stock:counts.map(count=>[count,0,0]),
   since:Date.now(), bank:0
@@ -41,9 +41,23 @@ let selectedPot = null
 function income() {
   return garden.slots.reduce((sum,pot)=>sum+(pot ? rates[pot.star] : 0),0)
 }
+function upgradeRequirement(){
+  const discovered=counts.filter(Boolean).length
+  if(garden.level===1) return garden.hasDisplayed || garden.slots.some(Boolean) ? '' : 'Pajang tanaman pertama'
+  if(garden.level===2){
+    if(discovered<5) return 'Koleksi '+discovered+'/5 spesies'
+    if(!garden.stock.some(row=>row[1] || row[2])) return 'Buat 1 tanaman ★2'
+  }
+  if(garden.level===3){
+    if(discovered<8) return 'Koleksi '+discovered+'/8 spesies'
+    const masters=garden.stock.filter(row=>row[2]>0).length
+    if(masters<2) return 'Buat ★3 dari '+masters+'/2 spesies'
+  }
+  return ''
+}
 function settleGarden() {
   const seconds=Math.max(0,Math.floor((Date.now()-garden.since)/1000))
-  profile.coins+=garden.bank+seconds*income()
+  profile.coins+=garden.bank+Math.min(seconds,7200)*income()
   garden.bank=0
   garden.since+=seconds*1000
 }
@@ -61,7 +75,7 @@ function gardenPage(){
   return `<section class="garden-rack"><header><h2>Rak tanaman</h2><span>Lv. ${garden.level} · +${income()} Ek/detik</span></header>
     <div class="rack-grid">${cards}</div>
     <footer>
-    ${garden.level<4?`<button data-upgrade ${profile.coins<upgradeCosts[garden.level-1]?'disabled':''}>Buka pot ${garden.level+1} · ${upgradeCosts[garden.level-1]} Ek</button>`:''}</footer></section>`
+    ${garden.level<4?`<button data-upgrade ${profile.coins<upgradeCosts[garden.level-1] || upgradeRequirement()?'disabled':''}>Buka pot ${garden.level+1} · ${number.format(upgradeCosts[garden.level-1])} Ek</button>${upgradeRequirement()?'<small>'+upgradeRequirement()+'</small>':''}`:''}</footer></section>`
 }
 function showPot(index){
   selectedPot=index
@@ -97,7 +111,7 @@ function gardenAction(button) {
   if (button.hasAttribute('data-pot')) return showPot(Number(button.dataset.pot))
   if(button.hasAttribute('data-upgrade')) {
     const cost=upgradeCosts[garden.level-1]
-    if(!cost || profile.coins<cost) return
+    if(!cost || profile.coins<cost || upgradeRequirement()) return
     profile.coins-=cost
     garden.level++
   } else {
@@ -107,7 +121,10 @@ function gardenAction(button) {
     const pot=garden.slots[selectedPot]
     if(button.hasAttribute('data-place')){
       const [index,star]=button.dataset.place.split('-').map(Number)
-      if(available(index,star)>0) garden.slots[selectedPot]={index,star}
+      if(available(index,star)>0){
+        garden.slots[selectedPot]={index,star}
+        garden.hasDisplayed=true
+      }
     } else if(button.hasAttribute('data-remove')) garden.slots[selectedPot]=null
     else if(pot && pot.star<2 && garden.stock[pot.index][pot.star]>=3){
       const stock=garden.stock[pot.index]
@@ -129,7 +146,7 @@ function refreshIncome(){
   const wallet=app.querySelector('[data-ek]')
   if(wallet) wallet.textContent=number.format(profile.coins)
   const upgrade=app.querySelector('[data-upgrade]')
-  if(upgrade) upgrade.disabled=profile.coins<upgradeCosts[garden.level-1]
+  if(upgrade) upgrade.disabled=profile.coins<upgradeCosts[garden.level-1] || Boolean(upgradeRequirement())
   for(const button of app.querySelectorAll('[data-theme]')){
     const id=button.dataset.theme
     const theme=themes[id]
@@ -144,8 +161,8 @@ function showShortfall(amount){
   clearTimeout(toastTimer)
   toastTimer=setTimeout(()=>{toast.hidden=true},2800)
 }
-setInterval(refreshIncome,1000)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden) refreshIncome()})
+setInterval(()=>{if(!document.hidden) refreshIncome()},1000)
+document.addEventListener('visibilitychange',()=>{if(document.hidden){settleGarden();save()} else refreshIncome()})
 const safe = value => String(value).replace(/[&<>"']/g,char=>({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 })[char])
@@ -188,7 +205,7 @@ function profilePage(total) {
   <p class="profile-feedback" role="status">${feedback}</p></section>`
 }
 
-function boxCost() { return counts.some(Boolean) ? 120 : 0 }
+function boxCost() { return counts.some(Boolean) ? 600 : 0 }
 
 function render() {
   settleGarden()
@@ -221,7 +238,7 @@ function render() {
     </div>
       </div></div>`}
     ${revealed?'':'<button class="illustrated-album" data-tab="album">Rak tanaman</button>'}
-    ${revealed?'':'<small class="open-caption">'+(boxCost()?'120 Biji Ek':'Kotak pertama gratis')+'</small>'}
+    ${revealed?'':'<small class="open-caption">'+(boxCost()?'600 Biji Ek':'Kotak pertama gratis')+'</small>'}
     <button class="primary" data-open ${opening?'disabled':''}>${opening?'Membuka…':revealed?'Buka lagi':'Buka 1 Kotak'}</button>
   </section>`}
   <nav class="game-nav" aria-label="Menu Tunas Kecil">
