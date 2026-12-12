@@ -199,7 +199,7 @@ app.addEventListener('click',event => {
           const done=dialog.querySelector('button')
           done.addEventListener('click',()=>dialog.close())
           done.focus()
-          timer=setTimeout(()=>dialog.close(),3500)
+          timer=setTimeout(()=>dialog.close(),1500)
       },reduced?0:1650)
     },{once:true})
   }
