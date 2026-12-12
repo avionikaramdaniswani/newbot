@@ -14,7 +14,7 @@ export function createShop({ getPublicUrl }) {
       const reply = text => active() && socket.sendMessage(chat, { text }, { quoted: message })
       const base = URL.canParse(getPublicUrl()) ? new URL(getPublicUrl()) : null
       if (base?.protocol !== 'https:') return reply('Alamat web SeaBot belum diatur oleh admin SeaBot.')
-      const url = new URL(blindBox ? '/blindbox?v=toko8-1' : '/shop', base)
+      const url = new URL(blindBox ? '/blindbox?v=toko8-2' : '/shop', base)
       if (!active()) return
       const text = blindBox ? '*Tunas Kecil* · Buka blind box tanaman.' : '*SeaBot Shop* · Lihat katalog top-up game.'
       try {

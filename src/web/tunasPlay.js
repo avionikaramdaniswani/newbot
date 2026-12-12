@@ -1,10 +1,10 @@
 const plants = [
-  {name:'Mimi Mint', color:'mint', rarity:'Umum', weight:26},
-  {name:'Suri Matahari', color:'sun', rarity:'Umum', weight:24},
-  {name:'Beri Merah', color:'pink', rarity:'Unik', weight:18},
-  {name:'Momo Jamur', color:'lilac', rarity:'Unik', weight:16},
-  {name:'Bubu Biru', color:'sky', rarity:'Langka', weight:11},
-  {name:'Luna Mekar', color:'moon', rarity:'Langka', weight:5}
+  {name:'Mimi Mint', color:'mint', rarity:'Umum', weight:26, prices:[390, 1404, 10530]},
+  {name:'Suri Matahari', color:'sun', rarity:'Umum', weight:24, prices:[525, 1890, 14175]},
+  {name:'Beri Merah', color:'pink', rarity:'Unik', weight:18, prices:[650, 2340, 8775]},
+  {name:'Momo Jamur', color:'lilac', rarity:'Unik', weight:16, prices:[790, 2844, 10665]},
+  {name:'Bubu Biru', color:'sky', rarity:'Langka', weight:11, prices:[1150, 4140, 20700]},
+  {name:'Luna Mekar', color:'moon', rarity:'Langka', weight:5, prices:[2100, 7560, 37800]}
 ]
 const app = document.querySelector('#game')
 const storageKey = 'seabot-tunas-kecil-v2'
@@ -31,12 +31,7 @@ const profile = {
   theme: 'lilac'
 }
 if (profile.owned.includes(stored?.theme)) profile.theme=stored.theme
-const basePrices = [390,525,650,790,1150,2100]
-const priceModes = {
-  fair:{name:'Wajar',factor:1,chance:.65},
-  sale:{name:'Obral',factor:.8,chance:.85},
-  high:{name:'Tinggi',factor:1.5,chance:.35}
-}
+const saleChance = 0.65
 const upgradeCosts = [600,1800,4500,10000,22000,45000,90000]
 const garden = stored?.garden ?? {
   level:1, slots:[null,null,null,null], stock:counts.map(count=>[count,0,0]),
@@ -49,9 +44,8 @@ function starThreeCost(index){
   if(['Langka','Rare','Epic'].includes(rarity)) return 4
   return 3
 }
-function sellingPrice(index,star,mode='fair'){
-  const factor=[1,3.6,3.6*starThreeCost(index)*1.25][star]
-  return Math.round(basePrices[index]*factor*priceModes[mode].factor)
+function sellingPrice(index,star){
+  return plants[index].prices[star]
 }
 function available(index,star) {
   return garden.stock[index][star]-garden.slots.reduce((n,item)=>
@@ -87,8 +81,8 @@ function settleGarden(){
     const displays=garden.slots.filter(Boolean)
     if(!displays.length){garden.nextVisit=0;break}
     const item=displays[Math.floor(Math.random()*displays.length)]
-    if(Math.random()<priceModes[item.mode].chance){
-      const price=sellingPrice(item.index,item.star,item.mode)
+    if(Math.random()<saleChance){
+      const price=sellingPrice(item.index,item.star)
       profile.coins+=price
       garden.stock[item.index][item.star]--
       garden.lastSale=plants[item.index].name+' · +'+number.format(price)+' Ek'
@@ -110,7 +104,7 @@ function gardenPage(){
     const label=item?plants[item.index].name:locked?'Lv. '+(i+1):'Pilih'
     return `<button class="rack-pot" data-pot="${i}" aria-label="Etalase ${i+1}, ${label}" ${locked?'disabled':''}>
       ${item?art(plants[item.index]):`<span class="clay-pot" aria-hidden="true">${locked?'🔒':'+'}</span>`}
-      <strong>${label}</strong>${item?`<small>${'★'.repeat(item.star+1)} ×${item.qty}<br>${number.format(sellingPrice(item.index,item.star,item.mode))} Ek</small>`:''}</button>`
+      <strong>${label}</strong>${item?`<small>${'★'.repeat(item.star+1)} ×${item.qty}<br>${number.format(sellingPrice(item.index,item.star))} Ek</small>`:''}</button>`
   }).join('')
   return `<section class="garden-rack"><header><h2>Toko bunga</h2><span>${garden.level}/8 etalase</span></header>
     <div class="rack-grid">${cards}</div>
@@ -133,13 +127,7 @@ function showPot(index){
   sheet.innerHTML=`<header><div><small>Etalase ${index+1}</small><h2 id="pot-heading">Pilih tanaman</h2></div><button data-dismiss aria-label="Tutup">×</button></header>
     ${current?`<div class="current-plant">${art(plants[current.index])}<strong>${plants[current.index].name} ${'★'.repeat(current.star+1)}</strong>
       <button data-remove>Angkat</button></div>`:''}
-    ${choices?`<label>Harga jual <select name="price-mode">${Object.entries(priceModes).map(([id,m])=>`<option value="${id}">${m.name} · ${Math.round(m.factor*100)}% harga · ${Math.round(m.chance*100)}% laku</option>`).join('')}</select></label> <label>Jumlah <input name="quantity" type="number" min="1" step="1" value="1" class="stock-quantity"></label><div class="seed-grid">${choices}</div>`:'<p>Belum ada tanaman cadangan. Buka kotak untuk menambah koleksi.</p>'}`
-  sheet.querySelector('[name="price-mode"]')?.addEventListener('change',event=>{
-    for(const card of sheet.querySelectorAll('[data-place]')){
-      const [id,star]=card.dataset.place.split('-').map(Number)
-      card.querySelector('span').textContent='★'.repeat(star+1)+' · '+number.format(sellingPrice(id,star,event.target.value))+' Ek'
-    }
-  })
+    ${choices?`<div class="seed-grid">${choices}</div>`:'<p>Belum ada tanaman cadangan. Buka kotak untuk menambah koleksi.</p>'}`
   document.body.append(sheet)
   sheet.addEventListener('click',event=>{
     const button=event.target.closest('button')
@@ -169,11 +157,11 @@ function gardenAction(button) {
 
     if(button.hasAttribute('data-place')){
       const [index,star]=button.dataset.place.split('-').map(Number)
-      if(available(index,star)>0){
-        const sheet=button.closest('dialog')
-        const mode=sheet.querySelector('[name="price-mode"]').value
-        const qty=Math.min(available(index,star),Math.max(1,Math.floor(Number(sheet.querySelector('[name="quantity"]').value)||1)))
-        garden.slots[selectedPot]={index,star,mode,qty}
+      const free=available(index,star)
+      if(free>0){
+        const previous=garden.slots[selectedPot]
+        const alreadyListed=previous?.index===index && previous.star===star ? previous.qty : 0
+        garden.slots[selectedPot]={index,star,qty:free+alreadyListed}
         if(!garden.nextVisit) garden.nextVisit=Date.now()+visitDelay()
         garden.hasDisplayed=true
       }
