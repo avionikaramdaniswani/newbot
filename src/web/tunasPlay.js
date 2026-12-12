@@ -116,7 +116,7 @@ function save() {
   catch { storageWarning=true }
 }
 
-let tab = 'box'
+let tab = location.hash === '#kebunku' ? 'album' : 'box'
 let opening = false
 let result = null
 let storageWarning = false
@@ -169,7 +169,7 @@ function render() {
       <small>${counts[i]?plant.rarity+' · ×'+garden.stock[i].reduce((a,b)=>a+b,0):'—'}</small></div>
     </article>`).join('')}</div></section>` :
   `<section class="opening-stage ${revealed?'has-result':''}">
-    <span class="scene-ribbon">Seri 1 · Tunas Kecil</span><button class="scene-goal" data-tab="album" aria-label="Lihat progres koleksi"><small>Koleksi</small>${total}/${plants.length}</button><div class="series"><b>Rumah Kaca Cerah</b><span>Seri Tunas Kecil · ${total}/${plants.length} dikoleksi</span><progress max="${plants.length}" value="${total}" aria-label="Progres koleksi"></progress></div>
+    <span class="scene-ribbon">Seri 1 · Tunas Kecil</span><button class="scene-goal" data-tab="album" aria-label="Lihat progres koleksi"><small>Koleksi</small>${total}/${plants.length}</button><div class="series"><b>Rumah Kaca Cerah</b><span>Rak Lv. ${garden.level} · ${garden.slots.filter(Boolean).length}/${garden.level} pot terisi · +${income()} Ek/detik</span><progress max="${plants.length}" value="${total}" aria-label="Progres koleksi"></progress></div>
     ${revealed ? `<div class="reveal" role="status">${art(revealed,'hero-art')}
       <span class="rarity ${revealed.color}">${revealed.rarity}</span><h1>${revealed.name}</h1>
       <p>${result.isNew?'Baru di koleksi':'Koleksi · ×'+counts[result.index]}</p></div>` :
@@ -180,7 +180,7 @@ function render() {
       <div class="unbox-flash"></div>
     </div>
       </div></div>`}
-    ${revealed?'':'<button class="illustrated-album" data-tab="album">Lihat koleksi</button>'}
+    ${revealed?'':'<button class="illustrated-album" data-tab="album">Rak tanaman</button>'}
     ${revealed?'':'<small class="open-caption">'+(boxCost()?'120 Biji Ek':'Kotak pertama gratis')+'</small>'}
     <button class="primary" data-open ${opening || profile.coins<boxCost()?'disabled':''}>${opening?'Membuka…':revealed?'Buka lagi':'Buka 1 Kotak'}</button>
   </section>`}
