@@ -721,7 +721,7 @@ ${baseStyles}
 <div class="shell">
   <aside aria-label="Sidebar">
     <div class="brand"><span class="brand-dot" aria-hidden="true">S</span><span class="brand-text">SeaBot Admin</span></div>
-    <nav aria-label="Menu admin">${navigation}</nav><nav class="shop-footer"><a href="/blindbox#kebunku" title="Buka rak tanaman">${iconSvg('link')}<span class="nav-label">Kebunku · Rak tanaman</span></a><a href="/shop" target="_blank" rel="noopener" title="Buka panel pengguna">${iconSvg('link')}<span class="nav-label">Buka panel pengguna ↗</span></a></nav>
+    <nav aria-label="Menu admin">${navigation}</nav><nav class="shop-footer"><a href="/blindbox#kebunku" title="Buka toko bunga">${iconSvg('link')}<span class="nav-label">Kebunku · Toko bunga</span></a><a href="/shop" target="_blank" rel="noopener" title="Buka panel pengguna">${iconSvg('link')}<span class="nav-label">Buka panel pengguna ↗</span></a></nav>
   </aside>
   <div class="main-wrap">
     <header class="topbar">

@@ -31,8 +31,13 @@ const profile = {
   theme: 'lilac'
 }
 if (profile.owned.includes(stored?.theme)) profile.theme=stored.theme
-const rates = [2,7,24]
-const upgradeCosts = [600,40000,600000]
+const basePrices = [390,525,650,790,1150,2100]
+const priceModes = {
+  fair:{name:'Wajar',factor:1,chance:.65},
+  sale:{name:'Obral',factor:.8,chance:.85},
+  high:{name:'Tinggi',factor:1.5,chance:.35}
+}
+const upgradeCosts = [600,1800,4500,10000,22000,45000,90000]
 const garden = stored?.garden ?? {
   level:1, slots:[null,null,null,null], stock:counts.map(count=>[count,0,0]),
   since:Date.now(), bank:0
@@ -44,88 +49,97 @@ function starThreeCost(index){
   if(['Langka','Rare','Epic'].includes(rarity)) return 4
   return 3
 }
-function potRate(index,star){
-  return star===2 && starThreeCost(index)===6 ? 45 : rates[star]
+function sellingPrice(index,star,mode='fair'){
+  const factor=[1,3.6,3.6*starThreeCost(index)*1.25][star]
+  return Math.round(basePrices[index]*factor*priceModes[mode].factor)
+}
+function available(index,star) {
+  return garden.stock[index][star]-garden.slots.reduce((n,item)=>
+    n+(item?.index===index && item.star===star ? item.qty : 0),0)
 }
 function mergeDraw(index){
-  const stock=garden.stock[index]
   let highest=0
   for(let star=0;star<2;star++){
     const cost=star===0?3:starThreeCost(index)
-    const upgrades=Math.floor(stock[star]/cost)
+    const upgrades=Math.floor(available(index,star)/cost)
     if(!upgrades) continue
-    stock[star]%=cost
-    stock[star+1]+=upgrades
+    garden.stock[index][star]-=cost*upgrades
+    garden.stock[index][star+1]+=upgrades
     highest=star+1
-    let promoted=0
-    let kept=0
-    for(let i=0;i<garden.slots.length;i++){
-      const pot=garden.slots[i]
-      if(pot?.index!==index || pot.star!==star) continue
-      if(promoted<upgrades){
-        garden.slots[i]={index,star:star+1}
-        promoted++
-      } else if(kept<stock[star]) kept++
-      else garden.slots[i]=null
-    }
   }
   return highest
 }
-function income() {
-  return garden.slots.reduce((sum,pot)=>sum+(pot ? potRate(pot.index,pot.star) : 0),0)
-}
-function upgradeRequirement(){
-  const discovered=counts.filter(Boolean).length
-  if(garden.level===1) return garden.hasDisplayed || garden.slots.some(Boolean) ? '' : 'Pajang tanaman pertama'
-  if(garden.level===2){
-    if(discovered<5) return 'Koleksi '+discovered+'/5 spesies'
-    if(!garden.stock.some(row=>row[1] || row[2])) return 'Buat 1 tanaman ★2'
+function visitDelay(){return 30000+Math.floor(Math.random()*15001)}
+function settleGarden(){
+  const now=Date.now()
+  if(!garden.shopVersion){
+    const oldRate=garden.slots.reduce((n,p)=>n+(p ? (p.star===2 && starThreeCost(p.index)===6?45:[2,7,24][p.star]) : 0),0)
+    profile.coins+=normalizeCount(garden.bank)+oldRate*Math.min(7200,Math.max(0,Math.floor((now-garden.since)/1000)))
+    garden.slots=Array(8).fill(null)
+    garden.shopVersion=1
+    garden.nextVisit=0
+    save()
   }
-  if(garden.level===3){
-    if(discovered<8) return 'Koleksi '+discovered+'/8 spesies'
-    const masters=garden.stock.filter(row=>row[2]>0).length
-    if(masters<2) return 'Buat ★3 dari '+masters+'/2 spesies'
+  if(!garden.nextVisit || now<garden.nextVisit) return false
+  garden.nextVisit=Math.max(garden.nextVisit,now-7200000)
+  let sold=false
+  while(garden.nextVisit<=now){
+    const displays=garden.slots.filter(Boolean)
+    if(!displays.length){garden.nextVisit=0;break}
+    const item=displays[Math.floor(Math.random()*displays.length)]
+    if(Math.random()<priceModes[item.mode].chance){
+      const price=sellingPrice(item.index,item.star,item.mode)
+      profile.coins+=price
+      garden.stock[item.index][item.star]--
+      garden.lastSale=plants[item.index].name+' · +'+number.format(price)+' Ek'
+      if(--item.qty===0) garden.slots[garden.slots.indexOf(item)]=null
+      sold=true
+    }
+    garden.nextVisit+=visitDelay()
   }
-  return ''
+  if(!garden.slots.some(Boolean)) garden.nextVisit=0
+  save()
+  return sold
 }
-function settleGarden() {
-  const seconds=Math.max(0,Math.floor((Date.now()-garden.since)/1000))
-  profile.coins+=garden.bank+Math.min(seconds,7200)*income()
-  garden.bank=0
-  garden.since+=seconds*1000
-}
-function available(index,star) {
-  return garden.stock[index][star]-garden.slots.filter(pot=>pot?.index===index && pot.star===star).length
+function needsSeed(){
+  return counts.some(Boolean) && profile.coins<600 && garden.stock.every(row=>row.every(n=>n===0))
 }
 function gardenPage(){
   const cards=garden.slots.map((item,i)=>{
     const locked=i>=garden.level
     const label=item?plants[item.index].name:locked?'Lv. '+(i+1):'Pilih'
-    return `<button class="rack-pot" data-pot="${i}" aria-label="Pot ${i+1}, ${label}" ${locked?'disabled':''}>
+    return `<button class="rack-pot" data-pot="${i}" aria-label="Etalase ${i+1}, ${label}" ${locked?'disabled':''}>
       ${item?art(plants[item.index]):`<span class="clay-pot" aria-hidden="true">${locked?'🔒':'+'}</span>`}
-      <strong>${label}</strong>${item?`<small>${'★'.repeat(item.star+1)}</small>`:''}</button>`
+      <strong>${label}</strong>${item?`<small>${'★'.repeat(item.star+1)} ×${item.qty}<br>${number.format(sellingPrice(item.index,item.star,item.mode))} Ek</small>`:''}</button>`
   }).join('')
-  return `<section class="garden-rack"><header><h2>Rak tanaman</h2><span>Lv. ${garden.level} · +${income()} Ek/detik</span></header>
+  return `<section class="garden-rack"><header><h2>Toko bunga</h2><span>${garden.level}/8 etalase</span></header>
     <div class="rack-grid">${cards}</div>
-    <footer>
-    ${garden.level<4?`<button data-upgrade ${profile.coins<upgradeCosts[garden.level-1] || upgradeRequirement()?'disabled':''}>Buka pot ${garden.level+1} · ${number.format(upgradeCosts[garden.level-1])} Ek</button>${upgradeRequirement()?'<small>'+upgradeRequirement()+'</small>':''}`:''}</footer></section>`
+    ${garden.lastSale?'<p>Terjual · '+garden.lastSale+'</p>':''}
+    <footer>${needsSeed()?'<button data-seed>Ambil bibit dagangan gratis</button>':''}
+    ${garden.level<8?`<button data-upgrade ${profile.coins<upgradeCosts[garden.level-1]?'disabled':''}>Buka etalase ${garden.level+1} · ${number.format(upgradeCosts[garden.level-1])} Ek</button>`:''}</footer></section>`
 }
 function showPot(index){
   selectedPot=index
   const current=garden.slots[index]
-  const choices=plants.flatMap((plant,id)=>rates.map((_,star)=>{
+  const choices=plants.flatMap((plant,id)=>[0,1,2].map(star=>{
     const qty=available(id,star)
     if(qty<=0) return ''
     return `<button class="seed-card" data-place="${id}-${star}">${art(plant)}<small>×${qty}</small>
-      <strong>${plant.name}</strong><span>${'★'.repeat(star+1)} · ${potRate(id,star)} Ek/detik</span></button>`
+      <strong>${plant.name}</strong><span>${'★'.repeat(star+1)} · ${number.format(sellingPrice(id,star))} Ek</span></button>`
   })).join('')
   const sheet=document.createElement('dialog')
   sheet.className='garden-sheet'
   sheet.setAttribute('aria-labelledby','pot-heading')
-  sheet.innerHTML=`<header><div><small>Pot ${index+1}</small><h2 id="pot-heading">Pilih tanaman</h2></div><button data-dismiss aria-label="Tutup">×</button></header>
+  sheet.innerHTML=`<header><div><small>Etalase ${index+1}</small><h2 id="pot-heading">Pilih tanaman</h2></div><button data-dismiss aria-label="Tutup">×</button></header>
     ${current?`<div class="current-plant">${art(plants[current.index])}<strong>${plants[current.index].name} ${'★'.repeat(current.star+1)}</strong>
       <button data-remove>Angkat</button></div>`:''}
-    ${choices?`<div class="seed-grid">${choices}</div>`:'<p>Belum ada tanaman cadangan. Buka kotak untuk menambah koleksi.</p>'}`
+    ${choices?`<label>Harga jual <select name="price-mode">${Object.entries(priceModes).map(([id,m])=>`<option value="${id}">${m.name} · ${Math.round(m.factor*100)}% harga · ${Math.round(m.chance*100)}% laku</option>`).join('')}</select></label> <label>Jumlah <input name="quantity" type="number" min="1" step="1" value="1" class="stock-quantity"></label><div class="seed-grid">${choices}</div>`:'<p>Belum ada tanaman cadangan. Buka kotak untuk menambah koleksi.</p>'}`
+  sheet.querySelector('[name="price-mode"]')?.addEventListener('change',event=>{
+    for(const card of sheet.querySelectorAll('[data-place]')){
+      const [id,star]=card.dataset.place.split('-').map(Number)
+      card.querySelector('span').textContent='★'.repeat(star+1)+' · '+number.format(sellingPrice(id,star,event.target.value))+' Ek'
+    }
+  })
   document.body.append(sheet)
   sheet.addEventListener('click',event=>{
     const button=event.target.closest('button')
@@ -141,34 +155,41 @@ function showPot(index){
   sheet.showModal()
 }
 function gardenAction(button) {
+  settleGarden()
+  if(button.hasAttribute('data-seed') && needsSeed()){garden.stock[0][0]++;if(!counts[0]) counts[0]=1;save();render();return}
   if (button.hasAttribute('data-pot')) return showPot(Number(button.dataset.pot))
   if(button.hasAttribute('data-upgrade')) {
     const cost=upgradeCosts[garden.level-1]
-    if(!cost || profile.coins<cost || upgradeRequirement()) return
+    if(!cost || profile.coins<cost) return
     profile.coins-=cost
     garden.level++
   } else {
     if(selectedPot===null || selectedPot>=garden.level) return
     settleGarden()
-    garden.since=Date.now()
+
     if(button.hasAttribute('data-place')){
       const [index,star]=button.dataset.place.split('-').map(Number)
       if(available(index,star)>0){
-        garden.slots[selectedPot]={index,star}
+        const sheet=button.closest('dialog')
+        const mode=sheet.querySelector('[name="price-mode"]').value
+        const qty=Math.min(available(index,star),Math.max(1,Math.floor(Number(sheet.querySelector('[name="quantity"]').value)||1)))
+        garden.slots[selectedPot]={index,star,mode,qty}
+        if(!garden.nextVisit) garden.nextVisit=Date.now()+visitDelay()
         garden.hasDisplayed=true
       }
     } else if(button.hasAttribute('data-remove')) garden.slots[selectedPot]=null
+    if(!garden.slots.some(Boolean)) garden.nextVisit=0
     selectedPot=null
   }
   save()
   render()
 }
 function refreshIncome(){
-  settleGarden()
+  if(settleGarden()) render()
   const wallet=app.querySelector('[data-ek]')
   if(wallet) wallet.textContent=number.format(profile.coins)
   const upgrade=app.querySelector('[data-upgrade]')
-  if(upgrade) upgrade.disabled=profile.coins<upgradeCosts[garden.level-1] || Boolean(upgradeRequirement())
+  if(upgrade) upgrade.disabled=profile.coins<upgradeCosts[garden.level-1]
   for(const button of app.querySelectorAll('[data-theme]')){
     const id=button.dataset.theme
     const theme=themes[id]
@@ -248,7 +269,7 @@ function render() {
       <small>${counts[i]?plant.rarity+' · ×'+garden.stock[i].reduce((a,b)=>a+b,0):'—'}</small></div>
     </article>`).join('')}</div></section>` :
   `<section class="opening-stage ${revealed?'has-result':''}">
-    <span class="scene-ribbon">Seri 1 · Tunas Kecil</span><button class="scene-goal" data-tab="album" aria-label="Lihat progres koleksi"><small>Koleksi</small>${total}/${plants.length}</button><div class="series"><b>Rumah Kaca Cerah</b><span>Rak Lv. ${garden.level} · ${garden.slots.filter(Boolean).length}/${garden.level} pot terisi · +${income()} Ek/detik</span><progress max="${plants.length}" value="${total}" aria-label="Progres koleksi"></progress></div>
+    <span class="scene-ribbon">Seri 1 · Tunas Kecil</span><button class="scene-goal" data-tab="album" aria-label="Lihat progres koleksi"><small>Koleksi</small>${total}/${plants.length}</button><div class="series"><b>Rumah Kaca Cerah</b><span>Toko bunga · ${garden.slots.filter(Boolean).length}/${garden.level} etalase terisi</span><progress max="${plants.length}" value="${total}" aria-label="Progres koleksi"></progress></div>
     ${revealed ? `<div class="reveal" role="status">${art(revealed,'hero-art')}
       <span class="rarity ${revealed.color}">${revealed.rarity}</span><h1>${revealed.name}</h1>
       <p>${result.isNew?'Baru di koleksi':'Koleksi · ×'+counts[result.index]}</p></div>` :
@@ -259,7 +280,7 @@ function render() {
       <div class="unbox-flash"></div>
     </div>
       </div></div>`}
-    ${revealed?'':'<button class="illustrated-album" data-tab="album">Rak tanaman</button>'}
+    ${revealed?'':'<button class="illustrated-album" data-tab="album">Toko bunga</button>'}
     ${revealed?'':'<small class="open-caption">'+(boxCost()?'600 Biji Ek':'Kotak pertama gratis')+'</small>'}
     <button class="primary" data-open ${opening?'disabled':''}>${opening?'Membuka…':revealed?'Buka lagi':'Buka 1 Kotak'}</button>
   </section>`}
