@@ -38,8 +38,41 @@ const garden = stored?.garden ?? {
   since:Date.now(), bank:0
 }
 let selectedPot = null
+function starThreeCost(index){
+  const rarity=plants[index].rarity
+  if(['Umum','Common','Uncommon'].includes(rarity)) return 6
+  if(['Langka','Rare','Epic'].includes(rarity)) return 4
+  return 3
+}
+function potRate(index,star){
+  return star===2 && starThreeCost(index)===6 ? 45 : rates[star]
+}
+function mergeDraw(index){
+  const stock=garden.stock[index]
+  let highest=0
+  for(let star=0;star<2;star++){
+    const cost=star===0?3:starThreeCost(index)
+    const upgrades=Math.floor(stock[star]/cost)
+    if(!upgrades) continue
+    stock[star]%=cost
+    stock[star+1]+=upgrades
+    highest=star+1
+    let promoted=0
+    let kept=0
+    for(let i=0;i<garden.slots.length;i++){
+      const pot=garden.slots[i]
+      if(pot?.index!==index || pot.star!==star) continue
+      if(promoted<upgrades){
+        garden.slots[i]={index,star:star+1}
+        promoted++
+      } else if(kept<stock[star]) kept++
+      else garden.slots[i]=null
+    }
+  }
+  return highest
+}
 function income() {
-  return garden.slots.reduce((sum,pot)=>sum+(pot ? rates[pot.star] : 0),0)
+  return garden.slots.reduce((sum,pot)=>sum+(pot ? potRate(pot.index,pot.star) : 0),0)
 }
 function upgradeRequirement(){
   const discovered=counts.filter(Boolean).length
@@ -80,18 +113,18 @@ function gardenPage(){
 function showPot(index){
   selectedPot=index
   const current=garden.slots[index]
-  const choices=plants.flatMap((plant,id)=>rates.map((rate,star)=>{
+  const choices=plants.flatMap((plant,id)=>rates.map((_,star)=>{
     const qty=available(id,star)
     if(qty<=0) return ''
     return `<button class="seed-card" data-place="${id}-${star}">${art(plant)}<small>×${qty}</small>
-      <strong>${plant.name}</strong><span>${'★'.repeat(star+1)} · ${rate} Ek/detik</span></button>`
+      <strong>${plant.name}</strong><span>${'★'.repeat(star+1)} · ${potRate(id,star)} Ek/detik</span></button>`
   })).join('')
   const sheet=document.createElement('dialog')
   sheet.className='garden-sheet'
   sheet.setAttribute('aria-labelledby','pot-heading')
   sheet.innerHTML=`<header><div><small>Pot ${index+1}</small><h2 id="pot-heading">Pilih tanaman</h2></div><button data-dismiss aria-label="Tutup">×</button></header>
     ${current?`<div class="current-plant">${art(plants[current.index])}<strong>${plants[current.index].name} ${'★'.repeat(current.star+1)}</strong>
-      <button data-remove>Angkat</button>${current.star<2?`<button data-merge ${garden.stock[current.index][current.star]<3?'disabled':''}>Gabung (${garden.stock[current.index][current.star]}/3)</button>`:''}</div>`:''}
+      <button data-remove>Angkat</button></div>`:''}
     ${choices?`<div class="seed-grid">${choices}</div>`:'<p>Belum ada tanaman cadangan. Buka kotak untuk menambah koleksi.</p>'}`
   document.body.append(sheet)
   sheet.addEventListener('click',event=>{
@@ -118,7 +151,6 @@ function gardenAction(button) {
     if(selectedPot===null || selectedPot>=garden.level) return
     settleGarden()
     garden.since=Date.now()
-    const pot=garden.slots[selectedPot]
     if(button.hasAttribute('data-place')){
       const [index,star]=button.dataset.place.split('-').map(Number)
       if(available(index,star)>0){
@@ -126,16 +158,6 @@ function gardenAction(button) {
         garden.hasDisplayed=true
       }
     } else if(button.hasAttribute('data-remove')) garden.slots[selectedPot]=null
-    else if(pot && pot.star<2 && garden.stock[pot.index][pot.star]>=3){
-      const stock=garden.stock[pot.index]
-      stock[pot.star]-=3
-      stock[pot.star+1]++
-      garden.slots[selectedPot]={index:pot.index,star:pot.star+1}
-      for(let i=garden.slots.length-1;available(pot.index,pot.star)<0 && i>=0;i--){
-        const other=garden.slots[i]
-        if(other?.index===pot.index && other.star===pot.star) garden.slots[i]=null
-      }
-    }
     selectedPot=null
   }
   save()
@@ -330,12 +352,14 @@ app.addEventListener('click',event => {
           const isNew=counts[index]===0
           profile.coins-=boxCost()
           counts[index]++
+          settleGarden()
           garden.stock[index][0]++
+          const merged=mergeDraw(index)
           profile.coins+=5
           if (isNew) profile.clover++
           save()
           const plant=plants[index]
-          dialog.innerHTML=`<section class="plant-prize" role="status"><small>${isNew?'Baru di kebunmu':'Koleksi ×'+counts[index]}</small>${art(plant,'hero-art')}<h2>${plant.name}</h2><b>${plant.rarity}</b><p>+5 Biji Ek${isNew?' · +1 Clover':''}</p><button>Kembali ke beranda</button></section>`
+          dialog.innerHTML=`<section class="plant-prize" role="status"><small>${merged?'Merge otomatis · '+ '★'.repeat(merged+1):isNew?'Baru di kebunmu':'Tanaman diperoleh'}</small>${art(plant,'hero-art')}<h2>${plant.name}</h2><b>${plant.rarity}</b><p>+5 Biji Ek${isNew?' · +1 Clover':''}</p><button>Kembali ke beranda</button></section>`
           const done=dialog.querySelector('button')
           done.addEventListener('click',()=>dialog.close())
           done.focus()
