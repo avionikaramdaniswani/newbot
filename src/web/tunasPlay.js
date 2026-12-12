@@ -41,12 +41,11 @@ let selectedPot = null
 function income() {
   return garden.slots.reduce((sum,pot)=>sum+(pot ? rates[pot.star] : 0),0)
 }
-function pendingEk() {
-  return garden.bank+Math.max(0,Math.floor((Date.now()-garden.since)/1000))*income()
-}
 function settleGarden() {
-  garden.bank=pendingEk()
-  garden.since=Date.now()
+  const seconds=Math.max(0,Math.floor((Date.now()-garden.since)/1000))
+  profile.coins+=garden.bank+seconds*income()
+  garden.bank=0
+  garden.since+=seconds*1000
 }
 function available(index,star) {
   return garden.stock[index][star]-garden.slots.filter(pot=>pot?.index===index && pot.star===star).length
@@ -61,7 +60,7 @@ function gardenPage(){
   }).join('')
   return `<section class="garden-rack"><header><h2>Rak tanaman</h2><span>Lv. ${garden.level} · +${income()} Ek/detik</span></header>
     <div class="rack-grid">${cards}</div>
-    <footer><button data-harvest>Panen · <b data-bank>${number.format(pendingEk())}</b> Ek</button>
+    <footer>
     ${garden.level<4?`<button data-upgrade ${profile.coins<upgradeCosts[garden.level-1]?'disabled':''}>Buka pot ${garden.level+1} · ${upgradeCosts[garden.level-1]} Ek</button>`:''}</footer></section>`
 }
 function showPot(index){
@@ -96,11 +95,7 @@ function showPot(index){
 }
 function gardenAction(button) {
   if (button.hasAttribute('data-pot')) return showPot(Number(button.dataset.pot))
-  else if(button.hasAttribute('data-harvest')) {
-    settleGarden()
-    profile.coins+=garden.bank
-    garden.bank=0
-  } else if(button.hasAttribute('data-upgrade')) {
+  if(button.hasAttribute('data-upgrade')) {
     const cost=upgradeCosts[garden.level-1]
     if(!cost || profile.coins<cost) return
     profile.coins-=cost
@@ -108,6 +103,7 @@ function gardenAction(button) {
   } else {
     if(selectedPot===null || selectedPot>=garden.level) return
     settleGarden()
+    garden.since=Date.now()
     const pot=garden.slots[selectedPot]
     if(button.hasAttribute('data-place')){
       const [index,star]=button.dataset.place.split('-').map(Number)
@@ -128,10 +124,28 @@ function gardenAction(button) {
   save()
   render()
 }
-setInterval(()=>{
-  const bank=app.querySelector('[data-bank]')
-  if(bank) bank.textContent=number.format(pendingEk())
-},1000)
+function refreshIncome(){
+  settleGarden()
+  const wallet=app.querySelector('[data-ek]')
+  if(wallet) wallet.textContent=number.format(profile.coins)
+  const upgrade=app.querySelector('[data-upgrade]')
+  if(upgrade) upgrade.disabled=profile.coins<upgradeCosts[garden.level-1]
+  for(const button of app.querySelectorAll('[data-theme]')){
+    const id=button.dataset.theme
+    const theme=themes[id]
+    button.disabled=id===profile.theme || (!profile.owned.includes(id) && profile[theme.currency]<theme.cost)
+  }
+}
+let toastTimer
+function showShortfall(amount){
+  const toast=document.querySelector('#ek-toast')
+  toast.textContent='Biji Ek kurang '+number.format(amount)+'.'
+  toast.hidden=false
+  clearTimeout(toastTimer)
+  toastTimer=setTimeout(()=>{toast.hidden=true},2800)
+}
+setInterval(refreshIncome,1000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) refreshIncome()})
 const safe = value => String(value).replace(/[&<>"']/g,char=>({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 })[char])
@@ -177,6 +191,7 @@ function profilePage(total) {
 function boxCost() { return counts.some(Boolean) ? 120 : 0 }
 
 function render() {
+  settleGarden()
   const total = counts.filter(Boolean).length
   document.body.dataset.screen=tab
   document.body.classList.toggle("sketch-home",tab==="box" && result===null)
@@ -184,7 +199,7 @@ function render() {
   document.body.dataset.theme=profile.theme
   app.innerHTML = `<div class="game-hud"><button class="profile-shortcut" data-tab="profile" ${opening?'disabled':''}>
     <span class="avatar" aria-hidden="true">${profile.avatar}</span><b>${safe(profile.name)}</b></button>
-    <div class="wallet"><span><i class="acorn-icon" aria-hidden="true"></i><b>${number.format(profile.coins)}</b><small>Biji Ek</small></span>
+    <div class="wallet"><span><i class="acorn-icon" aria-hidden="true"></i><b data-ek>${number.format(profile.coins)}</b><small>Biji Ek</small></span>
     <span><i class="clover-icon" aria-hidden="true">✿</i><b>${number.format(profile.clover)}</b><small>Clover</small></span></div></div>
   ${storageWarning ? '<p class="storage-warning">Browser ini tidak bisa menyimpan progres game.</p>' : ''}
   ${tab==='profile' ? profilePage(total) : tab==='album' ? `<section class="album"><div class="shelf-heading"><h1>Kebunku</h1><span>${total}/${plants.length} ditemukan</span></div>${gardenPage()}<h2>Album tanaman</h2><div class="album-grid">
@@ -207,7 +222,7 @@ function render() {
       </div></div>`}
     ${revealed?'':'<button class="illustrated-album" data-tab="album">Rak tanaman</button>'}
     ${revealed?'':'<small class="open-caption">'+(boxCost()?'120 Biji Ek':'Kotak pertama gratis')+'</small>'}
-    <button class="primary" data-open ${opening || profile.coins<boxCost()?'disabled':''}>${opening?'Membuka…':revealed?'Buka lagi':'Buka 1 Kotak'}</button>
+    <button class="primary" data-open ${opening?'disabled':''}>${opening?'Membuka…':revealed?'Buka lagi':'Buka 1 Kotak'}</button>
   </section>`}
   <nav class="game-nav" aria-label="Menu Tunas Kecil">
     ${[['box','⌂','Rumah Kaca'],['album','❧','Kebunku'],['profile','◉','Profil']].map(([id,icon,label])=>`<button data-tab="${id}" ${tab===id?'aria-current="page"':''} ${opening?'disabled':''}><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}
@@ -269,6 +284,8 @@ app.addEventListener('click',event => {
     render()
   }
   if (button.hasAttribute('data-open')) {
+    refreshIncome()
+    if(profile.coins<boxCost()) return showShortfall(boxCost()-profile.coins)
     opening=true
     const dialog=document.createElement('dialog')
     dialog.className='box-cinema'
