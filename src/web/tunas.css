@@ -240,3 +240,13 @@ header{margin-bottom:8px}
 @keyframes sparks-rise{from{opacity:0;transform:translateY(48px) scale(.65)}35%{opacity:1}to{opacity:.7;transform:translateY(-9px) scale(1.1)}}
 @keyframes prize-appear{from{opacity:0;transform:translateY(14px) scale(.9)}}
 @media(prefers-reduced-motion:reduce){.unwrap .parcel-body,.unwrap .parcel-lid,.unwrap .parcel-bow,.unwrap .gift-glow,.unwrap .box-sparks,.plant-prize .hero-art{animation:none}}
+.garden-rack{padding:16px;margin:14px 0 22px;border:2px solid #c59a73;border-radius:20px;background:linear-gradient(145deg,#fff6de,#f1e4c0);color:#593e29;box-shadow:inset 0 0 0 4px #fff6e4}
+.garden-rack header,.garden-rack footer,.pot-picker{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.garden-rack header{justify-content:space-between}.garden-rack h2{margin:0}.garden-rack header span{font-size:.8rem}
+.rack-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:15px 0}
+.garden-rack button{font:inherit;color:inherit;cursor:pointer}
+.rack-pot{display:grid;justify-items:center;gap:3px;padding:9px 3px;background:#fff8e4;border:1px solid #ddc7a3;border-bottom:7px solid #bd9069;border-radius:12px 12px 5px 5px}
+.rack-pot[aria-pressed=true]{outline:2px solid #779657}.rack-pot .plant-art,.rack-pot i{width:64px;height:64px}.rack-pot i{display:grid;place-items:center;color:#8b7953;font:28px Georgia}
+.garden-rack button:disabled{opacity:.62;cursor:default}.rack-pot small{font-size:.73rem}
+.pot-picker{padding:10px 0;border-top:1px solid #d4bc98}.pot-picker strong{width:100%}
+.pot-picker button,.garden-rack footer button{border:1px solid #ba9b70;border-radius:12px;padding:8px 11px;background:#fff6df}.garden-rack footer button:first-child{background:#dce9bd}
