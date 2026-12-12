@@ -67,7 +67,10 @@ header{height:53px}
 .wallet>span{display:grid;grid-template-columns:14px auto;align-items:center;column-gap:4px;padding:4px 7px;background:#fff9;border:1px solid white;border-radius:10px;line-height:1.15;font-size:12px}
 .wallet small{grid-column:2;font-size:9px;color:#655477}
 .wallet i{grid-row:span 2;font-style:normal}
-.coin-icon{width:13px;height:13px;border-radius:50%;background:#ffc966;border:2px solid #a66113;box-shadow:inset 0 0 0 1px #fff1b7}
+.acorn-icon{position:relative;display:inline-block;flex:none;width:15px;height:17px;transform:rotate(28deg);border:1px solid #7d522e;border-radius:45% 45% 52% 52% / 34% 34% 72% 72%;background:radial-gradient(ellipse at 28% 44%,#ffe4aa 0 9%,transparent 20%),linear-gradient(100deg,#f1bc72,#c58645)}
+.acorn-icon::before,.acorn-icon::after{content:"";position:absolute;background:#93633b}
+.acorn-icon::before{left:-2px;right:-2px;top:-1px;height:6px;border:1px solid #73492f;border-radius:60% 60% 35% 35%}
+.acorn-icon::after{width:3px;height:5px;left:6px;top:-5px;border-radius:2px;transform:rotate(13deg)}
 .clover-icon{font-size:16px;color:#427747}
 .opening-stage{min-height:min(470px,calc(100dvh - 207px));background:radial-gradient(ellipse at 50% 35%,#fff8df 0,var(--shell) 60%,var(--stage) 100%)}
 .primary{background:var(--accent)}

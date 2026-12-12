@@ -65,11 +65,11 @@ function profilePage(total) {
   <h2>Tema</h2><div class="theme-list">${Object.entries(themes).map(([id,theme])=>{
     const owned=profile.owned.includes(id)
     const active=profile.theme===id
-    const currency=theme.currency==='coins'?'Koin':'Clover'
+    const currency=theme.currency==='coins'?'Biji Ek':'Clover'
     return `<button data-theme="${id}" ${active || (!owned && profile[theme.currency]<theme.cost)?'disabled':''}>
       <span class="theme-swatch ${id}"></span><b>${theme.label}</b><small>${active?'Dipakai':owned?'Pakai':theme.cost+' '+currency}</small>
     </button>`
-  }).join('')}</div><p class="economy-note">+5 Koin per kotak · +1 Clover per tanaman baru</p>
+  }).join('')}</div><p class="economy-note">+5 Biji Ek per kotak · +1 Clover per tanaman baru</p>
   <p class="profile-feedback" role="status">${feedback}</p></section>`
 }
 
@@ -81,7 +81,7 @@ function render() {
   document.body.dataset.theme=profile.theme
   app.innerHTML = `<div class="game-hud"><button class="profile-shortcut" data-tab="profile" ${opening?'disabled':''}>
     <span class="avatar" aria-hidden="true">${profile.avatar}</span><b>${safe(profile.name)}</b></button>
-    <div class="wallet"><span><i class="coin-icon" aria-hidden="true"></i><b>${number.format(profile.coins)}</b><small>Koin</small></span>
+    <div class="wallet"><span><i class="acorn-icon" aria-hidden="true"></i><b>${number.format(profile.coins)}</b><small>Biji Ek</small></span>
     <span><i class="clover-icon" aria-hidden="true">✿</i><b>${number.format(profile.clover)}</b><small>Clover</small></span></div></div>
   ${storageWarning ? '<p class="storage-warning">Browser ini tidak bisa menyimpan progres game.</p>' : ''}
   ${tab==='profile' ? profilePage(total) : tab==='album' ? `<section class="album"><div class="shelf-heading"><h1>Kebunku</h1><span>${total}/${plants.length} ditemukan</span></div><div class="album-grid">
@@ -195,7 +195,7 @@ app.addEventListener('click',event => {
           if (isNew) profile.clover++
           save()
           const plant=plants[index]
-          dialog.innerHTML=`<section class="plant-prize" role="status"><small>${isNew?'Baru di kebunmu':'Koleksi ×'+counts[index]}</small>${art(plant,'hero-art')}<h2>${plant.name}</h2><b>${plant.rarity}</b><p>+5 Koin${isNew?' · +1 Clover':''}</p><button>Kembali ke beranda</button></section>`
+          dialog.innerHTML=`<section class="plant-prize" role="status"><small>${isNew?'Baru di kebunmu':'Koleksi ×'+counts[index]}</small>${art(plant,'hero-art')}<h2>${plant.name}</h2><b>${plant.rarity}</b><p>+5 Biji Ek${isNew?' · +1 Clover':''}</p><button>Kembali ke beranda</button></section>`
           const done=dialog.querySelector('button')
           done.addEventListener('click',()=>dialog.close())
           done.focus()
