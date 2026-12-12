@@ -16,7 +16,7 @@ export function registerTunas(app) {
     '/blindbox/art.webp':['tunas.webp','image/webp']
   }
   for(const [route,[file,type]] of Object.entries(files)) {
-    app.get(route,async (_req,reply)=>reply.type(type).header('Cache-Control','no-cache')
+    app.get(route,async (_req,reply)=>reply.type(type).header('Cache-Control',route==='/blindbox'?'no-store':'no-cache')
       .header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'self'")
       .send(await readFile(new URL('./'+file,import.meta.url))))
   }
