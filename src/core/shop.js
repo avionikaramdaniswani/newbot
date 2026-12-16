@@ -7,7 +7,7 @@ export const shopItems = {
   malam: { kind: 'quote', name: 'Midnight', price: 60, bubble: '#27273d', ink: '#fff7ef', accent: '#ffc18f' }
 }
 
-export function createShop({ getPublicUrl, issueTycoon }) {
+export function createShop({ getPublicUrl, issueTycoon, issueAnime }) {
   return {
     async openAnime(socket, message, active) {
       if (!active()) return
@@ -16,13 +16,22 @@ export function createShop({ getPublicUrl, issueTycoon }) {
       if (!URL.canParse(base) || new URL(base).protocol !== 'https:') {
         return send({text:'Alamat HTTPS SeaBot belum diatur.'})
       }
-      const url = new URL('/anime', base).href
+      const link = new URL('/anime', base)
+      const jid = message.key.remoteJid
+      if (issueAnime && /@(s\.whatsapp\.net|lid)$/.test(jid)) {
+        const alt = message.key.remoteJidAlt
+        link.hash = 'login=' + await issueAnime(alt?.endsWith('@s.whatsapp.net') ? alt : jid)
+      }
+      if (!active()) return
+      const url = link.href
+      const caption = link.hash ? '*SeaAnime*\nProfil tersinkron. Tautan pribadi berlaku 24 jam, jangan dibagikan.' :
+        '*SeaAnime*\nCari anime dan nonton bareng. Untuk sinkron profil, kirim .anime lewat chat pribadi.'
       try {
-        await send({text:'*SeaAnime*\nCari anime, cek jadwal, dan lanjutkan episode terakhir.', nativeFlow:[
+        await send({text:caption, nativeFlow:[
           {text:'Buka SeaAnime',url,useWebview:true}
         ]})
       } catch {
-        if (active()) await send({text:'*SeaAnime*\n'+url})
+        if (active()) await send({text:caption+'\n'+url})
       }
     },
     async open(socket, message, active, blindBox = false, tycoon = false) {

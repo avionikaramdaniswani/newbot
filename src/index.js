@@ -1,3 +1,4 @@
+import { registerAnimeSocial } from './web/animeSocial.js'
 import { registerAnime } from './web/animeRoutes.js'
 import { registerTycoon } from './web/tycoonRoutes.js'
 import { registerTunas } from './web/tunasRoutes.js'
@@ -67,7 +68,8 @@ let writes = Promise.resolve()
 
 const catalog = db.collection('shop_catalog')
 const issueTycoon = await registerTycoon(app, db)
-const shop = createShop({ issueTycoon, getPublicUrl: () => publicUrl })
+const issueAnime = await registerAnimeSocial(app, db)
+const shop = createShop({ issueAnime, issueTycoon, getPublicUrl: () => publicUrl })
 const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : null)
 await shopAccess.init()
 const banners = shopBanners(settings)

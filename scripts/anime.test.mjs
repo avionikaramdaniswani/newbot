@@ -67,3 +67,81 @@ test('Animekompi episode routes, genre choices, safety and mirror deduplication'
   assert.equal(list.length,1)
   assert.equal(list[0].url,url)
 })
+import {registerAnimeSocial} from '../src/web/animeSocial.js'
+
+test('Private profile links stay out of group replies',async()=>{
+  const bot=createShop({getPublicUrl:()=>'https://example.org',issueAnime:async()=> 'a'.repeat(64)})
+  const links=[]
+  const socket={sendMessage:async(_,body)=>links.push(body.nativeFlow[0].url)}
+  for(const remoteJid of ['group@g.us','123@s.whatsapp.net']){
+    await bot.openAnime(socket,{key:{remoteJid}},()=>true)
+  }
+  assert.equal(links[0],'https://example.org/anime')
+  assert.equal(links[1],'https://example.org/anime#login='+'a'.repeat(64))
+})
+
+test('Party invitation grants chat and viewing but never playback control',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  let record
+  const table={
+    async createIndex(){},
+    async insertOne(row){record=row},
+    async findOneAndUpdate(filter,update){
+      if(record._id!==filter._id||filter.host&&record.host!==filter.host)return null
+      for(const [key,value] of Object.entries(update.$set)){
+        const [,uid,prop]=key.split('.')
+        if(uid)(record.members[uid]??={})[prop]=value
+        else record[key]=value
+      }
+      if(update.$push)record.chat.push(...update.$push.chat.$each)
+      return record
+    }
+  }
+  await registerAnimeSocial(app,{collection:()=>table})
+  const host='a'.repeat(48),guest='b'.repeat(48)
+  const post=(device,action,fields={})=>app.inject({method:'POST',url:'/anime/party',
+    payload:{action,device,room:record?._id,...fields}})
+  await post(host,'create',{episode:'show-1'})
+  const owner=await post(host,'poll',{name:'Host'})
+  assert.equal(owner.json().host,true)
+  const other=await post(guest,'poll',{name:'Guest'})
+  assert.equal(other.json().host,false)
+  assert.equal(other.json().people.length,2)
+  assert.ok(!other.body.includes(record.host))
+  assert.equal((await post(guest,'sync',{episode:'show-2',position:2})).statusCode,404)
+  assert.equal(record.episode,'show-1')
+  await post(host,'sync',{episode:'show-2',position:22,playing:false})
+  const msg=(await post(guest,'chat',{text:'Hai'})).json()
+  assert.equal(msg.episode,'show-2')
+  assert.equal(msg.position,22)
+  assert.equal(msg.chat[0].text,'Hai')
+  assert.equal((await app.inject({method:'POST',url:'/anime/profile',payload:{}})).statusCode,401)
+})
+
+test('Smart player resumes, seeks both ways, saves on pause and respects auto-next',()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const video={duration:120,currentTime:0,getBoundingClientRect:()=>({left:0,width:300,bottom:200})}
+  const library={progress:[{id:'ep',at:45,seconds:45}]}
+  const next=[]
+  runInNewContext(code.slice(code.indexOf('function mark('),code.indexOf('function flush('))+'\nsmartPlayer()',{
+    library,episode:{id:'ep',next:'ep2',genres:[]},party:null,
+    $:s=>s==='#screen video'?video:{},save(){},toast(){},sendPlayback(){},goEpisode:id=>next.push(id)
+  })
+  video.onloadedmetadata()
+  assert.equal(video.currentTime,45)
+  for(const [clientX,time] of [[260,55],[50,45]]){
+    for(let i=0;i<2;i++)video.onpointerup({clientX,clientY:50})
+    assert.equal(video.currentTime,time)
+  }
+  video.currentTime=83
+  video.onpause()
+  assert.equal(library.progress[0].at,83)
+  video.onended()
+  assert.equal(library.progress[0].done,true)
+  assert.equal(library.progress[0].at,0)
+  assert.deepEqual(next,['ep2'])
+  library.auto=false
+  video.onended()
+  assert.equal(next.length,1)
+})

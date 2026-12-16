@@ -1,0 +1,87 @@
+import {createHash,randomBytes} from 'node:crypto'
+
+const hash=value=>createHash('sha256').update(value).digest('hex')
+const validId=value=>typeof value==='string'&&/^[\w-]{1,240}$/.test(value)
+const short=(s,n)=>typeof s==='string'?s.trim().slice(0,n):''
+
+export async function registerAnimeSocial(app,db){
+  const sessions=db.collection('anime_sessions')
+  const profiles=db.collection('anime_profiles')
+  const rooms=db.collection('anime_rooms')
+  for(const table of [sessions,rooms]) await table.createIndex({expires:1},{expireAfterSeconds:0})
+
+  app.post('/anime/profile',{bodyLimit:300000},async(req,reply)=>{
+    reply.header('Cache-Control','no-store')
+    const token=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+    const auth=token && await sessions.findOne({_id:hash(token),expires:{$gt:new Date()}})
+    if(!auth)return reply.code(401).send({})
+    const _id=auth.player
+    const {data,version}=req.body??{}
+    if(!data)return await profiles.findOne({_id},{projection:{_id:0}})??{version:0}
+    if(!Number.isSafeInteger(version)||version<0||!Array.isArray(data.saved)||!Array.isArray(data.recent)||
+      !Array.isArray(data.progress)||data.progress.length>600||data.saved.length>150||data.recent.length>150)
+      return reply.code(400).send({})
+    try{
+      const r=await profiles.updateOne({_id,version},{$set:{data},$inc:{version:1}},{upsert:version===0})
+      if(r.matchedCount||r.upsertedCount)return {version:version+1}
+    }catch(e){if(e.code!==11000)throw e}
+    return reply.code(409).send({})
+  })
+
+  app.post('/anime/party',{bodyLimit:2048},async(req,reply)=>{
+    reply.header('Cache-Control','no-store')
+    const {action,room,episode,device,name,text,position,playing}=req.body??{}
+    const bad=()=>reply.code(400).send({})
+    if(typeof device!=='string'||!/^[a-f0-9]{48}$/.test(device))return bad()
+    const now=Date.now()
+    if(action==='create'){
+      if(!validId(episode))return bad()
+      const _id=randomBytes(16).toString('hex')
+      await rooms.insertOne({_id,host:hash(_id+device),episode,chat:[],members:{},expires:new Date(now+21600000)})
+      return {room:_id}
+    }
+    if(typeof room!=='string'||!/^[a-f0-9]{32}$/.test(room))return bad()
+    const user=hash(room+device)
+    const filter={_id:room,expires:{$gt:new Date(now)}}
+    const member='members.'+user
+    const nick=short(name,20)||'Tamu'
+    if(action==='leave'){
+      await rooms.updateOne(filter,{$unset:{[member]:1}})
+      return {left:true}
+    }
+    if(action==='end'){
+      await rooms.deleteOne({...filter,host:user})
+      return {left:true}
+    }
+    const fields={}
+    const update={$set:fields}
+    if(action==='sync'){
+      if(!validId(episode)||!(position===null||Number.isFinite(position)&&position>=0&&position<86400))return bad()
+      filter.host=user
+      fields[member+'.seen']=now
+      fields[member+'.name']=nick
+      Object.assign(fields,{episode,position,playing:playing===true,updated:now})
+    }else if(action==='chat'){
+      if(!short(text,220))return bad()
+      filter[member+'.seen']={$gt:now-45000}
+      filter[member+'.sent']={$not:{$gt:now-900}}
+      fields[member+'.sent']=now
+      update.$push={chat:{$each:[{name:nick,text:short(text,220),at:now}],$slice:-40}}
+    }else if(action==='poll'){
+      filter.$or=[{[member]:{$exists:true}},{$expr:{$lt:[{$size:{$objectToArray:'$members'}},40]}}]
+      fields[member+'.seen']=now
+      fields[member+'.name']=nick
+    }else return bad()
+    const r=await rooms.findOneAndUpdate(filter,update,{returnDocument:'after'})
+    if(!r)return reply.code(action==='chat'?429:404).send({})
+    const people=Object.entries(r.members).filter(([,v])=>v.seen>now-20000)
+      .map(([id,v])=>({name:v.name,host:id===r.host}))
+    return {episode:r.episode,host:user===r.host,people,chat:r.chat,
+      position:r.position==null?null:r.position+(r.playing?(now-r.updated)/1000:0),playing:r.playing}
+  })
+  return async player=>{
+    const token=randomBytes(32).toString('hex')
+    await sessions.insertOne({_id:hash(token),player,expires:new Date(Date.now()+86400000)})
+    return token
+  }
+}
