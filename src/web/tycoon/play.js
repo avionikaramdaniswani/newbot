@@ -19,11 +19,11 @@ const skills=['Intelligence','Kreativitas','Coding','Art']
 const rooms=['Gudang Bekas','Garasi Rumah','Kamar Developer','Studio Indie','Kantor Startup','Software House','AI Research Lab','Corporate Office','Data Center','Tech Campus','AI Headquarters','Smart City','Orbital Station','Interstellar AI']
 // Harga ekspansi, tahap AI, level server, peneliti, pengguna
 const milestones=[
-  [450,1,1,0,50],[1800,2,1,1,100],[5000,2,2,2,160],
-  [14000,3,3,2,250],[32000,4,4,3,380],[75000,4,5,4,470],
-  [160000,5,6,5,580],[350000,6,8,6,750],[760000,6,9,7,900],
-  [1500000,7,11,8,1050],[3200000,8,13,9,1250],
-  [7200000,8,15,10,1500],[16000000,9,18,12,1800]
+  [1200,1,1,0,50],[6500,2,1,1,100],[25000,2,2,2,160],
+  [95000,3,3,2,250],[300000,4,4,3,380],[850000,4,5,4,470],
+  [2250000,5,6,5,580],[5600000,6,8,6,750],[12500000,6,9,7,900],
+  [26000000,7,11,8,1050],[52000000,8,13,9,1250],
+  [96000000,8,15,10,1500],[180000000,9,18,12,1800]
 ]
 // Nama, CPU, GPU, RAM (GB), VRAM (GB), harga, chapter minimum
 const rigs=[
@@ -41,7 +41,15 @@ const models=['Seed','Spark','Echo','Prism','Atlas','Helix','Aurora','Cosmos','I
 // Intelligence, kreativitas, coding, poin riset untuk rilis
 const targets=[[2,1,1,5],[4,2,3,12],[7,5,5,25],[11,8,9,45],
   [16,12,14,70],[23,18,21,110],[32,25,29,160],[45,36,40,240]]
-const capacities=[1,1,2,2,3,3,4,5,6,7,8,10,12,14]
+const capacities=[3,5,8,12,16,20,24,30,36,42,48,54,60,64]
+const releasePower=[1,4,12,32,80,200,480,1152]
+// Each component contributes independently across all machines.
+function compute(slot){
+  return state.pcs.reduce((total,pc)=>total+2**pc[slot]-1,0)
+}
+function skillBonus(value){
+  return Math.floor(Math.log2(1+value)*1.5)
+}
 const parts=['CPU','GPU','RAM','SSD']
 const specialties=['INT','ART','Kreativitas','Coding']
 const storage=['128 GB SATA','256 GB SATA','512 GB NVMe','1 TB NVMe','2 TB Gen4','4 TB Gen4','8 TB Gen5','16 TB RAID','32 TB RAID']
@@ -53,15 +61,13 @@ function partName(slot,rank){
   const rig=rigs[rank]
   return [rig[1],rig[2]+(rank?' · '+rig[4]+' GB':''),rig[3]+' GB',storage[rank]][slot]
 }
-function power(slot){
-  return state.pcs.reduce((sum,pc)=>sum+pc[slot],0)
-}
 function bonus(skill){
   const slot=[0,2,3,1][skill]
-  return Math.floor(Math.sqrt(power(slot))*2)
+  return skillBonus(compute(slot))
 }
 function multiplier(){
-  return 1+(state.pcs.length-1)*.12+bonuses.reduce((n,value,i)=>n+value*power(i),0)/100
+  const hardware=bonuses.reduce((sum,value,i)=>sum+value*Math.log2(1+compute(i)),0)
+  return 1+(state.pcs.length-1)*.025+hardware/100
 }
 function partOffer(){
   const rank=state.pcs[computer][component]+1
@@ -71,7 +77,7 @@ function partOffer(){
   const cost=Math.round(rigs[rank][5]*[.27,.38,.15,.20][component])
   return {rank,chapter,tier,cost}
 }
-function newPcCost(){return Math.round(1200*1.83**(state.pcs.length-1))}
+function newPcCost(){return Math.round(800*state.pcs.length**2.3)}
 function purchase(key){
   let cost
   if(key==='add'){
@@ -97,7 +103,7 @@ function workshop(animate=false){
   const offer=partOffer()
   const socket=(i,content)=>`<button data-part="${i}" aria-label="${parts[i]}" aria-pressed="${component===i}" class="socket part${i}" data-lv="${pc[i]}">${content}</button>`
   const ready=offer && state.room+1>=offer.chapter && state.tier+1>=offer.tier
-  const nextBonus=Math.floor(Math.sqrt(power(component)+1)*2)-Math.floor(Math.sqrt(power(component))*2)
+  const nextBonus=skillBonus(compute(component)+2**pc[component])-bonus([0,3,1,2][component])
   const choices=state.pcs.map((_,i)=>`<button data-computer="${i}" aria-pressed="${computer===i}">PC ${i+1}</button>`).join('')
   $('#workbench').innerHTML=`
     <div class="title"><h2>Rig PC</h2><small>${state.pcs.length} / ${limit} PC · Ch. ${state.room+1}</small></div>
@@ -113,13 +119,15 @@ function workshop(animate=false){
       </div>
       <div class="parts">${parts.map((name,i)=>`<button data-part="${i}" aria-pressed="${i===component}"><b>${name} · ${pc[i]+1}</b><small>${partName(i,pc[i])}</small></button>`).join('')}</div>
     </div>
+    <div class="stats">${parts.map((name,i)=>`<span>${name} <b>${compute(i)}</b></span>`).join('')}</div>
+    <small>Daya semua PC · ${state.tier<8?'Target '+releasePower[state.tier]+' per komponen':'AI maksimal'}</small>
     <div class="stats">${skills.map((_,i)=>`<span>${['INT','KRE','CODE','ART'][i]} <b>+${bonus(i)}</b></span>`).join('')}</div>
     <section class="offer">${offer?`
       <b>${parts[component]} → ${partName(component,offer.rank)}</b>
-      <p>${nextBonus?'+'+nextBonus+' '+specialties[component]+' · ':''}+${bonuses[component]}% pendapatan dasar · Training lebih cepat</p>
+      <p>${nextBonus?'+'+nextBonus+' '+specialties[component]+' · ':''}+${2**pc[component]} daya ${parts[component]} · Pendapatan naik</p>
       <div class="goal ${ready?'met':''}">Perusahaan Ch. ${offer.chapter} · AI ${models[offer.tier-1]}</div>
       <button class="action" data-action="install" ${ready?'':'disabled'}>${ready?'Pasang':'Terkunci'} · ${money(offer.cost)}</button>`:'Komponen sudah maksimal.'}</section>
-    ${state.pcs.length<limit?row('Tambah PC','+12% pendapatan dasar','add',money(newPcCost())):'<p>Kapasitas penuh · '+(limit===14?'Maksimal':'Slot berikutnya di Ch. '+(capacities.findIndex(n=>n>limit)+1))+'</p>'}
+    ${state.pcs.length<limit?row('Tambah PC','+2,5% pendapatan dasar','add',money(newPcCost())):'<p>Kapasitas penuh · '+(limit===capacities.at(-1)?'Maksimal':'Slot berikutnya di Ch. '+(capacities.findIndex(n=>n>limit)+1))+'</p>'}
     ${row('Server · '+state.server,'+100 kapasitas pengguna','server',money(price('server')))}`
   const strip=$('.computers')
   strip.scrollLeft=strip.children[computer].offsetLeft-strip.offsetLeft
@@ -127,7 +135,7 @@ function workshop(animate=false){
 function requirements(key){
   if(key==='release'){
     const target=targets[state.tier]
-    return [['Semua part di satu PC',state.rig+1,state.tier+2],
+    return [...parts.map((name,i)=>['Daya '+name,compute(i),releasePower[state.tier]]),
       ...skills.map((name,i)=>[name,state.skills[i]+bonus(i),i===3?[1,2,4,7,10,14,19,26][state.tier]:target[i]]),['RP',state.points,target[3]]]
   }
   const [,tier,server,staff,total]=milestones[state.room]
@@ -172,7 +180,7 @@ function paint(){
   $('#company').textContent=state.name
   $('#level').textContent='Lv. '+model()+' · '+(token?'Online':'Tamu')
   $('#chapter').textContent=(state.room+1)+' / 14 · '+rooms[state.room]
-  $('.rig-summary').textContent=state.pcs.length+' / '+capacities[state.room]+' PC · '+rigs[state.rig][0]+'  ›'
+  $('.rig-summary').textContent=state.pcs.length+' / '+capacities[state.room]+' PC · Rig PC  ›'
   $('#cash').textContent=money(state.cash)
   $('#rate').textContent='+$'+rate().toFixed(1)+'/detik'
   $('#research').textContent='✦ '+state.points+' RP'
@@ -219,7 +227,7 @@ function panel(){
     article.innerHTML='<b>AI '+next+'/9 · '+models[state.tier]+'</b>'+
       (next<models.length?checklist('release')+row('Rilis '+models[next],'+35% pengali dasar','release',targets[state.tier][3]+' RP'):'<p>Model tertinggi tercapai.</p>')+
       '<p>'+state.points+' RP · Ketuk robot di karpet untuk riset.</p>'+skills.map((name,i)=>
-      row(name+' · '+state.skills[i]+' + '+bonus(i),'+25 pengguna · '+duration()+' detik','train'+i,state.job?'Sedang dilatih':'5 RP')
+      row(name+' · '+state.skills[i]+' + '+bonus(i),'+25 pengguna · '+duration()+' detik','train'+i,state.job?'Sedang dilatih':trainingCost()+' RP')
     ).join('')
   }
   if(page===3) article.innerHTML=upgrade('staff')
@@ -232,7 +240,12 @@ function panel(){
   }
   if(!dialog.open) dialog.showModal()
 }
-function duration(){return Math.max(5,Math.ceil(24/(1+parts.reduce((n,_,i)=>n+power(i),0)*.12)))}
+function trainingCost(){return 5+state.tier*3+Math.floor((model()-1)/12)}
+function duration(){
+  const workload=24+state.tier*15+model()*2
+  const speed=1+Math.log2(1+parts.reduce((n,_,i)=>n+compute(i),0))*.22
+  return Math.max(10,Math.ceil(workload/speed))
+}
 function act(key){
   if(key==='install' || key==='add') return purchase(key)
   if(key==='research'){
@@ -244,8 +257,8 @@ function act(key){
     state.ai=$('#ai').value.trim() || state.ai
   } else if(key.startsWith('train')){
     if(state.job) return notify('Selesaikan training aktif dulu.')
-    if(state.points<5) return notify('Butuh 5 RP. Ketuk robot di karpet.')
-    state.points-=5
+    if(state.points<trainingCost()) return notify('Butuh '+trainingCost()+' RP. Ketuk robot di karpet.')
+    state.points-=trainingCost()
     const ms=duration()*1000
     state.job={skill:Number(key.at(-1)),duration:ms,end:Date.now()+ms}
     page=0
