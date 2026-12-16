@@ -116,16 +116,23 @@ nav button,.action,.row button,#train,.console,.offer,.blueprint,.parts button,.
 .parts button{padding:9px}
 aside{z-index:10}
 @media(max-width:360px){.pills button{font-size:11px}.meter>div{flex-wrap:wrap}}
-/* The active tab takes 32%, leaving four equal 17% tap zones. */
-main nav{position:relative;isolation:isolate;flex:none;margin:6px 10px calc(10px + env(safe-area-inset-bottom));padding:0;height:60px;border:1px solid #465472;border-radius:36px;background:#121b30ee;box-shadow:0 6px 14px #090e2040,inset 0 1px #ffffff12;--spring:360ms cubic-bezier(.22,.86,.29,1.15)}
-main nav:before{content:"";position:absolute;z-index:-1;left:calc(var(--position,0%) + 4px);top:5px;bottom:5px;width:calc(32% - 8px);border-radius:30px;background:linear-gradient(#acfae0,#74dcbf);box-shadow:inset 0 -3px #49b59e,0 3px 12px #53deb826;transition:left var(--spring)}
-main nav button{display:flex;align-items:center;justify-content:center;min-width:0;flex:0 0 17%;gap:0;padding:0;background:none;border-radius:32px;transition:flex-basis var(--spring),transform .15s}
-main nav button[aria-current]{flex-basis:32%;background:transparent;color:#112b37}
-main nav svg{flex:none;width:24px;height:24px;filter:drop-shadow(0 2px #09122d44);transition:transform var(--spring)}
-main nav [aria-current] svg{transform:translateY(-3px) scale(1.14)}
-main nav span{overflow:hidden;white-space:nowrap;max-width:0;opacity:0;transition:max-width var(--spring),opacity .15s;font-size:12px}
-main nav [aria-current] span{max-width:74px;padding-left:6px;opacity:1;transition-delay:0s,.09s}
-main nav button:active{transform:scale(.9)}
+main nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));flex:none;background:#f2f4ff;padding:6px 5px calc(6px + env(safe-area-inset-bottom));border-top:2px solid white;box-shadow:0 -4px 16px #10193522}
+main nav button{position:relative;display:grid;place-items:center;gap:4px;min-width:0;padding:8px 0 5px;color:#364361;font-size:clamp(10px,3vw,12px);border-radius:14px;transition:background .18s}
+main nav svg{width:32px;height:32px;filter:drop-shadow(0 2px #29294126)}
+main nav [aria-current]{color:#153255;background:#c6f4e5}
+main nav [aria-current]:before{content:"";position:absolute;top:0;width:27px;height:3px;border-radius:8px;background:#168175}
+main nav [aria-current] svg{animation:hop .32s ease-out}
+@keyframes hop{50%{transform:translateY(-4px) scale(1.08)}}
+.quick{display:flex;gap:8px;padding:8px 12px 3px}
+.quick button,.shortcut{display:block;flex:1;color:#c2f5f1;border-radius:12px;background:#344660;padding:10px 6px;font-size:13px}
+.shortcut{flex:none;padding-inline:12px}
+#contracts{background:#ffe3a5;color:#513511}
+:is(.building,.managing) .quick{display:none}
+.jobs .summary{display:flex;justify-content:space-between;color:#94efd9;font-size:14px}
+.project{padding:15px 16px 0;border-radius:18px;background:#2a3853;margin:12px 0;border-left:4px solid #84e0cb}
+.project:nth-of-type(2){border-color:#f6b575}.project:nth-of-type(3){border-color:#bca7ff}
+.project h3{margin:4px 0 7px;font-size:18px}.project .row{margin-top:10px;padding:10px 0}.project .row>b{color:#ffdc95}
+@media(max-height:650px){main nav svg{height:26px;width:26px}.quick button{padding:7px 3px}}
 .products .summary,.product{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .products .summary{background:#2a3e54;color:#9af1d7;padding:15px;border-radius:16px;margin:12px 0}
 .product{width:100%;border-bottom:1px solid #ffffff18;text-align:left;padding:15px 2px;font-size:14px}
@@ -134,5 +141,6 @@ main nav button:active{transform:scale(.9)}
 .products h2{margin-top:20px}.products .action{width:100%}
 .products .resource>div:first-child{flex-wrap:wrap;font-size:14px}
 .resource strong{font-size:14px}
-@media(max-width:385px){main nav{margin-inline:5px}main nav span{font-size:10px}main nav [aria-current] span{padding-left:4px}main nav svg{width:20px;height:20px}.resource>div{flex-wrap:wrap}}
-@media(prefers-reduced-motion:reduce){main nav *,main nav:before{transition:none}}
+@media(max-width:385px){.resource>div{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){main nav *{transition:none}}
+.bot #bonus{bottom:122%}

@@ -278,7 +278,22 @@ export function drawRoom(state){
   rect(90,148,24,2,wood)
   ctx.save()
   ctx.scale(2,2)
+  const stage=state.tier
+  const accent=[teal,gold,'#84bbff','#f598ce','#b79bff','#ff806c','#58f4ff','#bcfd92','#ffde62'][stage]
+  if(stage>=2){
+    for(const x of [43,57]) tile(x,65,3,5,accent)
+  }
+  if(stage>=4) sprite(['oot   too',' oot tot','  ooooo'],47,60)
+  if(stage>=6){
+    for(const x of [41,58]) sprite(['toot',' tt','  t'],x,71)
+  }
   sprite(robot,45,62)
+  for(const x of [48,53]) rect(x,67,2,2,accent)
+  if(stage>=1) rect(50,62,3,1,accent)
+  if(stage>=3) tile(49,70,5,3,accent)
+  if(stage>=5) rect(46,65,11,1,accent)
+  if(stage>=7) sprite(['t       t','tt  o  tt',' ttttttt'],47,60)
+  if(stage===8) sprite(['  ooooo',' o     o','  ooooo'],47,56)
   ctx.restore()
 }
 

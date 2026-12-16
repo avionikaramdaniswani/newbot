@@ -116,3 +116,47 @@ test('Products respect unlocks, stats, cash, server capacity and level 50',()=>s
   assert.equal(average([0,1,2,3]),100)
   assert.ok(economy().items.every(p=>p.revenue>0))
 `))
+test('Contracts enforce eligibility, concurrency, timer, persistence and one payout',()=>simulate(`
+  initProjects()
+  assert.ok(!jobAction(0,false))
+  state.resources.fill(5000)
+  assert.ok(jobAction(0,false))
+  assert.ok(!jobAction(1,false))
+  assert.ok(!jobAction(0,true))
+  state=JSON.parse(JSON.stringify(state))
+  initProjects()
+  state.jobs[0].end=Date.now()
+  assert.ok(jobAction(0,true))
+  assert.equal(state.cash,100)
+  assert.equal(state.reputation,10)
+  assert.ok(!jobAction(0,true))
+  assert.equal(contract(2).tier,1)
+  state.tier=1
+  assert.ok(contract(2).ready)
+  state.reputation=100
+  assert.equal(jobLimit(),2)
+  state.reputation=500
+  assert.equal(jobLimit(),3)
+`))
+test('Research, marketing and evolution affect the correct production channels',()=>simulate(`
+  initProjects()
+  migrateFleet()
+  state.staff=0
+  state.products=products.map(()=>0)
+  state.cash=1000000
+  assert.ok(invest(false,0))
+  assert.equal(production(0),1.2)
+  assert.equal(production(3),1)
+  assert.ok(!invest(false,0))
+  assert.ok(!invest(true,0))
+  state.products[0]=1
+  const before=productInfo(0).demand
+  for(let i=0;i<5;i++) assert.ok(invest(true,0))
+  assert.ok(productInfo(0).demand>before)
+  assert.ok(!invest(true,0))
+  state.tier=8
+  assert.equal(robotBonus(),21)
+  assert.ok(act('research'))
+  assert.ok(!act('research'))
+  assert.equal(state.resources[1],21)
+`))
