@@ -168,8 +168,18 @@ async function detail(id){
     ${episodes(a.episodes,recent?.resume)}`
 }
 const direct=url=>/\.(mp4|webm|m4v)(?:[?#]|$)/i.test(url)
-function sources(a){
+function sources(a,shared=false){
   const urls=new Map()
+  if(shared){
+    const choices=arr(a.downloads).filter(d=>d.format==='MP4').flatMap(d=>
+      arr(d.links).map(l=>({...l,name:'Pixel '+d.resolution})))
+    for(const item of [...arr(a.mirrors),...arr(a.sources),...choices]){
+      const id=secure(item.url).match(/^https:\/\/pixeldrain\.com\/u\/([A-Za-z0-9_-]+)(?:[?#/]|$)/)?.[1]
+      if(!id)continue
+      const url='https://pixeldrain.com/api/file/'+id
+      if(!urls.has(url))urls.set(url,{url,native:true,label:item.name||'Pixel HD'})
+    }
+  }
   for(const s of [...arr(a.mirrors),...arr(a.sources),{url:a.default_iframe}]){
     const url=secure(s.url)
     if(!url||new URL(url).hostname==='pixeldrain.com')continue
@@ -180,13 +190,13 @@ function sources(a){
 }
 function joinPanel(){
   return `<section class="invite"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="15" rx="4"/><path d="M8 21h8M10 7l5 3.5-5 3.5z"/></svg>Watch Party</h2>
-    <form id="join"><input aria-label="Kode ruangan" placeholder="Kode ruangan" autocomplete="off" autocapitalize="characters" required maxlength="12"><button class="primary">Gabung →</button></form></section>`
+    <form id="join"><input aria-label="Kode ruangan" placeholder="Kode 4 karakter" autocomplete="off" autocapitalize="characters" required maxlength="4"><button class="primary">Gabung →</button></form></section>`
 }
 function joinRoom(e){
   e.preventDefault()
   const input=$('#join input')
   const room=input.value.toUpperCase().replace(/[\s-]/g,'')
-  if(!/^[A-F0-9]{8}$/.test(room))return toast('Periksa kode 8 karakter')
+  if(!/^[A-Z0-9]{4}$/.test(room))return toast('Periksa kode 4 karakter')
   location.hash=link('party',{room})
 }
 async function watch(id){
@@ -194,7 +204,7 @@ async function watch(id){
   const {data:a}=await api('episode/'+id)
   const series=slug(a.anime_slug||a.detail_slug||a.anime?.slug)
   if(!series||a.anime?.uncensored||!clean([{...a.anime,slug:series}]).length)throw Error()
-  servers=sources(a)
+  servers=sources(a,!!party)
   const prev=slug(a.prev_episode||a.prev?.slug),next=slug(a.next_episode||a.next?.slug)
   if(signal.aborted)return ''
   episode={id,next,series,title:String(a.anime_title||a.anime?.title||a.title).slice(0,100),genres:arr(a.anime?.genres).map(g=>String(g.name||g).slice(0,30)).slice(0,6)}
@@ -204,9 +214,9 @@ async function watch(id){
     <button data-share aria-label="Salin kode ruangan">${party.room} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 5V3H3v13h2"/></svg></button>
     <button data-leave>${party.host?'Akhiri':'Keluar'}</button></div>
     <div class="theater"><div class="cinema"><div id="screen"></div>
-    <h1>${esc(a.title)}</h1><p id="roomStatus"></p>
+    <h1>${esc(a.title)}</h1><p id="roomStatus"></p><button hidden id="unlock">Ketuk untuk mengikuti host</button>
     <details><summary>Pemutar${party.host?' & episode':''}</summary>
-    <div id="tools"></div><div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${esc(s.label)}</button>`).join('')}</div>
+    <div id="tools"></div><div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${s.native?'Sinkron · ':''}${esc(s.label)}</button>`).join('')}</div>
     <a id="external" target="_blank" rel="noopener noreferrer">Buka pemutar ↗</a>
     ${party.host?episodes(a.episode_list,id):''}</details></div>${partyBox()}</div>`
   return `<a class="back" href="${link('detail',{id:series})}">${icon('back')} Detail anime</a>
@@ -225,6 +235,21 @@ function play(i){
   $('#screen').innerHTML=s.native?`<video src="${esc(s.url)}" controls playsinline></video>`:
     `<iframe title="Pemutar video" src="${esc(s.url)}" allow="fullscreen; picture-in-picture; autoplay" allowfullscreen referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>`
   smartPlayer()
+  if(party){
+    $('#unlock').hidden=true
+    const v=$('#screen video')
+    if(v){
+      v.onerror=()=>{
+        if(v!==$('#screen video'))return
+        const next=servers.findIndex((item,k)=>k>i&&item.native)
+        if(next>=0)return play(next)
+        $('#roomStatus').textContent='Video gagal dimuat. Pilih server lain di Pemutar.'
+        $('.cinema details').open=true
+      }
+      v.onloadeddata=()=>{if(party&&!party.host)followHost(v,party)}
+    }
+    sendPlayback()
+  }
 }
 function collection(p){
   const key=p.get('tab')==='recent'?'recent':'saved'
@@ -376,7 +401,7 @@ function smartPlayer(){
   let last=0,tap=0,side=0
   v.onloadedmetadata=()=>{
     if((!party||party.host)&&pos<v.duration-1)v.currentTime=pos
-    if(autoplay===episode.id){autoplay='';v.play().catch(()=>toast('Tekan Play untuk mulai'))}
+    if(autoplay===episode.id&&(!party||party.host)){autoplay='';v.play().catch(()=>toast('Tekan Play untuk mulai'))}
   }
   v.onpointerup=e=>{
     const box=v.getBoundingClientRect()
@@ -414,13 +439,19 @@ window.addEventListener('pagehide',()=>{
 })
 
 const roomCall=(action,extra={})=>post('party',{action,device:deviceKey,room:party?.room,name:library.name||'Tamu '+deviceKey.slice(0,4),...extra})
+function hostUpdate(state){
+  const active=party
+  const send=()=>roomCall('sync',{...state,room:active.room})
+  active.pending=(active.pending||Promise.resolve()).then(send,send)
+  return active.pending
+}
 function goEpisode(id){
   if(party&&!party.host)return toast('Episode dipilih oleh host')
   autoplay=id
   if(party){
     const active=party
     active.changing=true
-    roomCall('sync',{episode:id,position:null,playing:false}).then(()=>{
+    hostUpdate({episode:id,position:null,playing:false}).then(()=>{
       if(party===active)location.replace(link('party',{id,room:party.room}))
     }).catch(()=>{active.changing=false;toast('Gagal mengganti episode')})
   }else location.hash=link('watch',{id})
@@ -428,7 +459,39 @@ function goEpisode(id){
 function sendPlayback(){
   const v=$('#screen video')
   if(!party?.host||!episode||party.changing)return
-  roomCall('sync',{episode:episode.id,position:v?.currentTime??null,playing:!!v&&!v.paused}).catch(()=>{})
+  hostUpdate({episode:episode.id,position:v?.currentTime??null,playing:!!v&&!v.paused}).catch(()=>{})
+}
+function followHost(v,data){
+  const unlock=$('#unlock')
+  if(!v||v.error||v.readyState<1||data.position==null||data.host)return
+  if(Math.abs(v.currentTime-data.position)>(data.playing?1.2:0.25))v.currentTime=data.position
+  if(!data.playing){
+    unlock.hidden=true
+    if(!v.paused)v.pause()
+    return
+  }
+  if(!v.paused){unlock.hidden=true;return}
+  if(!unlock.hidden||v.dataset.starting)return
+  v.dataset.starting='1'
+  const start=async()=>{
+    try{
+      await v.play()
+    }catch(e){
+      if(e.name!=='NotAllowedError'||v!==$('#screen video')||!party?.playing)return
+      v.muted=true
+      try{await v.play();toast('Video dimulai tanpa suara. Aktifkan audio di pemutar.')}
+      catch{
+        if(v!==$('#screen video')||!party?.playing)return
+        unlock.hidden=false
+        unlock.onclick=()=>{
+          unlock.hidden=true
+          v.muted=false
+          followHost(v,party)
+        }
+      }
+    }finally{delete v.dataset.starting}
+  }
+  start()
 }
 function partyBox(){
   if(!party)return '<button class="partyStart" data-create>＋ Buat Watch Party</button>'
@@ -443,25 +506,26 @@ function drawParty(data){
   $('#count').textContent=data.people.length+' online'
   $('#people').textContent=data.people.map(p=>p.name+(p.host?' (host)':'')).join(', ')
   const v=$('#screen video')
-  $('#roomStatus').textContent=v&&(party.host||data.position!==null)?'Video mengikuti host':'Episode mengikuti host · Tekan Play bersama'
-  const html=data.chat.map(m=>`<p><b>${esc(m.name)}</b> ${esc(m.text)}</p>`).join('')
-  if(chat.dataset.last!==String(data.chat.at(-1)?.at)){
+  if(!v?.error)$('#roomStatus').textContent=!v?'Server eksternal · Play dan jeda manual':
+    party.host?'Kamu mengontrol pemutaran':data.position==null?'Menunggu host memilih server sinkron':
+    data.playing?'Mengikuti host':'Dijeda oleh host'
+  const html=data.chat.map(m=>m.kind==='join'
+    ?`<p class="joined">${esc(m.name)} telah bergabung ke Watch Party</p>`
+    :`<p><b>${esc(m.name)}</b> ${esc(m.text)}</p>`).join('')
+  if(chat.dataset.last!==html){
     chat.innerHTML=html||'<p class="firstChat">Mulai obrolan pertama</p>'
     chat.scrollTop=chat.scrollHeight
-    chat.dataset.last=String(data.chat.at(-1)?.at)
+    chat.dataset.last=html
   }
-  if(!data.host&&v&&data.position!==null&&v.readyState>=1){
-    if(Math.abs(v.currentTime-data.position)>2)v.currentTime=data.position
-    if(data.playing&&v.paused)v.play().catch(()=>{if($('#roomStatus'))$('#roomStatus').textContent='Tekan Play untuk sinkronisasi'})
-    if(!data.playing&&!v.paused)v.pause()
-  }
+  Object.assign(party,{position:data.position,playing:data.playing})
+  followHost(v,data)
 }
 function monitorRoom(){
   const room=party,signal=controller.signal
   const update=data=>{
     if(signal.aborted||party!==room||room.changing)return
     if(data.episode!==episode.id){
-      autoplay=data.episode
+      autoplay=''
       location.replace(link('party',{id:data.episode,room:room.room}))
     }else drawParty(data)
   }
@@ -479,7 +543,7 @@ function monitorRoom(){
     try{
       if(!document.hidden&&!room.changing){
         const v=$('#screen video')
-        update(await (room.host?roomCall('sync',{episode:episode.id,position:v?.currentTime??null,playing:!!v&&!v.paused}):roomCall('poll')))
+        update(await (room.host?hostUpdate({episode:episode.id,position:v?.currentTime??null,playing:!!v&&!v.paused}):roomCall('poll')))
 
       }
     }catch(e){
@@ -491,9 +555,9 @@ function monitorRoom(){
       }
       if(!signal.aborted)$('#roomStatus').textContent='Menyambung ulang…'
     }
-    if(!signal.aborted)setTimeout(poll,3000)
+    if(!signal.aborted)setTimeout(poll,room.host?2500:900)
   }
-  setTimeout(poll,3000)
+  setTimeout(poll,900)
 }
 async function partyAction(d,b){
   if('create'in d){
@@ -574,7 +638,7 @@ async function render(){
   const [route,query]=location.hash.slice(1).split('?')
   const p=new URLSearchParams(query)
   let id=slug(p.get('id'))
-  const room=route==='party'&&/^[A-F0-9]{8}$/.test(p.get('room'))?p.get('room'):''
+  const room=route==='party'&&/^[A-Z0-9]{4}$/.test(p.get('room'))?p.get('room'):''
   document.body.classList.toggle('inRoom',!!room)
   if(previous && previous.room!==room)post('party',{device:deviceKey,action:'leave',room:previous.room}).catch(()=>{})
   const tab=route==='viewer'?'profile':Object.hasOwn(menu,route)?route:'home'

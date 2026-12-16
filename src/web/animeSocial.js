@@ -1,4 +1,4 @@
-import {createHash,randomBytes} from 'node:crypto'
+import {createHash,randomBytes,randomInt} from 'node:crypto'
 
 const hash=value=>createHash('sha256').update(value).digest('hex')
 const validId=value=>typeof value==='string'&&/^[\w-]{1,240}$/.test(value)
@@ -59,7 +59,7 @@ export async function registerAnimeSocial(app,db){
     if(action==='create'){
       if(!validId(episode))return bad()
       for(let attempt=0;attempt<5;attempt++){
-        const _id=randomBytes(4).toString('hex').toUpperCase()
+        const _id=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')
         try{
           await rooms.insertOne({_id,host:hash(_id+device),episode,chat:[],members:{},expires:new Date(now+21600000)})
           return {room:_id}
@@ -67,7 +67,7 @@ export async function registerAnimeSocial(app,db){
       }
       return reply.code(503).send({})
     }
-    if(typeof room!=='string'||!/^[A-F0-9]{8}$/.test(room))return bad()
+    if(typeof room!=='string'||!/^[A-Z0-9]{4}$/.test(room))return bad()
     const user=hash(room+device)
     const filter={_id:room,expires:{$gt:new Date(now)}}
     const member='members.'+user
@@ -99,7 +99,17 @@ export async function registerAnimeSocial(app,db){
       fields[member+'.seen']=now
       fields[member+'.name']=nick
     }else return bad()
-    const r=await rooms.findOneAndUpdate(filter,update,{returnDocument:'after'})
+    let r
+    if(action==='poll'){
+      // Only the first concurrent request can register this member.
+      r=await rooms.findOneAndUpdate({...filter,[member]:{$exists:true}},update,{returnDocument:'after'})
+      if(!r){
+        const notice={kind:'join',name:nick,at:now}
+        r=await rooms.findOneAndUpdate({...filter,[member]:{$exists:false}},
+          {...update,$push:{chat:{$each:[notice],$slice:-40}}},{returnDocument:'after'})
+      }
+    }
+    r??=await rooms.findOneAndUpdate(filter,update,{returnDocument:'after'})
     if(!r)return reply.code(action==='chat'?429:404).send({})
     const people=Object.entries(r.members).filter(([,v])=>v.seen>now-20000)
       .map(([id,v])=>({name:v.name,host:id===r.host}))

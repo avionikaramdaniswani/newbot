@@ -66,6 +66,9 @@ test('Animekompi episode routes, genre choices, safety and mirror deduplication'
   const list=api.sources({mirrors:[{url},{url:'javascript:alert(1)'},{url:'https://example.org/admin'}],default_iframe:url})
   assert.equal(list.length,1)
   assert.equal(list[0].url,url)
+  const synced=api.sources({mirrors:[{url},{url:'https://pixeldrain.com/u/abcd1234'}]},true)
+  assert.equal(synced[0].url,'https://pixeldrain.com/api/file/abcd1234')
+  assert.equal(synced[0].native,true)
 })
 import {registerAnimeSocial} from '../src/web/animeSocial.js'
 
@@ -95,6 +98,9 @@ test('Party invitation grants chat and viewing but never playback control',async
     },
     async findOneAndUpdate(filter,update){
       if(record?._id!==filter._id||filter.host&&record.host!==filter.host)return null
+      for(const [key,cond] of Object.entries(filter)){
+        if(key.startsWith('members.')&&cond.$exists!==undefined&&!!record.members[key.split('.')[1]]!==cond.$exists)return null
+      }
       for(const [key,value] of Object.entries(update.$set)){
         const [,uid,prop]=key.split('.')
         if(uid)(record.members[uid]??={})[prop]=value
@@ -109,7 +115,7 @@ test('Party invitation grants chat and viewing but never playback control',async
   const post=(device,action,fields={})=>app.inject({method:'POST',url:'/anime/party',
     payload:{action,device,room:record?._id,...fields}})
   const {room}=(await post(host,'create',{episode:'show-1'})).json()
-  assert.match(room,/^[A-F0-9]{8}$/)
+  assert.match(room,/^[A-Z0-9]{4}$/)
   const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
   const location={}
   const input={value:room.toLowerCase()}
@@ -126,15 +132,22 @@ test('Party invitation grants chat and viewing but never playback control',async
   assert.equal(other.json().host,false)
   assert.equal(other.json().people.length,2)
   assert.ok(!other.body.includes(record.host))
+  assert.equal(other.json().chat.at(-1).kind,'join')
+  assert.equal(other.json().chat.at(-1).name,'Guest')
+  assert.equal((await post(guest,'poll')).json().chat.length,2)
+  await post(host,'sync',{episode:'show-1',position:7,playing:true})
+  const playing=(await post(guest,'poll')).json()
+  assert.ok(playing.playing&&playing.position>=7)
   assert.equal((await post(guest,'sync',{episode:'show-2',position:2})).statusCode,404)
   assert.equal(record.episode,'show-1')
   await post(host,'sync',{episode:'show-2',position:22,playing:false})
   const msg=(await post(guest,'chat',{text:'Hai'})).json()
   assert.equal(msg.episode,'show-2')
   assert.equal(msg.position,22)
-  assert.equal(msg.chat[0].text,'Hai')
+  assert.equal(msg.chat.at(-1).text,'Hai')
   await post(guest,'leave')
   assert.equal((await post(host,'poll')).json().people.length,1)
+  assert.equal((await post(guest,'poll')).json().chat.filter(m=>m.kind==='join').length,3)
   await post(host,'end')
   assert.equal((await post(guest,'poll',{room})).statusCode,404)
   assert.equal((await app.inject({method:'POST',url:'/anime/profile',payload:{}})).statusCode,401)
@@ -179,10 +192,10 @@ test('Party player separates chat and host controls from solo viewing',async()=>
     '\ncontroller=new AbortController();({watch,joinPanel})',context)
   assert.match(ui.joinPanel(),/id="join"/)
   assert.match(await ui.watch('ep2'),/data-create/)
-  context.party={room:'AB123456',host:false}
+  context.party={room:'AB12',host:false}
   const html=await ui.watch('ep2')
   assert.match(html,/id="chat"/)
-  assert.match(html,/AB123456/)
+  assert.match(html,/AB12/)
   assert.doesNotMatch(html,/Detail anime|data-create|ep3/)
   context.party.host=true
   assert.match(await ui.watch('ep2'),/ep3/)
@@ -230,4 +243,39 @@ test('Progress uses real duration and Wrapped excludes undated and unfinished ep
   assert.equal(summary.genre,'Drama')
   assert.equal(summary.show,'New')
   assert.doesNotMatch(summary.text,/Old/)
+})
+
+test('Party guests follow play, seek, pause, muted autoplay and tap fallback',async()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const party={host:false,playing:true,position:14}
+  const unlock={hidden:true}
+  let policy='allowed'
+  const v={readyState:3,paused:true,currentTime:0,dataset:{},muted:false,
+    async play(){
+      if(policy==='blocked'||policy==='muted'&&!this.muted)throw Object.assign(Error(),{name:'NotAllowedError'})
+      this.paused=false
+    },
+    pause(){this.paused=true}}
+  const follow=runInNewContext(code.slice(code.indexOf('function followHost'),code.indexOf('function partyBox'))+'\nfollowHost',
+    {party,$:q=>q==='#unlock'?unlock:v,toast(){}})
+  const tick=async()=>{follow(v,party);await new Promise(resolve=>setImmediate(resolve))}
+  await tick()
+  assert.equal(v.currentTime,14)
+  assert.equal(v.paused,false)
+  party.position=80
+  party.playing=false
+  await tick()
+  assert.equal(v.currentTime,80)
+  assert.equal(v.paused,true)
+  policy='muted'
+  party.playing=true
+  await tick()
+  assert.ok(v.muted&&!v.paused)
+  policy='blocked'
+  v.pause()
+  await tick()
+  assert.equal(unlock.hidden,false)
+  policy='allowed'
+  unlock.onclick()
+  assert.ok(!v.paused&&!v.muted&&unlock.hidden)
 })
