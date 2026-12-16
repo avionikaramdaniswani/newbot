@@ -1,3 +1,4 @@
+import { registerTycoon } from './web/tycoonRoutes.js'
 import { registerTunas } from './web/tunasRoutes.js'
 import Fastify from 'fastify'
 import pino from 'pino'
@@ -64,7 +65,8 @@ let stopping = false
 let writes = Promise.resolve()
 
 const catalog = db.collection('shop_catalog')
-const shop = createShop({ getPublicUrl: () => publicUrl })
+const issueTycoon = await registerTycoon(app, db)
+const shop = createShop({ issueTycoon, getPublicUrl: () => publicUrl })
 const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : null)
 await shopAccess.init()
 const banners = shopBanners(settings)
