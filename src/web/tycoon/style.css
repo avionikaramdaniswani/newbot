@@ -116,12 +116,22 @@ nav button,.action,.row button,#train,.console,.offer,.blueprint,.parts button,.
 .parts button{padding:9px}
 aside{z-index:10}
 @media(max-width:360px){.pills button{font-size:11px}.meter>div{flex-wrap:wrap}}
-main nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));flex:none;background:#f2f4ff;padding:6px 5px calc(6px + env(safe-area-inset-bottom));border-top:2px solid white;box-shadow:0 -4px 16px #10193522}
-main nav button{position:relative;display:grid;place-items:center;gap:4px;min-width:0;padding:8px 0 5px;color:#364361;font-size:clamp(10px,3vw,12px);border-radius:14px;transition:background .18s}
-main nav svg{width:32px;height:32px;filter:drop-shadow(0 2px #29294126)}
-main nav [aria-current]{color:#153255;background:#c6f4e5}
-main nav [aria-current]:before{content:"";position:absolute;top:0;width:27px;height:3px;border-radius:8px;background:#168175}
-main nav [aria-current] svg{animation:hop .32s ease-out}
+main nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));flex:none;background:#f4f6fc;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:1px solid #c8cede;box-shadow:0 -3px 14px #10193522}
+main nav button{position:relative;display:grid;place-items:center;gap:5px;min-width:0;padding:8px 0;color:#475574;font-size:clamp(11px,3vw,13px);font-weight:650;border-radius:13px;transition:background .18s}
+main nav svg{width:24px;height:24px}
+main nav [aria-current]{color:#075b54;background:#cbefe6;font-weight:800}
+main nav [aria-current] svg{animation:hop .28s ease-out}
+.trophy{display:flex;align-items:center;gap:5px;pointer-events:auto;font:700 12px system-ui;color:#4d321e;background:#fff2bf;border:1px solid #dcad55;box-shadow:0 2px #ab723b;border-radius:12px;padding:7px 10px}
+.categories{display:flex;flex-wrap:wrap;gap:6px}
+.categories button,.return{font-size:13px;padding:8px 11px;background:#354563;border-radius:12px}
+.categories [aria-pressed=true]{background:#9eeed9;color:#152b3b}
+.ranking{display:grid;grid-template-columns:26px 1fr auto;text-align:left;align-items:center;gap:6px;width:100%;padding:14px 6px;border-bottom:1px solid #ffffff1a;font-size:14px}
+.ranking span,.ranking b{overflow-wrap:anywhere;min-width:0}
+.ranking>b{color:#93eed5;font-size:13px;max-width:36vw}
+.ranking strong{color:#ffda88}.mine{background:#30495c;border-radius:12px}
+#visit{display:block;width:min(100%,320px);margin:14px auto;image-rendering:pixelated;border-radius:16px}
+.visit-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#2b3953;border-radius:15px;padding:13px;overflow-wrap:anywhere}
+.jobs .project p{font-size:13px;color:#ffd99a}
 @keyframes hop{50%{transform:translateY(-4px) scale(1.08)}}
 .quick{display:flex;gap:8px;padding:8px 12px 3px}
 .quick button,.shortcut{display:block;flex:1;color:#c2f5f1;border-radius:12px;background:#344660;padding:10px 6px;font-size:13px}

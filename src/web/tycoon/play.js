@@ -1,28 +1,30 @@
-import {displayRoom} from './room.js?v=evolution12'
+import {displayRoom,drawRoom} from './room.js?v=social13'
+import {metrics,skills,models,targets,capacities,costAt,products,techBonus} from './metrics.js?v=social13'
+const boosted=(...args)=>metrics(state).boosted(...args)
+const production=(...args)=>metrics(state).production(...args)
+const quality=(...args)=>metrics(state).quality(...args)
+const score=(...args)=>metrics(state).score(...args)
+const average=(...args)=>metrics(state).average(...args)
+const productInfo=(...args)=>metrics(state).productInfo(...args)
+const economy=(...args)=>metrics(state).economy(...args)
+const users=(...args)=>metrics(state).users(...args)
+const rate=(...args)=>metrics(state).rate(...args)
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
 const tabs=['Office','My AI','My PC','Products','Company']
-// One character per pixel. Shared ink and highlights keep the five sprites consistent.
-const palette={x:'#19223c',w:'#fff4cc',b:'#75cfff',n:'#5071b3',p:'#bc99ff',v:'#8159bf',m:'#62ecc2',g:'#28968e',y:'#ffce66',o:'#e88445',r:'#ff828e'}
-const sprites=[
-  '.....xx...../....xrrx..x./...xrwwrxxx./..xrwwwwrrx./.xrrrrrrrrrx/xxooooooooox/.xwwwwwwwwx./.xwbbwwbbwx./.xwnnxxnnwx./.xwwwxooxwx./.xxxxxyxxxx./xggmmmmmmggx',
-  '.....yy...../.....xx...../..xxxxxxxx../.xwwwwwwwwx./.xwxxxxxxwx./xbxxmxxmxxbx/xnxxmxxmxxnx/.xbxxxxxxbx./..xbbbbbbx../...xxxxxx.../....xmmx..../....xxxx....',
-  '.xxxxxxxxxx./.xppppppvvx./.xvxxxxxxvx./.xvxmmggxvx./.xvxgbwmxvx./.xvxggmmxvx./.xvxxxxxxvx./.xppppppvvx./.xvxxxxymvx./.xvvvvvvvvx./.xxxxxxxxxx./..xx....xx..',
-  '.....w....../..m..y...p../....www...../.xxx.y..xxx./xyyyxxxxyyyx/.xowyywywox./xwwoxxxxowwx/.xyyyxoyyyx./..xwyxoyox../..xyyxooox../...xyxoox.../....xxxx....',
-  '......x...../.....xbx..../....xwwnx.../...xbbbbnx../...xwywynx../.xxxxbbbnx../.xppxwywynx./.xwwxbbbnxx./.xppxwywxmx./.xwwxbbbxgx./.xppxnnnxgx./xxxxxxxxxxxx'
+const icons=[
+  'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',
+  'M12 6V3 M10 3h4 M5 6h14l2 3v8l-2 3H5l-2-3V9z M8 11v2 M16 11v2 M10 16h4',
+  'M3 4h18v13H3z M8 21h8 M12 17v4 M6 14h12',
+  'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7 5l9 5',
+  'M2 21h20 M4 21V4l11-2v19 M15 9h5v12 M8 8h3 M8 12h3 M8 16h3'
 ]
-function pixelIcon(sprite){
-  const pixels=sprite.split('/').map((line,y)=>[...line].map((c,x)=>palette[c]?
-    `<rect x="${x}" y="${y}" width="1" height="1" fill="${palette[c]}"/>`:'').join('')).join('')
-  return `<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">${pixels}</svg>`
-}
-$('nav').innerHTML=tabs.map((label,i)=>`<button data-page="${i}" aria-label="${label}">${pixelIcon(sprites[i])}<span>${label}</span></button>`).join('')
+$('nav').innerHTML=tabs.map((label,i)=>`<button data-page="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" aria-hidden="true"><path d="${icons[i]}"/></svg>${label}</button>`).join('')
 const token=location.hash.slice(1) || sessionStorage.getItem('tycoon-token')
 if(location.hash){
   sessionStorage.setItem('tycoon-token',token)
   history.replaceState(null,'',location.pathname)
 }
-const skills=['INT','Kreativitas','Coding','ART']
 const rooms=['Gudang Bekas','Garasi Rumah','Kamar Developer','Studio Indie','Kantor Startup','Software House','AI Research Lab','Corporate Office','Data Center','Tech Campus','AI Headquarters','Smart City','Orbital Station','Interstellar AI']
 // Harga ekspansi, tahap AI, level server, peneliti, pengguna
 const milestones=[
@@ -32,39 +34,11 @@ const milestones=[
   [26000000,7,11,8,1050],[52000000,8,13,9,1250],
   [96000000,8,15,10,1500],[180000000,9,18,12,1800]
 ]
-const models=['Seed','Spark','Echo','Prism','Atlas','Helix','Aurora','Cosmos','Infinity']
-// INT, Kreativitas, Coding, ART, biaya rilis
-const targets=[
-  [1800,1200,1500,900,900],
-  [18000,14000,22000,12000,6500],
-  [130000,160000,120000,180000,38000],
-  [900000,650000,1050000,810000,165000],
-  [6000000,7400000,5200000,6800000,850000],
-  [36000000,29000000,42000000,33000000,4300000],
-  [210000000,175000000,195000000,240000000,22000000],
-  [1200000000,960000000,1350000000,1100000000,95000000]
-]
 const fmt=value=>Math.floor(value).toLocaleString('id-ID')
-const skillSlots=[0,2,3,1]
-const capacities=[3,5,8,12,16,20,24,30,36,42,48,54,60,64]
 const classes=['Legacy','Basic','Entry','Standard','Advanced','Professional','Workstation','Enterprise','Industrial','Research','Supercomputer','Quantum','Orbital','Interstellar']
 const parts=['CPU','GPU','RAM','SSD']
 const specialties=['INT','ART','Kreativitas','Coding']
-const output=rank=>[1,2,3,5,7,10,14][rank] ?? Math.round(14*1.105**(rank-6))
 const chapterOf=rank=>Math.min(13,Math.floor(rank/7))
-function boosted(rank,slot){
-  return output(rank)*(5+(state.tech?.[slot]??0))/5
-}
-function production(skill){
-  return boosted(state.blueprint[skillSlots[skill]],skillSlots[skill])*state.units
-}
-function quality(){
-  return Math.floor(state.resources.reduce((sum,n)=>sum+Math.log2(1+n/1000),0))
-}
-function multiplier(){
-  const hardware=skills.reduce((sum,_,i)=>sum+Math.log2(1+production(i)),0)
-  return 1+(state.units-1)*.025+hardware*.04+quality()*.01
-}
 function trainingProgress(){
   const target=targets[state.tier]
   if(!target) return {seconds:0,progress:1}
@@ -106,7 +80,6 @@ function cap(){
   while(room>0 && required[room]>state.tier) room--
   return room===13?99:7*(room+1)-1
 }
-const costAt=(slot,rank)=>Math.round([45,56,30,38][slot]*1.14**rank)
 function migrateFleet(){
   if(state.pcVersion===2) return
   const pcs=state.pcs ?? [Array(4).fill(state.rig)]
@@ -213,56 +186,7 @@ async function cloud(body){
 }
 function model(){return state.tier+1}
 // Minimum model and skills used by each product.
-const products=[
-  ['AI Chatbot',0,[0]],['AI Translator',1,[0,1]],['AI Writer',1,[1]],
-  ['AI Image Generator',2,[3]],['AI Code Assistant',2,[2]],
-  ['AI Voice Generator',3,[1,3]],['AI Music Generator',4,[3,1]],
-  ['AI Video Generator',5,[3,0]],['AI Search Engine',6,[0,2]],
-  ['AI Agent',7,[0,1,2,3]],['AGI Assistant',8,[0,1,2,3]]
-]
 let productIndex=null, lastProducts=""
-function score(i){
-  const value=state.resources[i]
-  let low=0
-  for(let stage=0;stage<=models.length;stage++){
-    const high=targets[stage]?.[i] ?? targets.at(-1)[i]*(stage===8?3:10)
-    if(value<high) return stage*10+Math.floor(10*(value-low)/(high-low))
-    low=high
-  }
-  return 100
-}
-const average=indices=>Math.floor(indices.reduce((sum,i)=>sum+score(i),0)/indices.length)
-function productInfo(index){
-  const [name,tier,indices]=products[index]
-  const level=state.products[index]
-  const benchmark=average(indices)
-  const quality=Math.min(100,Math.floor(benchmark*.7+level*.6))
-  const required=tier*10+Math.floor(level/3)
-  const stats=indices.map(i=>[skills[i],state.resources[i],
-    Math.ceil((targets[tier-1]?.[i]??100)*1.085**level)])
-  const cost=Math.round((targets[tier-1]?.[4]??120)*1.12**level)
-  const demand=level?Math.floor((15+quality)*(tier+1)*Math.sqrt(level)*(1+.3*(state.marketing?.[index]??0))):0
-  const ready=level<50 && state.tier>=tier && benchmark>=required &&
-    stats.every(([,have,need])=>have>=need) && state.cash>=cost
-  return {name,tier,level,benchmark,quality,required,stats,cost,demand,ready}
-}
-function economy(){
-  const legacy=state.skills.reduce((sum,value)=>sum+value,0)
-  const base=25+state.tier*200+25*(state.units-1)+15*state.staff+25*legacy
-  const items=products.map((_,i)=>productInfo(i))
-  const demand=items.reduce((sum,item)=>sum+item.demand,base)
-  const users=Math.min(100*state.server,demand)
-  const factor=multiplier()*(1+state.room*.25)*(1+state.tier*.35)/25
-  let revenue=0
-  for(const item of items){
-    item.users=Math.floor(item.demand*users/demand)
-    item.revenue=item.users*factor*(1+item.quality/50+item.level/25)
-    revenue+=item.revenue
-  }
-  return {items,users,revenue,rate:revenue+factor*(users-items.reduce((sum,item)=>sum+item.users,0))}
-}
-function users(){return economy().users}
-function rate(){return economy().rate}
 function productView(){
   const {items,revenue}=economy()
   if(productIndex===null) return `<div class="summary"><b>${items.filter(p=>p.level).length} / ${items.length} aktif</b><b>$${revenue.toFixed(1)}/s</b></div>`+
@@ -307,7 +231,7 @@ function contract(i){
   const [client,name,indices]=clients[(state.completed[i]*3+i)%clients.length]
   const tier=i===2?Math.min(8,state.completed[i]+1):state.tier
   const minutes=[1,3,5][i]
-  const stats=indices.map(j=>[skills[j],state.resources[j],Math.ceil((targets[tier-1]?.[j]??40)*[.65,1.25,1.6][i])])
+  const stats=i===0?[]:indices.map(j=>[skills[j],state.resources[j],Math.ceil((targets[tier-1]?.[j]??40)*[.65,1.25,1.6][i])])
   const reward=Math.round([100,400,850][i]*(1+state.room*.25)*3.1**tier)
   const rep=[10,35,70][i]
   return {client,name,tier,stats,minutes,reward,rep,
@@ -332,26 +256,32 @@ function jobAction(i,claim){
 let lastJobs=""
 function jobView(){
   const count=state.jobs.filter(Boolean).length
-  return `<div class="summary"><b>${count}/${jobLimit()} proyek</b><b>${state.reputation} reputasi</b></div>
-    ${jobLimit()<3?`<p>Slot berikutnya · ${jobLimit()===1?100:500} reputasi</p>`:''}`+
-    state.jobs.map((job,i)=>{
-      const p=job||contract(i)
-      const left=job?Math.ceil((job.end-Date.now())/1000):0
-      return `<section class="project"><small>${p.client} · ${p.minutes} menit</small><h3>${p.name}</h3>
-        ${job?'':`<small>${models[p.tier]} · ${p.stats.map(([s,n,min])=>s+' '+fmt(min)+(n>=min?' ✓':'')).join(' · ')}</small>`}
-        <div class="row"><b>${money(p.reward)}<small>+${p.rep} reputasi</small></b>
-        <button class="action" data-action="${job?'claim':'accept'}${i}" ${job?left>0?'disabled':'':!p.ready||count>=jobLimit()?'disabled':''}>
-        ${job?left>0?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Klaim':!p.ready?'Terkunci':count>=jobLimit()?'Penuh':'Terima'}</button></div></section>`
-    }).join('')
+  const cards=state.jobs.map((job,i)=>{
+    const p=job||contract(i)
+    const left=job?Math.max(0,Math.ceil((job.end-Date.now())/1000)):0
+    const missing=job?[]:p.stats.filter(([,have,min])=>have<min).map(([label,have,min])=>label+' kurang '+fmt(Math.ceil(min-have)))
+    if(!job && p.tier>state.tier) missing.unshift('Rilis '+models[p.tier])
+    const full=count>=jobLimit()
+    const label=job?(left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Klaim'):
+      missing.length?'Belum siap':full?'Slot penuh':'Mulai'
+    return `<section class="project"><small>${p.client} · ${p.minutes} menit</small><h3>${p.name}</h3>
+      ${missing.length?'<p>'+missing.join(' · ')+'</p>':''}
+      ${job?`<progress value="${p.minutes*60-left}" max="${p.minutes*60}"></progress>`:''}
+      <div class="row"><b>${money(p.reward)}<small>+${p.rep} reputasi</small></b>
+      <button class="action" data-action="${job?'claim':'accept'}${i}" ${(job?left:missing.length||full)?'disabled':''}>${label}</button></div></section>`
+  })
+  return `<div class="summary"><b>${jobLimit()-count} slot kosong</b><b>${state.reputation} reputasi</b></div>
+    <p>Pilih proyek dan tekan Mulai. AI bekerja otomatis meski game ditutup. Tekan Klaim saat selesai.</p>`+
+    cards.join('')+(jobLimit()<3?`<p>+1 slot saat reputasi mencapai ${jobLimit()===1?100:500}.</p>`:'')
 }
 function techCost(i){return Math.round(450*3.4**state.tech[i])}
 function labView(){
-  return '<button data-page="2">← Blueprint PC</button><p>Bonus permanen untuk seluruh PC</p>'+
+  return '<button data-page="2">← Blueprint PC</button><p>+5% per level untuk semua PC · Maks. +50%</p>'+
     ['Multi-core','Render paralel','Cache adaptif','Transfer cepat'].map((label,i)=>{
       const lv=state.tech[i]
       const locked=lv>state.room
       return `<div class="row"><div><b>${label} · ${lv}/10</b>
-      <small>${parts[i]} · +${lv*20}% ${specialties[i]}${lv<10?' → +'+(lv+1)*20+'%':''}</small></div>
+      <small>${parts[i]} · +${techBonus(lv)}% ${specialties[i]}${lv<10?' → +'+techBonus(lv+1)+'%':''}</small></div>
       ${lv===10?'Maks':locked?'Ch. '+(lv+1):`<button class="action" data-action="tech${i}">${money(techCost(i))}</button>`}</div>`
     }).join('')
 }
@@ -399,7 +329,6 @@ function paint(){
   $('.rig-summary').textContent=state.units+' / '+capacities[state.room]+' PC · Rig PC  ›'
   $('#cash').textContent=money(state.cash)
   $('#rate').textContent='+$'+rate().toFixed(1)+'/detik'
-  $('#research').textContent='AI +'+quality()+'%'
   $('#model').textContent=state.ai+' · '+models[state.tier]
   $('#users').textContent=users()+' pengguna'
   const remaining=Math.ceil((state.ready-Date.now())/1000)
@@ -438,7 +367,7 @@ function paint(){
   }
   if(page===0) displayRoom(state)
   $('.scene').classList.toggle('training',seconds>0)
-  const activePage=page===5?0:page===6?2:page
+  const activePage=page===5||page===7?0:page===6?2:page
   document.querySelectorAll('nav button').forEach((el,i)=>{
     if(i===activePage) el.setAttribute('aria-current','page')
     else el.removeAttribute('aria-current')
@@ -457,6 +386,60 @@ function price(key){
 function row(title,detail,action,label){
   return `<div class="row"><div><b>${title}</b><small>${detail}</small></div><button class="action" data-action="${action}">${label}</button></div>`
 }
+const boards={value:'Valuasi',rate:'Pendapatan',benchmark:'Benchmark',reputation:'Reputasi',users:'Pengguna'}
+let category='value', entries=[], boardRequest=0, listScroll=0
+function boardAmount(p){
+  if(category==='value') return money(p.value)
+  if(category==='rate') return '$'+speed(p.rate)+'/s'
+  return fmt(p[category])+(category==='benchmark'?'/100':'')
+}
+function ranking(){
+  const article=$('article')
+  $('dialog h2').textContent='Leaderboard global'
+  article.innerHTML=`<div class="categories">${Object.entries(boards).map(([key,label])=>
+    `<button data-board="${key}" aria-pressed="${key===category}">${label}</button>`).join('')}</div>
+    <p>Top 100 · Pilih perusahaan untuk melihat kantor.</p>
+    ${entries.map((p,i)=>`<button class="ranking ${p.self?'mine':''}" data-visit="${i}">
+      <strong>${p.rank}</strong><span><b id="company-${i}"></b><small>${models[p.tier]} · Ch. ${p.room+1}${p.self?' · Kamu':''}</small></span>
+      <b>${boardAmount(p)} ›</b></button>`).join('')||'<p>Belum ada perusahaan.</p>'}`
+  entries.forEach((p,i)=>$('#company-'+i).textContent=p.name)
+  dialog.scrollTop=listScroll
+}
+async function loadBoard(){
+  const id=++boardRequest
+  listScroll=0
+  const article=$('article')
+  if(!token){
+    article.textContent='Buka game lewat .aity di WhatsApp untuk melihat peringkat global.'
+    return
+  }
+  article.textContent='Memuat peringkat…'
+  try{
+    const result=await cloud({board:category})
+    if(page!==7 || boardRequest!==id) return
+    entries=result.entries
+    ranking()
+  }catch{
+    if(page===7 && boardRequest===id) article.innerHTML='<p>Peringkat gagal dimuat.</p><button class="action" data-page="7">Coba lagi</button>'
+  }
+}
+function visitOffice(p){
+  listScroll=dialog.scrollTop
+  $('dialog h2').textContent=p.name
+  $('article').innerHTML=`<button class="return" data-return>← Peringkat global</button>
+    <canvas id="visit" width="160" height="160" aria-label="Kantor pemain"></canvas>
+    <h3>Ch. ${p.room+1} · ${rooms[p.room]}</h3>
+    <p>${models[p.tier]} · Benchmark ${p.benchmark}/100 · ${p.staff} peneliti</p>
+    <div class="visit-stats">${[['Valuasi',money(p.value)],['Pendapatan','$'+speed(p.rate)+'/s'],['Pengguna',fmt(p.users)],['Reputasi',fmt(p.reputation)]].map(([k,v])=>`<span><small>${k}</small>${v}</span>`).join('')}</div>
+    <h3>Blueprint · ${p.units} PC</h3>
+    ${parts.map((part,i)=>`<p>${part} Lv. ${p.blueprint[i]+1} · ${partName(i,p.blueprint[i])}</p>`).join('')}
+    <h3>Produk aktif</h3>
+    ${p.products.map((lv,i)=>lv?`<p>${products[i][0]} · Lv. ${lv}</p>`:'').join('')||'<p>Belum ada produk.</p>'}`
+  drawRoom(p)
+  $('#visit').getContext('2d').drawImage($('.scene canvas'),0,0)
+  drawRoom(state)
+  dialog.scrollTop=0
+}
 function panel(){
   paint()
   $('main').classList.toggle('building',page===2)
@@ -464,7 +447,7 @@ function panel(){
   if(dialog.open && (page===0 || page===2)) dialog.close()
   if(page===2) return workshop(!busy)
   if(!page){dialog.close();return}
-  $('dialog h2').textContent=page===5?'Startup Contracts':page===6?'Riset hardware':tabs[page]
+  $('dialog h2').textContent=page===7?'Leaderboard global':page===5?'Kontrak':page===6?'Riset hardware':tabs[page]
   $('#notice').textContent=''
   const upgrade=key=>row(upgrades[key][0]+' · '+state[key],upgrades[key][1],key,money(price(key)))
   const article=$('article')
@@ -475,6 +458,7 @@ function panel(){
   }
   article.classList.toggle('products',page===3)
   article.classList.toggle('jobs',page===5)
+  if(page===7) loadBoard()
   if(page===5) article.innerHTML=lastJobs=jobView()
   if(page===6) article.innerHTML=labView()
   if(page===3) article.innerHTML=lastProducts=productView()
@@ -554,6 +538,11 @@ async function start(){
     const button=event.target.closest('button')
     if(!button || busy || button.id==='close') return
     settle()
+    if(page===7){
+      if(button.dataset.board){ category=button.dataset.board; return loadBoard() }
+      if(button.dataset.visit!==undefined) return visitOffice(entries[Number(button.dataset.visit)])
+      if(button.hasAttribute('data-return')) return ranking()
+    }
     if(page===2 && rigClick(button)) return
     if(page===3 && button.dataset.product!==undefined){
       productIndex=button.dataset.product==='list'?null:Number(button.dataset.product)

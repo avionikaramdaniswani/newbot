@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {createShop} from '../src/core/shop.js'
 
-const code=readFileSync(new URL('../src/web/tycoon/play.js',import.meta.url),'utf8')
-  .split('\n').slice(1).join('\n').split('start().catch')[0]
+const code=readFileSync(new URL('../src/web/tycoon/metrics.js',import.meta.url),'utf8').split('export {')[0].replace('export function','function')+readFileSync(new URL('../src/web/tycoon/play.js',import.meta.url),'utf8')
+  .split('\n').slice(2).join('\n').split('start().catch')[0]
 function simulate(actions){
   runInNewContext(code+`
     state={pcs:[[0,0,0,0]],cash:0,room:0,tier:0,rig:0,resources:[0,0,0,0]}
@@ -118,7 +118,7 @@ test('Products respect unlocks, stats, cash, server capacity and level 50',()=>s
 `))
 test('Contracts enforce eligibility, concurrency, timer, persistence and one payout',()=>simulate(`
   initProjects()
-  assert.ok(!jobAction(0,false))
+  assert.ok(!jobAction(1,false))
   state.resources.fill(5000)
   assert.ok(jobAction(0,false))
   assert.ok(!jobAction(1,false))
@@ -145,7 +145,7 @@ test('Research, marketing and evolution affect the correct production channels',
   state.products=products.map(()=>0)
   state.cash=1000000
   assert.ok(invest(false,0))
-  assert.equal(production(0),1.2)
+  assert.equal(production(0),1.05)
   assert.equal(production(3),1)
   assert.ok(!invest(false,0))
   assert.ok(!invest(true,0))
@@ -159,4 +159,42 @@ test('Research, marketing and evolution affect the correct production channels',
   assert.ok(act('research'))
   assert.ok(!act('research'))
   assert.equal(state.resources[1],21)
+`))
+import {officeSnapshot} from '../src/web/tycoonBoard.js'
+import {registerTycoon} from '../src/web/tycoonRoutes.js'
+import Fastify from 'fastify'
+
+test('Global rankings authenticate, calculate scores and exclude private save fields',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  const state={name:'Studio',skills:[0,0,0,0],resources:[10,10,10,10],products:Array(11).fill(0),
+    marketing:Array(11).fill(0),tech:[0,0,0,0],blueprint:[0,0,0,0],staff:0,server:1,
+    rig:0,units:1,tier:0,room:0,reputation:0,cash:100,token:'secret',value:99999999}
+  const office=officeSnapshot(state)
+  assert.ok(office.value>0 && office.value!==state.value)
+  assert.equal(officeSnapshot({...state,room:100}),null)
+  const saved={_id:'private@s.whatsapp.net',version:1,state}
+  const collection={
+    createIndex(){},findOne(){return {player:saved._id}},
+    updateOne(_,update){saved.office=update.$set.office},
+    find(query){
+      if(query.office) return [saved]
+      assert.deepEqual(query,{'office.value':{$gte:0}})
+      return {sort(){return this},limit(n){assert.equal(n,100);return this},toArray(){return [saved]}}
+    }
+  }
+  await registerTycoon(app,{collection:()=>collection})
+  const req={method:'POST',url:'/aitycoon/save',payload:{board:'value'}}
+  assert.equal((await app.inject(req)).statusCode,401)
+  const res=await app.inject({...req,headers:{authorization:'Bearer '+'a'.repeat(64)}})
+  assert.equal(res.statusCode,200)
+  assert.deepEqual(res.json().entries,[{...office,rank:1,self:true}])
+  assert.doesNotMatch(res.body,/secret|cash|whatsapp|token|resources|_id/)
+})
+test('Research caps at +50% and first contract is available immediately',()=>simulate(`
+  migrateFleet()
+  initProjects()
+  state.tech.fill(10)
+  assert.equal(production(0),1.5)
+  assert.ok(jobAction(0,false))
 `))
