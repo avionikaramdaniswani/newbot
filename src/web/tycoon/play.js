@@ -81,7 +81,7 @@ function trainingView(){
   }).join('')+(target?`<p>${eta(trainingProgress().seconds)} · ${state.cash>=target[4]?'Dana siap':'Kurang '+money(Math.ceil(target[4]-state.cash))}</p>`:'')
 }
 
-let component=0, filter=0, step=1, editing=false
+let currentPc=0, component=0, filter=0, step=1, editing=false
 const selected=new Set()
 function partName(slot,rank){
   const cpu=['1 core 400 MHz','1 core 600 MHz','1 core 800 MHz','1 core 1 GHz','2 core 1 GHz','2 core 1,2 GHz','2 core 1,5 GHz']
@@ -164,17 +164,27 @@ function overview(){
     <div class="dock"><button data-clear>Bersihkan</button><button class="action" data-edit ${selected.size?'':'disabled'}>Kelola ${selected.size} PC →</button></div>`
   for(const i of ids) $('#pc'+i).textContent=pcName(i)
 }
+function focusPc(index){
+  currentPc=index
+  selected.clear()
+  selected.add(index)
+  editing=true
+  step=1
+  filter=0
+}
 function workshop(animate=false){
   if(!editing) return overview()
   const computer=selected.values().next().value
+  currentPc=computer
   const pc=state.pcs[computer], single=selected.size===1
   const {changes,cost,gain}=offer()
   const ranks=Array.from(selected,i=>state.pcs[i][component])
   const range=values=>Math.min(...values)===Math.max(...values)?Math.max(...values)+1:(Math.min(...values)+1)+'–'+(Math.max(...values)+1)
   const socket=(i,content)=>`<button data-part="${i}" aria-label="${parts[i]}" aria-pressed="${component===i}" class="socket part${i}" data-lv="${Math.floor(pc[i]*8/99)}">${content}</button>`
   $('#workbench').innerHTML=`
-    <div class="title"><button data-back>← Rig PC</button><b>${selected.size} PC · Maks Lv. ${cap()+1}</b></div>
-    ${single?'<div class="rename"><input id="pcname" aria-label="Nama PC" maxlength="16"><button data-action="rename">Simpan</button></div>':''}
+    <div class="title"><h2>Rig PC</h2><small>${state.pcs.length} / ${capacities[state.room]} PC · Ch. ${state.room+1}</small></div>
+    <div class="computers"><select aria-label="Pilih komputer" id="computer"></select>
+    <button data-weak>Terlemah ↓</button></div>
     <div class="blueprint">
       <div class="tower ${animate?'assemble':''}">
         <div class="board"></div>
@@ -186,18 +196,32 @@ function workshop(animate=false){
       </div>
       <div class="parts">${parts.map((name,i)=>`<button data-part="${i}" aria-pressed="${i===component}"><b>${name} · ${range(Array.from(selected,j=>state.pcs[j][i]))}</b><small>${single?partName(i,pc[i]):specialties[i]}</small></button>`).join('')}</div>
     </div>
-    ${choices('step',['+1','+5','+10','MAX','Ratakan'],[1,5,10,100,0].indexOf(step))}
+    <div class="scope"><button data-one aria-pressed="${single}">PC ${computer+1}</button>
+    <button data-back aria-pressed="${!single}">${single?'Pilih beberapa PC':selected.size+' PC · Ubah pilihan'}</button></div>
+    ${choices('step',single?['+1','+5','+10','MAX']:['+1','+5','+10','MAX','Ratakan'],[1,5,10,100,0].indexOf(step))}
     <section class="offer">${changes.length?`
       <b>${parts[component]} Lv. ${range(ranks)} → ${range(changes.map(([,r])=>r))}</b>
       <p>${single?partName(component,changes[0][1])+' · ':''}+${fmt(gain)} ${specialties[component]}/s</p>
       <button class="action" data-action="install">Upgrade ${changes.length} PC · ${money(cost)}</button>`:
       Math.min(...ranks)<cap()?'Semua sudah setara.':cap()===99?'Level maksimum.':'Level berikutnya di Chapter '+(chapterOf(cap())+2)}
-    </section>`
+    </section>
+    ${state.pcs.length<capacities[state.room]?row('Tambah PC','+2,5% pendapatan dasar','add',money(newPcCost())):''}
+    ${single?'<details><summary>Ganti nama PC</summary><div class="rename"><input id="pcname" aria-label="Nama PC" maxlength="16"><button data-action="rename">Simpan</button></div></details>':''}`
+  const picker=$('#computer')
+  if(!single) picker.add(new Option(selected.size+' PC dipilih','',true,true))
+  state.pcs.forEach((machine,i)=>picker.add(new Option(pcName(i)+' · '+partName(component,machine[component]),i,false,single && i===computer)))
+  picker.onchange=()=>{
+    if(busy || picker.value==='') return
+    focusPc(Number(picker.value))
+    workshop(true)
+  }
   if(single) $('#pcname').value=pcName(computer)
 }
 function rigClick(button){
   const d=button.dataset
-  if('part' in d){
+  if('weak' in d) focusPc(state.pcs.reduce((best,pc,i)=>pc[component]<state.pcs[best][component]?i:best,0))
+  else if('one' in d) focusPc(currentPc)
+  else if('part' in d){
     component=Number(d.part)
     if(!editing && filter===2) selected.clear()
   }
@@ -402,7 +426,7 @@ async function start(){
     settle()
     if(page===2 && rigClick(button)) return
     if(button.dataset.page!==undefined){
-      editing=false
+      if(Number(button.dataset.page)===2) focusPc(currentPc)
       $('#workbench').scrollTop=0
       page=Number(button.dataset.page)
       dialog.scrollTop=0
