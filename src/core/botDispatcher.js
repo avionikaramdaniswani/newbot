@@ -29,6 +29,7 @@ export function attachBotHandlers({
   const leaderboard = createLeaderboard({ profiles, aliases })
   const mathGame = createMathGame({ profiles, aliases })
   const rvoQueue = new Map()
+  const recentVo = new Map()
   let profileQueue = Promise.resolve()
   let pendingProfiles = 0
 
@@ -152,7 +153,7 @@ export function attachBotHandlers({
         }
         if (!markSeen('rvo:' + JSON.stringify([jid, message.key.id]))) continue
         const task = (rvoQueue.get(jid) ?? Promise.resolve())
-          .then(() => handleRvo({ socket: sock, message, groups, active, log, allowToggle: type === 'notify' }))
+          .then(() => handleRvo({ socket: sock, message, groups, active, log, recentVo, allowToggle: type === 'notify' }))
           .catch(() => log.error('Gagal memproses RVO'))
           .finally(() => { if (rvoQueue.get(jid) === task) rvoQueue.delete(jid) })
         rvoQueue.set(jid, task)

@@ -18,7 +18,7 @@ export function getViewOnceMedia(content) {
   }
 }
 
-export async function handleRvo({ socket, message, groups, active, log, allowToggle = true }) {
+export async function handleRvo({ socket, message, groups, active, log, recentVo, allowToggle = true }) {
   const jid = message.key?.remoteJid
   if (!jid?.endsWith('@g.us') || message.key.fromMe || !active()) return
   const content = message.message?.ephemeralMessage?.message ?? message.message
@@ -69,7 +69,25 @@ export async function handleRvo({ socket, message, groups, active, log, allowTog
   const manual = command === '.rvo'
   if (manual && !allowToggle) return
   const context = content?.extendedTextMessage?.contextInfo
-  const media = getViewOnceMedia(manual ? context?.quotedMessage : content)
+  const senderIds = key => [key.participant, key.participantAlt].filter(Boolean).map(jidNormalizedUser)
+  const reference = JSON.stringify([jid, manual ? context?.stanzaId : message.key.id])
+  const cached = manual && recentVo?.get(reference)
+  const ownMessage = cached && senderIds(message.key).some(id => cached.senders.includes(id))
+  const source = ownMessage ? cached.message : null
+  const media = getViewOnceMedia(manual ? source?.message ?? context?.quotedMessage : content)
+  if (!manual && recentVo && message.key.id && media?.original.mediaKey?.length &&
+      (media.original.directPath || media.original.url)) {
+    const previous = recentVo.get(reference)
+    if (previous) clearTimeout(previous.timer)
+    if (recentVo.size >= 100) {
+      const oldest = recentVo.keys().next().value
+      clearTimeout(recentVo.get(oldest).timer)
+      recentVo.delete(oldest)
+    }
+    const timer = setTimeout(() => recentVo.delete(reference), 120000)
+    timer.unref()
+    recentVo.set(reference, { message, senders: senderIds(message.key), timer })
+  }
   if (manual && !media) {
     const text = context?.stanzaId
       ? 'Media sekali lihat tidak tersedia di balasan ini.'
@@ -79,16 +97,22 @@ export async function handleRvo({ socket, message, groups, active, log, allowTog
   }
   if (!media || (!manual && !(await groups.findOne({ _id: jid, rvo: true })))) return
   if (!active()) return
-  const quoted = manual && context.stanzaId ? {
+  const quoted = source ?? (manual && context?.stanzaId ? {
     key: { remoteJid: jid, id: context.stanzaId, participant: context.participant },
     message: context.quotedMessage
-  } : message
+  } : message)
   const { type, original } = media
   let stream
   try {
     stream = await downloadContentFromMessage(original, type)
-  } catch {
-    if (active()) await socket.sendMessage(jid, { text: 'RVO mendeteksi media sekali lihat, tetapi media gagal diunduh.' }, { quoted: message })
+  } catch (error) {
+    const complete = Boolean(original.mediaKey?.length && (original.directPath || original.url))
+    log?.warn({ type, manual, originalFound: Boolean(source), complete,
+      status: error?.output?.statusCode ?? error?.response?.status ?? error?.statusCode
+    }, 'Unduhan VO gagal')
+    const text = complete ? 'Unduhan media gagal. Coba lagi sebentar.' :
+      'Data unduhan tidak lengkap. Minta pengirim membalas kiriman sendiri dengan .rvo segera setelah mengirim.'
+    if (active()) await socket.sendMessage(jid, { text }, { quoted: message })
     return
   }
   if (!active()) {
