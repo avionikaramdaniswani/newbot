@@ -85,7 +85,6 @@ export async function handleGroupCommand({ socket, message, command, active, own
       '╭─ *Info*',
       '│ ▸ .profile → saldo & coin',
       '│ ▸ .shop → katalog top-up game',
-      '│ ▸ .blindbox → koleksi tanaman',
       '│ ▸ .inviteinfo → info link',
       ...(inGroup ? ['│ ▸ .group → status grup'] : []),
       '╰───────────────'
