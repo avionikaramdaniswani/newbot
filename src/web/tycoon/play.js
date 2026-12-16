@@ -1,15 +1,22 @@
 import {displayRoom} from './room.js?v=chapter3'
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
-const tabs = ['Office','My AI','Rig PC','Staff','Company']
-const icons = [
-  'M3 10 12 3l9 7v11H3z M9 21v-8h6v8',
-  'M4 6h16v13H4z M12 6V2 M9 11v3 M15 11v3 M1 10v5 M23 10v5',
-  'M3 10l2-7h14l2 7q-3 4-6 0-3 4-6 0-3 4-6 0 M5 13v8h14v-8 M10 21v-5h4v5',
-  'M15 21v-2a6 6 0 0 0-12 0v2 M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8 M16 4q7 3 0 7 M17 14q5 1 5 7',
-  'M4 21V3h11v18 M15 10h5v11H2 M8 7h3 M8 11h3 M8 15h3'
+const tabs=['Office','My AI','My PC','Products','Company']
+// One character per pixel. Shared ink and highlights keep the five sprites consistent.
+const palette={x:'#19223c',w:'#fff4cc',b:'#75cfff',n:'#5071b3',p:'#bc99ff',v:'#8159bf',m:'#62ecc2',g:'#28968e',y:'#ffce66',o:'#e88445',r:'#ff828e'}
+const sprites=[
+  '.....xx...../....xrrx..x./...xrwwrxxx./..xrwwwwrrx./.xrrrrrrrrrx/xxooooooooox/.xwwwwwwwwx./.xwbbwwbbwx./.xwnnxxnnwx./.xwwwxooxwx./.xxxxxyxxxx./xggmmmmmmggx',
+  '.....yy...../.....xx...../..xxxxxxxx../.xwwwwwwwwx./.xwxxxxxxwx./xbxxmxxmxxbx/xnxxmxxmxxnx/.xbxxxxxxbx./..xbbbbbbx../...xxxxxx.../....xmmx..../....xxxx....',
+  '.xxxxxxxxxx./.xppppppvvx./.xvxxxxxxvx./.xvxmmggxvx./.xvxgbwmxvx./.xvxggmmxvx./.xvxxxxxxvx./.xppppppvvx./.xvxxxxymvx./.xvvvvvvvvx./.xxxxxxxxxx./..xx....xx..',
+  '.....w....../..m..y...p../....www...../.xxx.y..xxx./xyyyxxxxyyyx/.xowyywywox./xwwoxxxxowwx/.xyyyxoyyyx./..xwyxoyox../..xyyxooox../...xyxoox.../....xxxx....',
+  '......x...../.....xbx..../....xwwnx.../...xbbbbnx../...xwywynx../.xxxxbbbnx../.xppxwywynx./.xwwxbbbnxx./.xppxwywxmx./.xwwxbbbxgx./.xppxnnnxgx./xxxxxxxxxxxx'
 ]
-$('nav').innerHTML=tabs.map((label,i)=>`<button data-page="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[i]}"/></svg>${label}</button>`).join('')
+function pixelIcon(sprite){
+  const pixels=sprite.split('/').map((line,y)=>[...line].map((c,x)=>palette[c]?
+    `<rect x="${x}" y="${y}" width="1" height="1" fill="${palette[c]}"/>`:'').join('')).join('')
+  return `<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">${pixels}</svg>`
+}
+$('nav').innerHTML=tabs.map((label,i)=>`<button data-page="${i}" aria-label="${label}">${pixelIcon(sprites[i])}<span>${label}</span></button>`).join('')
 const token=location.hash.slice(1) || sessionStorage.getItem('tycoon-token')
 if(location.hash){
   sessionStorage.setItem('tycoon-token',token)
@@ -46,14 +53,14 @@ const specialties=['INT','ART','Kreativitas','Coding']
 const output=rank=>[1,2,3,5,7,10,14][rank] ?? Math.round(14*1.105**(rank-6))
 const chapterOf=rank=>Math.min(13,Math.floor(rank/7))
 function production(skill){
-  return state.pcs.reduce((sum,pc)=>sum+output(pc[skillSlots[skill]]),0)
+  return output(state.blueprint[skillSlots[skill]])*state.units
 }
 function quality(){
   return Math.floor(state.resources.reduce((sum,n)=>sum+Math.log2(1+n/1000),0))
 }
 function multiplier(){
   const hardware=skills.reduce((sum,_,i)=>sum+Math.log2(1+production(i)),0)
-  return 1+(state.pcs.length-1)*.025+hardware*.04+quality()*.01
+  return 1+(state.units-1)*.025+hardware*.04+quality()*.01
 }
 function trainingProgress(){
   const target=targets[state.tier]
@@ -73,16 +80,16 @@ function eta(seconds){
 }
 function trainingView(){
   const target=targets[state.tier]
-  return `<h3>Kualitas AI · +${quality()}% pendapatan dasar</h3>`+skills.map((label,i)=>{
+  return `<h3>Benchmark · ${average([0,1,2,3])}/100</h3>`+skills.map((label,i)=>{
     const have=state.resources[i], need=target?.[i]
-    return `<div class="meter resource"><div><strong>${label}</strong><b>${fmt(have)}</b></div>
+    return `<div class="meter resource"><div><strong>${label} · ${score(i)}/100</strong><b>${fmt(have)}</b></div>
       <div><small>+${fmt(production(i))}/s</small><small>${need?(have>=need?'✓ ':'')+'Target '+fmt(need):''}</small></div>
       ${need?`<progress aria-label="${label}" max="${need}" value="${have}"></progress>`:''}</div>`
   }).join('')+(target?`<p>${eta(trainingProgress().seconds)} · ${state.cash>=target[4]?'Dana siap':'Kurang '+money(Math.ceil(target[4]-state.cash))}</p>`:'')
 }
 
-let currentPc=0, component=0, filter=0, step=1, editing=false
-const selected=new Set()
+let component=0, step=1
+const steps=[1,5,10,100]
 function partName(slot,rank){
   const cpu=['1 core 400 MHz','1 core 600 MHz','1 core 800 MHz','1 core 1 GHz','2 core 1 GHz','2 core 1,2 GHz','2 core 1,5 GHz']
   const gb=base=>Number((base*1.1**rank).toFixed(1)).toLocaleString('id-ID')+' GB'
@@ -96,95 +103,55 @@ function cap(){
   return room===13?99:7*(room+1)-1
 }
 const costAt=(slot,rank)=>Math.round([45,56,30,38][slot]*1.14**rank)
-const newPcCost=()=>Math.round(800*state.pcs.length**2.3)
-const pcName=i=>state.names[i]||'PC '+(i+1)
-function listed(){
-  const ids=state.pcs.map((_,i)=>i)
-  const rank=i=>state.pcs[i][component]
-  if(filter===1) return ids.sort((a,b)=>rank(a)-rank(b))
-  if(filter===2) return ids.filter(i=>rank(i)<cap() && costAt(component,rank(i))<=state.cash)
-  return ids
+function migrateFleet(){
+  if(state.pcVersion===2) return
+  const pcs=state.pcs ?? [Array(4).fill(state.rig)]
+  state.units=pcs.length
+  // Keep the best unlocked part in each slot across all old machines.
+  state.blueprint=parts.map((_,slot)=>Math.max(...pcs.map(pc=>pc[slot])))
+  state.pcVersion=2
+  delete state.pcs
+  delete state.names
+}
+function partCost(slot,from,to){
+  let cost=0
+  for(let rank=from;rank<to;rank++) cost+=costAt(slot,rank)
+  return cost
+}
+function newPcCost(){
+  const hardware=state.blueprint.reduce((sum,rank,i)=>sum+partCost(i,0,rank),0)
+  return Math.round(800*state.units**2.3)+hardware
 }
 function offer(){
-  const changes=[]
-  let cost=0,gain=0
-  const highest=Math.max(...Array.from(selected,i=>state.pcs[i][component]))
-  for(const i of selected){
-    const rank=state.pcs[i][component]
-    const end=Math.min(cap(),step===0?highest:rank+step)
-    if(end<=rank) continue
-    for(let r=rank;r<end;r++) cost+=costAt(component,r)
-    gain+=output(end)-output(rank)
-    changes.push([i,end])
-  }
-  return {changes,cost,gain}
+  const rank=state.blueprint[component]
+  const end=Math.max(rank,Math.min(cap(),rank+step))
+  return {rank,end,cost:partCost(component,rank,end)*state.units,
+    gain:(output(end)-output(rank))*state.units}
 }
 function purchase(key){
+  const adding=key==='add'
   const plan=offer()
-  const cost=key==='add'?newPcCost():plan.cost
+  if(adding?state.units>=capacities[state.room]:!plan.gain) return false
+  const cost=adding?newPcCost():plan.cost
   if(state.cash<cost) return notify('Kurang '+money(Math.ceil(cost-state.cash)))
-  if(key==='add'){
-    if(state.pcs.length>=capacities[state.room]) return false
-    state.pcs.push([0,0,0,0])
-    selected.clear()
-    selected.add(state.pcs.length-1)
-    editing=true
-    filter=0
-    $('#workbench').scrollTop=0
-    step=1
-  }else{
-    if(!plan.changes.length) return false
-    filter=0
-    for(const [i,end] of plan.changes) state.pcs[i][component]=end
-    state.rig=Math.max(state.rig,Math.floor(Math.max(...state.pcs.map(pc=>Math.min(...pc)))*8/99))
-  }
   state.cash-=cost
+  if(adding) state.units++
+  else {
+    state.blueprint[component]=plan.end
+    state.rig=Math.max(state.rig,Math.floor(Math.min(...state.blueprint)*8/99))
+  }
   return true
 }
 function choices(key,labels,current){
   return '<div class="pills">'+labels.map((label,i)=>`<button data-${key}="${i}" aria-pressed="${current===i}">${label}</button>`).join('')+'</div>'
 }
-function overview(){
-  const ids=listed(), limit=capacities[state.room]
-  const full=ids.length && ids.every(i=>selected.has(i))
-  $('#workbench').innerHTML=`
-    <div class="title"><h2>Rig PC · ${state.pcs.length}/${limit}</h2>
-    ${state.pcs.length<limit?`<button class="action" data-action="add">+ PC · ${money(newPcCost())}</button>`:'<small>Penuh</small>'}</div>
-    ${choices('part',parts,component)}
-    ${choices('filter',['Semua','Terlemah ↓','Bisa upgrade'],filter)}
-    <div class="title"><button data-all>${full?'Batal pilih':'Pilih semua'} (${ids.length})</button><small>${specialties[component]} +${fmt(production(skillSlots.indexOf(component)))}/s</small></div>
-    <div class="fleet">${ids.map(i=>{
-      const pc=state.pcs[i], rank=pc[component]
-      return `<button data-pick="${i}" aria-pressed="${selected.has(i)}">
-        <i class="case" style="--h:${155+chapterOf(rank)*21}"></i><strong id="pc${i}"></strong>
-        <small>${classes[chapterOf(rank)]}</small>
-        <span>${parts.map((p,j)=>`<small class="${j===component?'focus':''}">${p} ${pc[j]+1}</small>`).join('')}</span></button>`
-    }).join('')}</div>
-    ${ids.length?'':'<p>Belum ada PC yang bisa di-upgrade.</p>'}
-    <div class="dock"><button data-clear>Bersihkan</button><button class="action" data-edit ${selected.size?'':'disabled'}>Kelola ${selected.size} PC →</button></div>`
-  for(const i of ids) $('#pc'+i).textContent=pcName(i)
-}
-function focusPc(index){
-  currentPc=index
-  selected.clear()
-  selected.add(index)
-  editing=true
-  step=1
-  filter=0
-}
 function workshop(animate=false){
-  if(!editing) return overview()
-  const computer=selected.values().next().value
-  currentPc=computer
-  const pc=state.pcs[computer], single=selected.size===1
-  const {changes,cost,gain}=offer()
-  const ranks=Array.from(selected,i=>state.pcs[i][component])
-  const range=values=>Math.min(...values)===Math.max(...values)?Math.max(...values)+1:(Math.min(...values)+1)+'–'+(Math.max(...values)+1)
+  const pc=state.blueprint, limit=capacities[state.room]
+  const {rank,end,cost,gain}=offer()
+  const total=output(rank)*state.units
   const socket=(i,content)=>`<button data-part="${i}" aria-label="${parts[i]}" aria-pressed="${component===i}" class="socket part${i}" data-lv="${Math.floor(pc[i]*8/99)}">${content}</button>`
   $('#workbench').innerHTML=`
-    <div class="title"><h2>Rig PC</h2><small>${state.pcs.length} / ${capacities[state.room]} PC · Ch. ${state.room+1}</small></div>
-    <div class="computers"><select aria-label="Pilih komputer" id="computer"></select>
-    <button data-weak>Terlemah ↓</button></div>
+    <div class="title"><h2>Blueprint PC</h2><b>${state.units} / ${limit} PC</b></div>
     <div class="blueprint">
       <div class="tower ${animate?'assemble':''}">
         <div class="board"></div>
@@ -194,53 +161,26 @@ function workshop(animate=false){
         ${socket(3,'SSD')}
         <div class="vents"><i class="fan"></i><i class="fan"></i></div>
       </div>
-      <div class="parts">${parts.map((name,i)=>`<button data-part="${i}" aria-pressed="${i===component}"><b>${name} · ${range(Array.from(selected,j=>state.pcs[j][i]))}</b><small>${single?partName(i,pc[i]):specialties[i]}</small></button>`).join('')}</div>
+      <div class="parts">${parts.map((name,i)=>`<button data-part="${i}" aria-pressed="${i===component}"><b>${name} · Lv. ${pc[i]+1}</b><small>${partName(i,pc[i])}</small></button>`).join('')}</div>
     </div>
-    <div class="scope"><button data-one aria-pressed="${single}">PC ${computer+1}</button>
-    <button data-back aria-pressed="${!single}">${single?'Pilih beberapa PC':selected.size+' PC · Ubah pilihan'}</button></div>
-    ${choices('step',single?['+1','+5','+10','MAX']:['+1','+5','+10','MAX','Ratakan'],[1,5,10,100,0].indexOf(step))}
-    <section class="offer">${changes.length?`
-      <b>${parts[component]} Lv. ${range(ranks)} → ${range(changes.map(([,r])=>r))}</b>
-      <p>${single?partName(component,changes[0][1])+' · ':''}+${fmt(gain)} ${specialties[component]}/s</p>
-      <button class="action" data-action="install">Upgrade ${changes.length} PC · ${money(cost)}</button>`:
-      Math.min(...ranks)<cap()?'Semua sudah setara.':cap()===99?'Level maksimum.':'Level berikutnya di Chapter '+(chapterOf(cap())+2)}
+    <div class="rig-output">${parts.map((_,i)=>`<div class="meter"><small>${specialties[i]}</small><b>${fmt(output(pc[i])*state.units)}/s</b></div>`).join('')}</div>
+    ${gain?choices('step',['+1','+5','+10','MAX'],steps.indexOf(step)):''}
+    <section class="offer">
+      <b>${classes[chapterOf(rank)]} · ${parts[component]} Lv. ${rank+1}${gain?' → '+(end+1):''}</b>
+      <p>${fmt(output(rank))} ${specialties[component]}/s per PC × ${state.units} PC</p>
+      ${gain?`<div class="delta">${fmt(total)} → ${fmt(total+gain)} ${specialties[component]}/s</div>
+      <button class="action" data-action="install">Upgrade semua · ${money(cost)}</button>`:
+      cap()===99?'Level maksimum':'Lanjut di Chapter '+(chapterOf(cap())+2)}
     </section>
-    ${state.pcs.length<capacities[state.room]?row('Tambah PC','+2,5% pendapatan dasar','add',money(newPcCost())):''}
-    ${single?'<details><summary>Ganti nama PC</summary><div class="rename"><input id="pcname" aria-label="Nama PC" maxlength="16"><button data-action="rename">Simpan</button></div></details>':''}`
-  const picker=$('#computer')
-  if(!single) picker.add(new Option(selected.size+' PC dipilih','',true,true))
-  state.pcs.forEach((machine,i)=>picker.add(new Option(pcName(i)+' · '+partName(component,machine[component]),i,false,single && i===computer)))
-  picker.onchange=()=>{
-    if(busy || picker.value==='') return
-    focusPc(Number(picker.value))
-    workshop(true)
-  }
-  if(single) $('#pcname').value=pcName(computer)
+    ${state.units<limit?row('Tambah PC','Mengikuti blueprint aktif','add',money(newPcCost())):
+      '<p>'+(state.room===13?'Kapasitas maksimal':'Slot penuh · Ekspansi di Company')+'</p>'}`
 }
 function rigClick(button){
   const d=button.dataset
-  if('weak' in d) focusPc(state.pcs.reduce((best,pc,i)=>pc[component]<state.pcs[best][component]?i:best,0))
-  else if('one' in d) focusPc(currentPc)
-  else if('part' in d){
-    component=Number(d.part)
-    if(!editing && filter===2) selected.clear()
-  }
-  else if('filter' in d){ filter=Number(d.filter); selected.clear() }
-  else if('step' in d) step=[1,5,10,100,0][Number(d.step)]
-  else if('pick' in d){
-    const i=Number(d.pick)
-    if(!selected.delete(i)) selected.add(i)
-  }else if('all' in d){
-    const ids=Array.from(document.querySelectorAll('[data-pick]'),el=>Number(el.dataset.pick))
-    const remove=ids.every(i=>selected.has(i))
-    for(const i of ids) remove?selected.delete(i):selected.add(i)
-  }else if('clear' in d) selected.clear()
-  else if('edit' in d || 'back' in d){
-    editing='edit' in d
-    step=1
-    $('#workbench').scrollTop=0
-  }else return false
-  workshop('edit' in d)
+  if('part' in d){ component=Number(d.part); step=1 }
+  else if('step' in d) step=steps[Number(d.step)]
+  else return false
+  workshop()
   return true
 }
 function requirements(key){
@@ -268,12 +208,83 @@ async function cloud(body){
   return response.json()
 }
 function model(){return state.tier+1}
-function users(){
-  const legacy=state.skills.reduce((sum,value)=>sum+value,0)
-  const adoption=25+state.tier*200+25*(state.pcs.length-1)+15*state.staff+25*legacy
-  return Math.min(100*state.server,adoption)
+// Minimum model and skills used by each product.
+const products=[
+  ['AI Chatbot',0,[0]],['AI Translator',1,[0,1]],['AI Writer',1,[1]],
+  ['AI Image Generator',2,[3]],['AI Code Assistant',2,[2]],
+  ['AI Voice Generator',3,[1,3]],['AI Music Generator',4,[3,1]],
+  ['AI Video Generator',5,[3,0]],['AI Search Engine',6,[0,2]],
+  ['AI Agent',7,[0,1,2,3]],['AGI Assistant',8,[0,1,2,3]]
+]
+let productIndex=null, lastProducts=""
+function score(i){
+  const value=state.resources[i]
+  let low=0
+  for(let stage=0;stage<=models.length;stage++){
+    const high=targets[stage]?.[i] ?? targets.at(-1)[i]*(stage===8?3:10)
+    if(value<high) return stage*10+Math.floor(10*(value-low)/(high-low))
+    low=high
+  }
+  return 100
 }
-function rate(){return multiplier()*users()*(1+state.room*.25)*(1+state.tier*.35)/25}
+const average=indices=>Math.floor(indices.reduce((sum,i)=>sum+score(i),0)/indices.length)
+function productInfo(index){
+  const [name,tier,indices]=products[index]
+  const level=state.products[index]
+  const benchmark=average(indices)
+  const quality=Math.min(100,Math.floor(benchmark*.7+level*.6))
+  const required=tier*10+Math.floor(level/3)
+  const stats=indices.map(i=>[skills[i],state.resources[i],
+    Math.ceil((targets[tier-1]?.[i]??100)*1.085**level)])
+  const cost=Math.round((targets[tier-1]?.[4]??120)*1.12**level)
+  const demand=level?Math.floor((15+quality)*(tier+1)*Math.sqrt(level)):0
+  const ready=level<50 && state.tier>=tier && benchmark>=required &&
+    stats.every(([,have,need])=>have>=need) && state.cash>=cost
+  return {name,tier,level,benchmark,quality,required,stats,cost,demand,ready}
+}
+function economy(){
+  const legacy=state.skills.reduce((sum,value)=>sum+value,0)
+  const base=25+state.tier*200+25*(state.units-1)+15*state.staff+25*legacy
+  const items=products.map((_,i)=>productInfo(i))
+  const demand=items.reduce((sum,item)=>sum+item.demand,base)
+  const users=Math.min(100*state.server,demand)
+  const factor=multiplier()*(1+state.room*.25)*(1+state.tier*.35)/25
+  let revenue=0
+  for(const item of items){
+    item.users=Math.floor(item.demand*users/demand)
+    item.revenue=item.users*factor*(1+item.quality/50+item.level/25)
+    revenue+=item.revenue
+  }
+  return {items,users,revenue,rate:revenue+factor*(users-items.reduce((sum,item)=>sum+item.users,0))}
+}
+function users(){return economy().users}
+function rate(){return economy().rate}
+function productView(){
+  const {items,revenue}=economy()
+  if(productIndex===null) return `<div class="summary"><b>${items.filter(p=>p.level).length} / ${items.length} aktif</b><b>$${revenue.toFixed(1)}/s</b></div>`+
+    items.map((p,i)=>`<button class="product" data-product="${i}">
+      <span>${p.name}<small>${p.level?'Lv. '+p.level+' · '+fmt(p.users)+' pengguna':p.stats.map(s=>s[0]).join(' + ')}</small></span>
+      <b>${p.level?'$'+p.revenue.toFixed(1)+'/s':p.tier>state.tier?models[p.tier]:p.ready?'Siap rilis':'Detail'} ›</b></button>`).join('')
+  const p=items[productIndex]
+  return `<button data-product="list">← Semua produk</button>
+    <h2>${p.name}</h2><div class="summary"><strong>${p.level?'Lv. '+p.level+' / 50':'Belum dirilis'}</strong><b>Kualitas ${p.quality}/100</b></div>
+    ${p.level?`<p>${fmt(p.users)} pengguna · $${p.revenue.toFixed(1)}/s</p>`:''}
+    ${p.level===50?'<p>Level maksimum</p>':`
+    <h3>${p.level?'Upgrade ke Lv. '+(p.level+1):'Syarat rilis'}</h3>
+    <p>Model ${models[p.tier]} ${state.tier>=p.tier?'✓':'terkunci'}</p>
+    ${[...(p.required?[['Benchmark produk',p.benchmark,p.required]]:[]),...p.stats].map(([label,have,need])=>
+      `<div class="meter resource"><div>${label}<small>${fmt(have)} / ${fmt(need)}</small></div><progress value="${have}" max="${need}"></progress></div>`).join('')}
+    <button class="action" data-action="develop" ${p.ready?'':'disabled'}>${p.level?'Upgrade':'Rilis'} · ${money(p.cost)}</button>
+    ${state.cash<p.cost?'<p>Kurang '+money(Math.ceil(p.cost-state.cash))+'</p>':''}`}`
+}
+function develop(){
+  if(productIndex===null) return false
+  const p=productInfo(productIndex)
+  if(!p.ready) return false
+  state.cash-=p.cost
+  state.products[productIndex]++
+  return true
+}
 function settle(){
   const now=Date.now()
   const ticks=Math.floor((now-state.time)/1000)
@@ -295,7 +306,7 @@ function paint(){
   $('#company').textContent=state.name
   $('#level').textContent='Lv. '+model()+' · '+(token?'Online':'Tamu')
   $('#chapter').textContent=(state.room+1)+' / 14 · '+rooms[state.room]
-  $('.rig-summary').textContent=state.pcs.length+' / '+capacities[state.room]+' PC · Rig PC  ›'
+  $('.rig-summary').textContent=state.units+' / '+capacities[state.room]+' PC · Rig PC  ›'
   $('#cash').textContent=money(state.cash)
   $('#rate').textContent='+$'+rate().toFixed(1)+'/detik'
   $('#research').textContent='AI +'+quality()+'%'
@@ -307,16 +318,30 @@ function paint(){
   $('#status').textContent=targets[state.tier]?'Training · '+eta(seconds):'Model maksimal'
   $('.console progress').value=progress
   $('#train').textContent='My AI'
-  if(page===2 && !editing && filter===2 && listed().length!==document.querySelectorAll('[data-pick]').length) overview()
   const live=page===1 && $('article [data-training]')
   if(live) live.innerHTML=trainingView()
+  if(page===3 && $('article.products') && !$('article.products :active')){
+    const article=$('article')
+    const focus=document.activeElement
+    const next=productView()
+    if(lastProducts!==next){
+      lastProducts=next
+      article.innerHTML=next
+      if(focus?.dataset.product) article.querySelector('[data-product="'+focus.dataset.product+'"]')?.focus({preventScroll:true})
+      if(focus?.dataset.action==='develop') article.querySelector('[data-action="develop"]')?.focus({preventScroll:true})
+    }
+  }
   for(const key of ['pc','server','staff']){
     const value=key==='pc'?state.rig+1:state[key]
     $('.'+key).dataset.rank=value>(key==='staff'?0:1)?'Lv.'+value:''
   }
   if(page===0) displayRoom(state)
   $('.scene').classList.toggle('training',seconds>0)
-  document.querySelectorAll('nav button').forEach((el,i)=>el.toggleAttribute('aria-current',i===page))
+  $('nav').style.setProperty('--position',page*17+'%')
+  document.querySelectorAll('nav button').forEach((el,i)=>{
+    if(i===page) el.setAttribute('aria-current','page')
+    else el.removeAttribute('aria-current')
+  })
 }
 const upgrades={
 
@@ -347,23 +372,20 @@ function panel(){
     article.innerHTML='<b>'+models[state.tier]+' · '+next+'/9</b><div data-training>'+trainingView()+'</div>'+
       (next<models.length?row('Rilis '+models[next],'Stat tetap tersimpan','release',money(targets[state.tier][4])):'')
   }
-  if(page===3) article.innerHTML=`<div class="team"><i class="face"></i><div><b>${state.staff} peneliti</b><small>Tim riset · ${rooms[state.room]}</small></div></div>
-    <div class="team-stats"><b>+${state.staff*15} pengguna</b><b>${5+state.staff}s training</b></div>`+upgrade('staff')
+  article.classList.toggle('products',page===3)
+  if(page===3) article.innerHTML=lastProducts=productView()
   if(page===4){
     article.innerHTML='<b>Chapter '+(state.room+1)+'/14 · '+rooms[state.room]+' · '+capacities[state.room]+' PC</b>'+
       (state.room<13?checklist('room')+row(rooms[state.room+1],'+25% pengali dasar','room',money(price('room'))):'<p>Interstellar AI tercapai.</p>')+
-      upgrade('server')+'<label>Nama perusahaan<input maxlength="18" id="lab"></label><label>Nama model<input maxlength="14" id="ai"></label><button class="action" data-action="name">Simpan nama</button>'
+      upgrade('server')+upgrade('staff')+'<label>Nama perusahaan<input maxlength="18" id="lab"></label><label>Nama model<input maxlength="14" id="ai"></label><button class="action" data-action="name">Simpan nama</button>'
     $('#lab').value=state.name
     $('#ai').value=state.ai
   }
   if(!dialog.open) dialog.show()
 }
 function act(key){
+  if(key==='develop') return develop()
   if(key==='install' || key==='add') return purchase(key)
-  if(key==='rename'){
-    state.names[selected.values().next().value]=$('#pcname').value.trim()
-    return true
-  }
   if(key==='research'){
     if(Date.now()<state.ready) return false
     state.resources=state.resources.map((n,i)=>n+(5+state.staff)*production(i))
@@ -396,16 +418,16 @@ async function start(){
   state.rig ??= Math.min(8,Math.max(0,(state.gpu ?? 1)-1))
   state.tier ??= 0
   state.skills[3] ??= 0
-  state.pcs ??= [Array(4).fill(state.rig)]
-  const migrating=!state.resources || !state.pcVersion
-  state.names ??= {}
+  const migrating=state.pcVersion!==2 || !state.products
+  state.products ??= products.map(()=>0)
   if(!state.pcVersion){
-    state.pcs=state.pcs.map(pc=>pc.map(rank=>[0,3,6,10,15,21,28,35,42][rank]))
+    state.pcs=(state.pcs ?? [Array(4).fill(state.rig)]).map(pc=>pc.map(rank=>[0,3,6,10,15,21,28,35,42][rank]))
     state.pcVersion=1
     state.resources ??= state.skills.map(value=>value*60)
     state.resources=state.resources.map((n,i)=>n+(state.points||0)+(targets[state.tier-1]?.[i]||0))
     delete state.points
   }
+  migrateFleet()
   if(state.job){
     state.resources[state.job.skill]+=60
     state.job=null
@@ -422,11 +444,17 @@ async function start(){
   $('#close').onclick=()=>{page=0;panel()}
   document.addEventListener('click',async event=>{
     const button=event.target.closest('button')
-    if(!button || busy) return
+    if(!button || busy || button.id==='close') return
     settle()
     if(page===2 && rigClick(button)) return
+    if(page===3 && button.dataset.product!==undefined){
+      productIndex=button.dataset.product==='list'?null:Number(button.dataset.product)
+      dialog.scrollTop=0
+      return panel()
+    }
     if(button.dataset.page!==undefined){
-      if(Number(button.dataset.page)===2) focusPc(currentPc)
+      productIndex=null
+      if(Number(button.dataset.page)===2) step=1
       $('#workbench').scrollTop=0
       page=Number(button.dataset.page)
       dialog.scrollTop=0
