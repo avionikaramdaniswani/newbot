@@ -15,7 +15,7 @@ if(location.hash){
   sessionStorage.setItem('tycoon-token',token)
   history.replaceState(null,'',location.pathname)
 }
-const skills=['Intelligence','Kreativitas','Coding']
+const skills=['Intelligence','Kreativitas','Coding','Art']
 const rooms=['Gudang Bekas','Garasi Rumah','Kamar Developer','Studio Indie','Kantor Startup','Software House','AI Research Lab','Corporate Office','Data Center','Tech Campus','AI Headquarters','Smart City','Orbital Station','Interstellar AI']
 // Harga ekspansi, tahap AI, level server, peneliti, pengguna
 const milestones=[
@@ -41,16 +41,94 @@ const models=['Seed','Spark','Echo','Prism','Atlas','Helix','Aurora','Cosmos','I
 // Intelligence, kreativitas, coding, poin riset untuk rilis
 const targets=[[2,1,1,5],[4,2,3,12],[7,5,5,25],[11,8,9,45],
   [16,12,14,70],[23,18,21,110],[32,25,29,160],[45,36,40,240]]
-function spec(i){
-  const [,cpu,gpu,ram,vram]=rigs[i]
-  return cpu+' · '+gpu+'<br>'+ram+' GB RAM · '+(vram?vram+' GB VRAM':'Memori bersama')
+const capacities=[1,1,2,2,3,3,4,5,6,7,8,10,12,14]
+const parts=['CPU','GPU','RAM','SSD']
+const specialties=['INT','ART','Kreativitas','Coding']
+const storage=['128 GB SATA','256 GB SATA','512 GB NVMe','1 TB NVMe','2 TB Gen4','4 TB Gen4','8 TB Gen5','16 TB RAID','32 TB RAID']
+const bonuses=[4,6,3,5]
+let computer=0
+let component=0
+
+function partName(slot,rank){
+  const rig=rigs[rank]
+  return [rig[1],rig[2]+(rank?' · '+rig[4]+' GB':''),rig[3]+' GB',storage[rank]][slot]
+}
+function power(slot){
+  return state.pcs.reduce((sum,pc)=>sum+pc[slot],0)
+}
+function bonus(skill){
+  const slot=[0,2,3,1][skill]
+  return Math.floor(Math.sqrt(power(slot))*2)
+}
+function multiplier(){
+  return 1+(state.pcs.length-1)*.12+bonuses.reduce((n,value,i)=>n+value*power(i),0)/100
+}
+function partOffer(){
+  const rank=state.pcs[computer][component]+1
+  if(rank>=rigs.length) return null
+  const chapter=Math.max(1,rigs[rank][6]+[0,1,-1,0][component])
+  const tier=Math.max(1,rank-(component===2?1:0))
+  const cost=Math.round(rigs[rank][5]*[.27,.38,.15,.20][component])
+  return {rank,chapter,tier,cost}
+}
+function newPcCost(){return Math.round(1200*1.83**(state.pcs.length-1))}
+function purchase(key){
+  let cost
+  if(key==='add'){
+    if(state.pcs.length>=capacities[state.room]) return notify('Kapasitas penuh. Ekspansi di Company.')
+    cost=newPcCost()
+  } else {
+    const offer=partOffer()
+    if(!offer || state.room+1<offer.chapter || state.tier+1<offer.tier) return notify('Syarat komponen belum terpenuhi.')
+    cost=offer.cost
+  }
+  if(state.cash<cost) return notify('Kurang '+money(Math.ceil(cost-state.cash)))
+  state.cash-=cost
+  if(key==='add'){
+    computer=state.pcs.length
+    state.pcs.push([0,0,0,0])
+  } else state.pcs[computer][component]++
+  state.rig=Math.max(...state.pcs.map(pc=>Math.min(...pc)))
+  return true
+}
+function workshop(animate=false){
+  const pc=state.pcs[computer]
+  const limit=capacities[state.room]
+  const offer=partOffer()
+  const socket=(i,content)=>`<button data-part="${i}" aria-label="${parts[i]}" aria-pressed="${component===i}" class="socket part${i}" data-lv="${pc[i]}">${content}</button>`
+  const ready=offer && state.room+1>=offer.chapter && state.tier+1>=offer.tier
+  const nextBonus=Math.floor(Math.sqrt(power(component)+1)*2)-Math.floor(Math.sqrt(power(component))*2)
+  const choices=state.pcs.map((_,i)=>`<button data-computer="${i}" aria-pressed="${computer===i}">PC ${i+1}</button>`).join('')
+  $('#workbench').innerHTML=`
+    <div class="title"><h2>Rig PC</h2><small>${state.pcs.length} / ${limit} PC · Ch. ${state.room+1}</small></div>
+    <div class="computers">${choices}</div>
+    <div class="blueprint">
+      <div class="tower ${animate?'assemble':''}">
+        <div class="board"></div>
+        ${socket(0,'<i class="fan"></i>')}
+        ${socket(1,pc[1]?'<i class="fan"></i><i class="fan"></i>':'iGPU')}
+        ${socket(2,'<i></i><i></i>')}
+        ${socket(3,'SSD')}
+        <div class="vents"><i class="fan"></i><i class="fan"></i></div>
+      </div>
+      <div class="parts">${parts.map((name,i)=>`<button data-part="${i}" aria-pressed="${i===component}"><b>${name} · ${pc[i]+1}</b><small>${partName(i,pc[i])}</small></button>`).join('')}</div>
+    </div>
+    <div class="stats">${skills.map((_,i)=>`<span>${['INT','KRE','CODE','ART'][i]} <b>+${bonus(i)}</b></span>`).join('')}</div>
+    <section class="offer">${offer?`
+      <b>${parts[component]} → ${partName(component,offer.rank)}</b>
+      <p>${nextBonus?'+'+nextBonus+' '+specialties[component]+' · ':''}+${bonuses[component]}% pendapatan dasar · Training lebih cepat</p>
+      <div class="goal ${ready?'met':''}">Perusahaan Ch. ${offer.chapter} · AI ${models[offer.tier-1]}</div>
+      <button class="action" data-action="install" ${ready?'':'disabled'}>${ready?'Pasang':'Terkunci'} · ${money(offer.cost)}</button>`:'Komponen sudah maksimal.'}</section>
+    ${state.pcs.length<limit?row('Tambah PC','+12% pendapatan dasar','add',money(newPcCost())):'<p>Kapasitas penuh · '+(limit===14?'Maksimal':'Slot berikutnya di Ch. '+(capacities.findIndex(n=>n>limit)+1))+'</p>'}
+    ${row('Server · '+state.server,'+100 kapasitas pengguna','server',money(price('server')))}`
+  const strip=$('.computers')
+  strip.scrollLeft=strip.children[computer].offsetLeft-strip.offsetLeft
 }
 function requirements(key){
-  if(key==='rig') return [['Chapter',state.room+1,rigs[state.rig+1][6]]]
   if(key==='release'){
     const target=targets[state.tier]
-    return [['Rig '+rigs[state.tier+1][0],state.rig+1,state.tier+2],
-      ...skills.map((name,i)=>[name,state.skills[i],target[i]]),['RP',state.points,target[3]]]
+    return [['Semua part di satu PC',state.rig+1,state.tier+2],
+      ...skills.map((name,i)=>[name,state.skills[i]+bonus(i),i===3?[1,2,4,7,10,14,19,26][state.tier]:target[i]]),['RP',state.points,target[3]]]
   }
   const [,tier,server,staff,total]=milestones[state.room]
   return [['Tahap AI',state.tier+1,tier],['Server',state.server,server],
@@ -68,8 +146,8 @@ async function cloud(body){
   return response.json()
 }
 function model(){return 1+state.skills.reduce((a,b)=>a+b,0)}
-function users(){return Math.min(100*state.server,25*model()+15*state.staff)}
-function rate(){return users()*(1+state.room*.25)*(1+state.tier*.35)/25}
+function users(){return Math.min(100*state.server,25*model()+15*state.staff+5*skills.reduce((n,_,i)=>n+bonus(i),0))}
+function rate(){return multiplier()*users()*(1+state.room*.25)*(1+state.tier*.35)/25}
 function settle(){
   const now=Date.now()
   const end=state.job?.end
@@ -94,7 +172,7 @@ function paint(){
   $('#company').textContent=state.name
   $('#level').textContent='Lv. '+model()+' · '+(token?'Online':'Tamu')
   $('#chapter').textContent=(state.room+1)+' / 14 · '+rooms[state.room]
-  $('.rig-summary').textContent=rigs[state.rig][0]+' · '+rigs[state.rig][3]+' GB RAM  ›'
+  $('.rig-summary').textContent=state.pcs.length+' / '+capacities[state.room]+' PC · '+rigs[state.rig][0]+'  ›'
   $('#cash').textContent=money(state.cash)
   $('#rate').textContent='+$'+rate().toFixed(1)+'/detik'
   $('#research').textContent='✦ '+state.points+' RP'
@@ -110,7 +188,7 @@ function paint(){
     const value=key==='pc'?state.rig+1:state[key]
     $('.'+key).dataset.rank=value>(key==='staff'?0:1)?'Lv.'+value:''
   }
-  displayRoom(state)
+  if(page!==2) displayRoom(state)
   $('.scene').classList.toggle('training',Boolean(job))
   document.querySelectorAll('nav button').forEach((el,i)=>el.toggleAttribute('aria-current',i===page))
 }
@@ -122,7 +200,6 @@ const upgrades={
 }
 function price(key){
   if(key==='room') return milestones[state.room][0]
-  if(key==='rig') return rigs[state.rig+1][5]
   return Math.floor(upgrades[key][2]*1.65**(state[key]-(key==='server'?1:0)))
 }
 function row(title,detail,action,label){
@@ -130,6 +207,8 @@ function row(title,detail,action,label){
 }
 function panel(){
   paint()
+  $('main').classList.toggle('building',page===2)
+  if(page===2) return workshop(!busy)
   if(!page){dialog.close();return}
   $('.title h2').textContent=tabs[page]
   $('#notice').textContent=''
@@ -140,17 +219,12 @@ function panel(){
     article.innerHTML='<b>AI '+next+'/9 · '+models[state.tier]+'</b>'+
       (next<models.length?checklist('release')+row('Rilis '+models[next],'+35% pengali dasar','release',targets[state.tier][3]+' RP'):'<p>Model tertinggi tercapai.</p>')+
       '<p>'+state.points+' RP · Ketuk robot di karpet untuk riset.</p>'+skills.map((name,i)=>
-      row(name+' · Lv. '+state.skills[i],'+25 pengguna · '+duration()+' detik','train'+i,state.job?'Sedang dilatih':'5 RP')
+      row(name+' · '+state.skills[i]+' + '+bonus(i),'+25 pengguna · '+duration()+' detik','train'+i,state.job?'Sedang dilatih':'5 RP')
     ).join('')
-  }
-  if(page===2){
-    const next=state.rig+1
-    article.innerHTML='<b>'+rigs[state.rig][0]+' · '+next+'/9</b><p>'+spec(state.rig)+'</p>'+
-      (next<rigs.length?checklist('rig')+row(rigs[next][0],spec(next),'rig',money(price('rig'))):'<p>Rig maksimal</p>')+upgrade('server')
   }
   if(page===3) article.innerHTML=upgrade('staff')
   if(page===4){
-    article.innerHTML='<b>Chapter '+(state.room+1)+'/14 · '+rooms[state.room]+'</b>'+
+    article.innerHTML='<b>Chapter '+(state.room+1)+'/14 · '+rooms[state.room]+' · '+capacities[state.room]+' PC</b>'+
       (state.room<13?checklist('room')+row(rooms[state.room+1],'+25% pengali dasar','room',money(price('room'))):'<p>Interstellar AI tercapai.</p>')+
       '<label>Nama perusahaan<input maxlength="18" id="lab"></label><label>Nama model<input maxlength="14" id="ai"></label><button class="action" data-action="name">Simpan nama</button>'
     $('#lab').value=state.name
@@ -158,8 +232,9 @@ function panel(){
   }
   if(!dialog.open) dialog.showModal()
 }
-function duration(){return Math.max(5,Math.ceil(24/(1+state.rig*.55)))}
+function duration(){return Math.max(5,Math.ceil(24/(1+parts.reduce((n,_,i)=>n+power(i),0)*.12)))}
 function act(key){
+  if(key==='install' || key==='add') return purchase(key)
   if(key==='research'){
     if(Date.now()<state.ready) return false
     state.points+=5+state.staff
@@ -174,9 +249,9 @@ function act(key){
     const ms=duration()*1000
     state.job={skill:Number(key.at(-1)),duration:ms,end:Date.now()+ms}
     page=0
-  } else if(key==='release' || key==='rig' || Object.hasOwn(upgrades,key)){
-    if((key==='release' && state.tier>=8) || (key==='rig' && state.rig>=8) || (key==='room' && state.room>=13)) return false
-    if(['release','rig','room'].includes(key)){
+  } else if(key==='release' || Object.hasOwn(upgrades,key)){
+    if((key==='release' && state.tier>=8) || (key==='room' && state.room>=13)) return false
+    if(['release','room'].includes(key)){
       const missing=requirements(key).find(([,value,min])=>value<min)
       if(missing) return notify(missing[0]+' perlu mencapai '+missing[2]+'.')
     }
@@ -197,6 +272,8 @@ async function start(){
   state=saved.state ?? {name:'Mution Labs',ai:'Nova',skills:[0,0,0],cash:250,points:10,room:0,gpu:1,server:1,staff:0,ready:0,time:Date.now()}
   state.rig ??= Math.min(8,Math.max(0,(state.gpu ?? 1)-1))
   state.tier ??= 0
+  state.skills[3] ??= 0
+  state.pcs ??= [Array(4).fill(state.rig)]
   if(!saved.state){
     if(token) version=(await cloud({state,version})).version
     else localStorage.setItem('tycoon-guest',JSON.stringify({state}))
@@ -209,6 +286,11 @@ async function start(){
     const button=event.target.closest('button')
     if(!button || busy) return
     settle()
+    if(button.dataset.part!==undefined || button.dataset.computer!==undefined){
+      if(button.dataset.part!==undefined) component=Number(button.dataset.part)
+      else computer=Number(button.dataset.computer)
+      return workshop()
+    }
     if(button.dataset.page!==undefined){
       page=Number(button.dataset.page)
       return panel()
@@ -219,6 +301,7 @@ async function start(){
       if(token) version=(await cloud({state,version})).version
       else localStorage.setItem('tycoon-guest',JSON.stringify({state}))
       panel()
+      if(button.dataset.action==='install') document.querySelector('.part'+component).classList.add('installed')
       busy=false
     } catch(error){
       dialog.close()
