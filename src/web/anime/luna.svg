@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-80 -80 160 160">
+<style>
+@media(prefers-reduced-motion:no-preference){
+.orbit{animation:move 18s linear infinite}.spark{animation:pulse 2.3s ease-in-out infinite}
+@keyframes move{to{transform:rotate(360deg)}}@keyframes pulse{50%{transform:scale(.58);opacity:.65}}
+}
+</style>
+<defs>
+<linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffdd6"/><stop offset=".38" stop-color="#b9aeff"/><stop offset=".64" stop-color="#6c49ee"/><stop offset="1" stop-color="#ffd3ff"/></linearGradient>
+<linearGradient id="b" x2="0" y2="1"><stop stop-color="#fffdeb"/><stop offset=".6" stop-color="#ffe196"/><stop offset="1" stop-color="#ec8c51"/></linearGradient>
+<path id="star" d="M0-11Q1-1 8 0Q1 1 0 11Q-1 1-8 0Q-1-1 0-11" fill="#fff7c3"/>
+<g id="jewel"><path d="M0-10 6 0 0 10-6 0Z" fill="url(#b)" stroke="#7337b1"/><path fill="white" d="M0-8 0 0-4 0Z"/></g>
+</defs>
+<g fill="none">
+<circle r="56" stroke="#342264" stroke-width="7"/><circle r="56" stroke="url(#a)" stroke-width="4"/>
+<circle r="52.7" stroke="#f7deff" stroke-width=".8"/>
+<g class="orbit"><circle r="63" stroke="#c99bff" stroke-dasharray="45 9 3 4 2 20" stroke-linecap="round"/>
+<circle r="60" stroke="#ffe1a7" stroke-dasharray=".4 8" stroke-linecap="round" stroke-width="2"/>
+<use xlink:href="#jewel" y="-63"/><use xlink:href="#jewel" y="63"/></g>
+<ellipse rx="76" ry="56" transform="rotate(-35)" stroke="url(#a)" stroke-width="1.6"/>
+</g>
+<g transform="translate(-44 -41) rotate(15)">
+<path d="M7-23A23 23 0 1 0 21 10C-1 14-11-13 7-23Z" fill="url(#b)" stroke="#633b85" stroke-width="2"/>
+<path d="M-3-20Q-25-7-11 11" fill="none" stroke="#fffbd9" stroke-width="2"/>
+<use xlink:href="#star" class="spark" x="10" y="-5"/></g>
+<g transform="translate(41 40)"><use xlink:href="#star" transform="scale(2.1)" stroke="#6639a0" stroke-width=".9"/><use xlink:href="#star" fill="white" class="spark"/></g>
+<use xlink:href="#star" x="45" y="-40"/><use xlink:href="#star" x="-51" y="34"/>
+<use xlink:href="#star" x="57" y="16"/><use xlink:href="#star" x="19" y="60"/>
+</svg>

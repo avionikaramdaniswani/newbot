@@ -29,6 +29,12 @@ test('Anime serves the app, restricts upstream paths and caches catalogue only',
   })
   for(const path of ['/anime','/anime/style.css','/anime/app.js'])assert.equal((await app.inject(path)).statusCode,200)
   const page=await app.inject('/anime')
+  for(const frame of ['luna','koi','bloom']){
+    const image=await app.inject('/anime/frames/'+frame+'.svg')
+    assert.match(image.headers['content-type'],/image\/svg\+xml/)
+    assert.match(image.body,/prefers-reduced-motion/)
+    assert.match(image.body,/@keyframes/)
+  }
   assert.equal(page.headers['cache-control'],'no-store')
   const assets=page.body.match(/\/anime\/[a-f0-9]{16}\/(?:app\.js|style\.css)/g)
   assert.equal(assets.length,2)
@@ -268,6 +274,11 @@ test('Public profile is opt-in, exposes only favorites and count, and can be rev
   assert.equal((await edit(look)).statusCode,200)
   assert.deepEqual((await read()).json().look,look)
   assert.equal((await read()).json().name,'Ava')
+  for(const frame of ['luna','koi','bloom']){
+    assert.equal((await edit({...look,frame})).statusCode,200)
+    assert.equal((await read()).json().look.frame,frame)
+  }
+  assert.equal((await edit({...look,frame:'../not-a-frame'})).statusCode,400)
   await publish(false)
   assert.equal((await read()).statusCode,404)
 })

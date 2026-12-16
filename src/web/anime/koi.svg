@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-80 -80 160 160">
+<style>
+@media(prefers-reduced-motion:no-preference){
+.school{animation:swim 19s linear infinite}.fin{animation:wave 1.5s ease-in-out infinite alternate;transform-origin:17px 2px}
+@keyframes swim{to{transform:rotate(-360deg)}}@keyframes wave{from{transform:rotate(-7deg)}to{transform:rotate(8deg)}}
+}
+</style>
+<defs>
+<linearGradient id="sea" x2=".25" y2="1"><stop stop-color="#58ffda"/><stop offset=".5" stop-color="#008dc1"/><stop offset="1" stop-color="#92faff"/></linearGradient>
+<linearGradient id="pearl" x2="0" y2="1"><stop stop-color="white"/><stop offset=".6" stop-color="#fff0dd"/><stop offset="1" stop-color="#edaa70"/></linearGradient>
+<g id="fish" stroke="#0d455b" stroke-width="1.2" stroke-linejoin="round">
+<path class="fin" fill="url(#pearl)" d="M15 4Q22-8 35 0Q27 0 25 6Q35 10 31 21Q26 13 15 7Z"/>
+<path fill="#ff9654" d="M-9-5Q-8-16 2-15L0-5M-7 6Q-1 17 5 14L0 4"/>
+<path fill="url(#pearl)" d="M-20 4C-20-8-4-13 18 4L16 8C2 1-18 20-20 4Z"/>
+<path fill="#ff5b33" stroke="none" d="M-19 2Q-18-4-11-5C-5 0-9 6-14 6ZM-4-5Q1-8 7-2L4 5-3 7Q1 1-4-5M10 1Q14 2 17 4L16 7 10 6Z"/>
+<path fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" d="M-13-2Q-7-6 1-3"/>
+<circle cx="-15" cy="1" r="1.2"/><circle cx="-13" cy="8" r="1.1"/>
+</g>
+<g id="wake" fill="none" stroke="#9dffef" stroke-linecap="round">
+<path d="M-49-33Q-67-8-58 19M-54-37A66 66 0 0 0-64 16" stroke-width="1.6"/>
+<circle cx="-64" cy="24" r="4"/><circle cx="-57" cy="29" r="2"/><circle cx="-67" cy="15" r="1"/>
+<path d="M-58 0q-8-13-14-7 7-1 10 12" fill="#e4ffff"/>
+</g>
+</defs>
+<circle r="56" fill="none" stroke="#073f60" stroke-width="8"/>
+<circle r="56" fill="none" stroke="url(#sea)" stroke-width="5"/>
+<circle r="53" fill="none" stroke="#e2ffff" stroke-width="1.5"/>
+<g class="school"><use xlink:href="#wake"/><use xlink:href="#wake" transform="rotate(180)"/>
+<use xlink:href="#fish" y="-58"/><use xlink:href="#fish" transform="rotate(180) translate(0 -58)"/>
+<path d="M-41-52l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM41 34l2 8 6 2-6 2-2 8-2-8-7-2 7-2Z" fill="#ffefac"/>
+</g>
+</svg>

@@ -486,7 +486,10 @@ function wrappedCard(selected){
     ${count?`<h2>${esc(show||'')}</h2><p>${genre?'Genre favorit · '+esc(genre):'Paling sering ditonton'}</p>
     <button data-wrapped="${month}">Bagikan Wrapped ↗</button>`:'<p>Selesaikan satu episode untuk memulai rekap bulan ini.</p>'}</section>`
 }
-const frames={lime:'Lime',sky:'Aurora',rose:'Sakura',gold:'Senja',plain:'Polos'}
+const frames={luna:'Luna',koi:'Koi',bloom:'Bloom',plain:'Polos',lime:'Lime',sky:'Aurora',rose:'Sakura',gold:'Senja'}
+function decoration(key){
+  return ['luna','koi','bloom'].includes(key)?`<img class="ornament" alt="" aria-hidden="true" src="/anime/frames/${key}.svg">`:''
+}
 function appearance(){
   return {name:library.name||'',bio:'',avatar:'',banner:'',frame:'lime',...(auth?accountLook:library.look)}
 }
@@ -495,7 +498,7 @@ function portrait(look,edit=false){
     `<img src="${esc(src)}" alt="${alt}">`:''
   return `<div class="portrait"><div class="coverArt">${photo(look.banner,'Banner')}</div>
     <div class="portraitRow"><div class="avatarRing ${Object.hasOwn(frames,look.frame)?look.frame:'lime'}">
-      <span>${photo(look.avatar,'Foto profil')||esc(Array.from(look.name||'P')[0])}</span></div>
+      <span>${photo(look.avatar,'Foto profil')||esc(Array.from(look.name||'P')[0])}</span>${decoration(look.frame)}</div>
       ${edit?'<button data-edit>Edit profil</button>':''}</div>
     <h1>${esc(look.name||'Penonton')}</h1><p>${esc(look.bio)}</p></div>`
 }
@@ -527,7 +530,7 @@ function editProfile(){
     <small>JPG, PNG, WebP · Maks. 10 MB · Banner 3:1</small>
     <label>Nama panggilan<input name="nickname" maxlength="20" required value="${esc(draft.name)}" placeholder="Nama kamu"></label>
     <label>Bio<textarea maxlength="160" rows="3" placeholder="Ceritakan sedikit tentang kamu">${esc(draft.bio)}</textarea></label>
-    <fieldset><legend>Bingkai foto</legend>${Object.entries(frames).map(([key,label])=>`<label><input type="radio" name="frame" value="${key}" ${draft.frame===key?'checked':''}><i class="${key}"></i>${label}</label>`).join('')}</fieldset>
+    <fieldset><legend>Bingkai foto</legend>${Object.entries(frames).map(([key,label])=>`<label><input type="radio" name="frame" value="${key}" ${draft.frame===key?'checked':''}><i class="${key}">${decoration(key)}</i>${label}</label>`).join('')}</fieldset>
     <p role="alert"></p><button class="primary" type="submit">Simpan profil</button></form>`
   document.body.append(dialog)
   const form=dialog.querySelector('form'),submit=form.querySelector('[type=submit]'),error=form.querySelector('[role=alert]')

@@ -6,7 +6,7 @@ const base='https://www.sankavollerei.web.id/anime/animekompi/'
 const paths=/^(home|terbaru|movie|donghua|live-action|tokusatsu|upcoming|schedule|search|genres|order\/popular|(?:genre|detail|episode)\/[a-zA-Z0-9_-]{1,240})$/
 export function registerAnime(app,request=fetch){
   const cache=new Map(), pending=new Map()
-  const policy="default-src 'none'; script-src 'self'; style-src 'self'; img-src https: data:; frame-src https:; media-src 'self' https:; connect-src 'self' https://www.sankavollerei.web.id; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  const policy="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; frame-src https:; media-src 'self' https:; connect-src 'self' https://www.sankavollerei.web.id; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
   const read=file=>readFileSync(new URL('./anime/'+file,import.meta.url),'utf8')
   let html=read('index.html')
   function serve(path,type,body,immutable=false){
@@ -24,6 +24,12 @@ export function registerAnime(app,request=fetch){
     serve(path,type,body,true)
   }
   serve('/anime','text/html',html)
+  for(const frame of ['luna','koi','bloom']){
+    const svg=read(frame+'.svg')
+    app.get('/anime/frames/'+frame+'.svg',async(_,reply)=>reply.type('image/svg+xml')
+      .header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'")
+      .header('Cache-Control','public, max-age=3600').send(svg))
+  }
   // Only relay files listed by the episode API. Clients cannot supply an upstream URL.
   const files=new Map()
   let streams=0

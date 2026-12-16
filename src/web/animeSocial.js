@@ -72,7 +72,7 @@ export async function registerAnimeSocial(app,db){
     const _id=auth.player
     if(req.body?.look){
       const {name,bio,frame,avatar,banner}=req.body.look
-      if(!short(name,20)||!['lime','sky','rose','gold','plain'].includes(frame)||
+      if(!short(name,20)||!['lime','sky','rose','gold','plain','luna','koi','bloom'].includes(frame)||
         !validPhoto(avatar,90000)||!validPhoto(banner,300000))return reply.code(400).send({})
       const look={name:short(name,20),bio:short(bio,160),frame,avatar,banner}
       // Playback updates only write data, so photos are uploaded once per profile edit.

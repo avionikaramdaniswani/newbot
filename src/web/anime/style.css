@@ -210,3 +210,14 @@ body:not(.inRoom) header[hidden]+main{padding-top:max(10px,env(safe-area-inset-t
 .thread button[aria-pressed=true],.thread [data-delete]{color:#ff99b2}
 .replies{padding-left:18px;border-left:2px solid var(--line)}
 .thread summary{padding:8px 0}
+.avatarRing,.editor i{position:relative}
+.avatarRing:has(.ornament){padding:2px;border-width:2px}
+.avatarRing:has(.ornament) span{border-width:1px}
+.ornament{position:absolute;inset:-18%;width:136%;height:136%;pointer-events:none;object-fit:contain;filter:drop-shadow(0 2px 2px #0504105c)}
+.portraitRow:has(.ornament){margin-bottom:16px;margin-left:17px}
+.editor fieldset{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.editor fieldset label{padding:12px 0 6px;gap:9px;border:1px solid var(--line);border-radius:14px;font-size:12px;background:#191b21}
+.editor fieldset label:has(:checked){background:#dcff650b;border-color:var(--pop);color:var(--pop)}
+.editor fieldset i{width:clamp(33px,10vw,48px);height:clamp(33px,10vw,48px)}
+.editor fieldset i:has(.ornament){outline:none;background:#292c36}
+.editor fieldset i .ornament{width:148%;height:148%;inset:-24%}

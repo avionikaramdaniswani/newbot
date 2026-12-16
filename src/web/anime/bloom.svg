@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-80 -80 160 160">
+<style>
+@media(prefers-reduced-motion:no-preference){
+.wings{animation:flap 2.7s ease-in-out infinite}.petals{animation:float 3.6s ease-in-out infinite alternate}
+@keyframes flap{0%,30%,65%,100%{transform:scaleX(1)}42%,53%{transform:scaleX(.42)}48%{transform:scaleX(.93)}}
+@keyframes float{to{transform:translate(3px,4px) rotate(5deg)}}
+}
+</style>
+<defs>
+<linearGradient id="pink" x2=".4" y2="1"><stop stop-color="#ffe4f4"/><stop offset=".57" stop-color="#ff789d"/><stop offset="1" stop-color="#ae397c"/></linearGradient>
+<path id="petal" d="M0 1Q-10-10-2-11L0-9Q5-15 5-7Q5-3 0 1" fill="url(#pink)" stroke="#972567" stroke-width=".9"/>
+<g id="flower"><use xlink:href="#petal"/><use xlink:href="#petal" transform="rotate(72)"/><use xlink:href="#petal" transform="rotate(144)"/><use xlink:href="#petal" transform="rotate(216)"/><use xlink:href="#petal" transform="rotate(288)"/><circle r="3.2" fill="#ffed9e" stroke="#d97765"/></g>
+<g id="wing" stroke="#5a215e" stroke-linejoin="round">
+<path d="M0 0C6-23 29-28 23-15Q26-6 12-2C28 0 17 22 9 13Q4 15 0 0Z" fill="url(#pink)" stroke-width="2"/>
+<path d="M1 0Q9-13 20-17M0 0Q9-6 16-6M1 0Q9 1 14 10" fill="none"/>
+<path d="M1-5Q5-16 9-13" fill="none" stroke-width="1.3"/>
+<g fill="white" stroke="none"><circle cx="19" cy="-18" r="1.8"/><circle cx="21" cy="-13" r="1.2"/><circle cx="15" cy="5" r="1.5"/></g>
+</g>
+<g id="butterfly"><g class="wings"><use xlink:href="#wing"/><use xlink:href="#wing" transform="scale(-1 1)"/></g><ellipse cy="1" rx="2" ry="7" fill="#562246"/></g>
+</defs>
+<circle r="56" fill="none" stroke="#742b5d" stroke-width="7"/>
+<circle r="56" fill="none" stroke="url(#pink)" stroke-width="4"/>
+<circle r="53" fill="none" stroke="#fff3ad"/><circle r="61" fill="none" stroke="#ffdb9d" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round"/>
+<path d="M-60-8Q-52 56 8 61M3-61Q56-59 61 6" stroke="#ffe39e" stroke-width="2.4" fill="none"/>
+<use xlink:href="#flower" transform="translate(-32 49) scale(1.4)"/>
+<use xlink:href="#flower" transform="translate(-48 32) rotate(-33)"/>
+<use xlink:href="#flower" transform="translate(-12 59) scale(.76)"/>
+<use xlink:href="#flower" transform="translate(18 -55) scale(.8)"/>
+<use xlink:href="#butterfly" transform="translate(44 -39) rotate(36)"/>
+<use xlink:href="#butterfly" transform="translate(-48 -35) rotate(-35) scale(.58)"/>
+<g class="petals"><use xlink:href="#petal" transform="translate(50 36) rotate(33) scale(.9)"/><use xlink:href="#petal" transform="translate(36 50) rotate(67) scale(.67)"/><use xlink:href="#petal" transform="translate(-23 -55) rotate(-45) scale(.7)"/></g>
+</svg>
