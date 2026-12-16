@@ -98,7 +98,8 @@ export async function handleGroupCommand({ socket, message, command, active, own
         rows.push(
           '',
           '╭─ *Admin Grup*',
-          '│ ▸ .rvo → sakelar RVO',
+          '│ ▸ .vo → aktif/nonaktif VO otomatis (admin)',
+          '│ ▸ .rvo → balas media sekali lihat',
           '│ ▸ .hidetag <pesan> → tag semua',
           '│ ▸ .groupstory → story grup',
           '│ ▸ .link / .resetlink',

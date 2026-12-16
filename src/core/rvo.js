@@ -21,7 +21,7 @@ export function getViewOnceMedia(content) {
 export async function handleRvo({ socket, message, groups, active, log, allowToggle = true }) {
   const jid = message.key?.remoteJid
   if (!jid?.endsWith('@g.us') || message.key.fromMe || !active()) return
-  const content = message.message
+  const content = message.message?.ephemeralMessage?.message ?? message.message
   const command = (content?.conversation ?? content?.extendedTextMessage?.text)?.trim().toLowerCase()
   if (allowToggle && command === '.group') {
     const [metadata, settings] = await Promise.all([
@@ -34,13 +34,13 @@ export async function handleRvo({ socket, message, groups, active, log, allowTog
       '────────────────',
       '│ *ID*  ·  ' + jid,
       '│ *Anggota*  ·  ' + (count ?? 'Belum tersedia'),
-      '│ *RVO*  ·  ' + (settings?.rvo ? 'Aktif' : 'Nonaktif'),
+      '│ *VO otomatis*  ·  ' + (settings?.rvo ? 'Aktif' : 'Nonaktif'),
       '│ *Anti-delete*  ·  ' + (settings?.antiDelete ? 'Aktif' : 'Nonaktif')
     ].join('\n')
     if (active()) await socket.sendMessage(jid, { text }, { quoted: message })
     return
   }
-  if (allowToggle && command === '.rvo') {
+  if (allowToggle && command === '.vo') {
     const reply = text => active() && socket.sendMessage(jid, { text }, { quoted: message })
     const metadata = await socket.groupMetadata(jid).catch(() => null)
     if (!metadata?.participants) {
@@ -53,7 +53,7 @@ export async function handleRvo({ socket, message, groups, active, log, allowTog
       [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id => sender.has(jidNormalizedUser(id)))
     )
     if (!isAdmin) {
-      await reply('Hanya admin grup yang bisa mengubah status RVO.')
+      await reply('Hanya admin grup yang bisa mengubah status VO otomatis.')
       return
     }
     if (!active()) return
@@ -61,16 +61,28 @@ export async function handleRvo({ socket, message, groups, active, log, allowTog
       $set: { rvo: { $not: [{ $ifNull: ['$rvo', false] }] } }
     }], { upsert: true, returnDocument: 'after' })
     const text = group.rvo
-      ? '*RVO aktif*\nMedia sekali lihat yang dikirim mulai sekarang akan dikirim ulang ke grup ini.'
-      : '*RVO nonaktif*'
+      ? '*VO otomatis aktif*\nMedia sekali lihat yang dikirim mulai sekarang akan dikirim ulang ke grup ini.'
+      : '*VO otomatis nonaktif*'
     await reply(text)
     return
   }
-  const media = getViewOnceMedia(content)
-  if (media || Object.keys(content ?? {}).some(key => /image|video|audio|ephemeral|viewonce/i.test(key))) {
-    log?.info({ fields: Object.keys(content), detected: media?.type ?? null }, 'Deteksi RVO')
+  const manual = command === '.rvo'
+  if (manual && !allowToggle) return
+  const context = content?.extendedTextMessage?.contextInfo
+  const media = getViewOnceMedia(manual ? context?.quotedMessage : content)
+  if (manual && !media) {
+    const text = context?.stanzaId
+      ? 'Media sekali lihat tidak tersedia di balasan ini.'
+      : 'Balas pesan sekali lihat dengan .rvo.'
+    if (active()) await socket.sendMessage(jid, { text }, { quoted: message })
+    return
   }
-  if (!media || !(await groups.findOne({ _id: jid, rvo: true }))) return
+  if (!media || (!manual && !(await groups.findOne({ _id: jid, rvo: true })))) return
+  if (!active()) return
+  const quoted = manual && context.stanzaId ? {
+    key: { remoteJid: jid, id: context.stanzaId, participant: context.participant },
+    message: context.quotedMessage
+  } : message
   const { type, original } = media
   let stream
   try {
@@ -88,7 +100,7 @@ export async function handleRvo({ socket, message, groups, active, log, allowTog
   if (type === 'audio') outgoing.ptt = Boolean(original.ptt)
   else if (original.caption) outgoing.caption = original.caption
   try {
-    await socket.sendMessage(jid, outgoing, { quoted: message })
+    await socket.sendMessage(jid, outgoing, { quoted })
   } catch {
     if (active()) await socket.sendMessage(jid, { text: 'RVO mendeteksi media sekali lihat, tetapi gagal mengirim ulang.' }, { quoted: message })
   } finally {
