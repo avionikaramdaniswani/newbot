@@ -21,3 +21,17 @@ dialog{position:fixed;inset:auto 0 0;margin:auto;width:min(100%,520px);max-width
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 .hot:not([data-rank=""])[data-rank]::after{content:attr(data-rank);position:absolute;top:0;left:50%;translate:-50%;font-size:10px;padding:3px 6px;border-radius:8px;background:#28204c;color:#adffec}
 .sky{container-type:size}.scene{width:min(100cqw,100cqh);height:min(100cqw,100cqh)}
+.scene{overflow:hidden;background:#211841;box-shadow:0 5px 0 #120e27,0 -4px #513771}
+.scene img{width:200%;height:200%;image-rendering:pixelated;mask-image:none}
+.sky{background:linear-gradient(#302058,#513771 49%,#24183e)}
+main,.action,#train,.hud span,.console,.balance,.title h2{font-family:Consolas,monospace}
+.console,nav button,.action,#train,.hud span,#bonus,dialog,.row button{border-radius:6px}
+.console{margin-top:5px}.hud{top:5px}.hud span{font-size:11px}
+.monitor{left:56%;top:35%}.pc{left:75%;top:40%;width:12%}.server{left:87%;top:35%;width:13%;height:31%}.staff{left:42%;top:37%}.bot{left:47%;top:72%}
+.training .light{background:radial-gradient(#99fffd80,transparent 64%);animation-duration:.6s}
+.goal{display:flex;justify-content:space-between;padding:6px 0;color:#eed8b4;font-size:13px}.goal.met{color:#8ce5cb}
+article>b{display:block;margin:8px 0;color:#adfff0}.row .action{max-width:48%;white-space:normal;overflow-wrap:anywhere}
+#notice{position:sticky;bottom:0;background:#261f46}
+.info>div{min-width:0}.info h2{font-size:17px}.hud span:first-child{max-width:75%}
+@media(max-height:680px){.console{padding:7px 12px}.meta{font-size:10px}}
+.rig-summary{font-size:12px;color:#a7f5e9;padding:7px;background:#292047}@media(max-height:680px){.rig-summary{display:none}}
