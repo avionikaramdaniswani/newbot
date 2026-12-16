@@ -190,7 +190,7 @@ function sources(a){
     const id=secure(item.url).match(/^https:\/\/pixeldrain\.com\/u\/([A-Za-z0-9_-]+)(?:[?#/]|$)/)?.[1]
     if(!id)continue
     const url='https://pixeldrain.com/api/file/'+id
-    if(!urls.has(url))urls.set(url,{url,native:true,label:item.name||'Pixel HD'})
+    if(!urls.has(url))urls.set(url,{url,backup:'/anime/media/'+id,native:true,label:item.name||'Pixel HD'})
   }
   for(const s of [...arr(a.mirrors),...arr(a.sources),{url:a.default_iframe}]){
     const url=secure(s.url)
@@ -239,17 +239,22 @@ async function watch(id){
     ${next?`<a class="primary" href="${link('watch',{id:next})}">Selanjutnya →</a>`:''}</div>
     ${partyBox()}${episodes(a.episode_list,id)}`
 }
-function play(i){
+function play(i,backup=false){
   flush()
   const s=servers[i]
   document.querySelectorAll('[data-server]').forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
-  $('#screen').innerHTML=s.native?`<video src="${esc(s.url)}" controls playsinline></video>`:
+  $('#screen').innerHTML=s.native?`<video src="${esc(backup?s.backup:s.url)}" controls playsinline preload="metadata"></video>`:
     `<iframe title="Pemutar video" src="${esc(s.url)}" allow="fullscreen; picture-in-picture; autoplay" allowfullscreen referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>`
   smartPlayer()
   const v=$('#screen video')
   if(v){
+    if(backup)$('#tools small').textContent='Jalur cadangan · Posisi tersimpan otomatis'
+    if(s.backup&&!backup)setTimeout(()=>{
+      if(v===$('#screen video')&&!v.readyState&&v.networkState===2)play(i,true)
+    },10000)
     v.onerror=()=>{
       if(v!==$('#screen video'))return
+      if(!backup&&s.backup&&v.error?.code!==3)return play(i,true)
       const next=servers.findIndex((item,k)=>k>i&&item.native)
       if(next>=0)return play(next)
       if(!party){
@@ -259,10 +264,14 @@ function play(i){
           return play(fallback)
         }
       }
-      $(party?'#roomStatus':'#tools').textContent='Video gagal dimuat. Pilih server lain.'
+      $(party?'#roomStatus':'#tools').textContent='Video langsung gagal dimuat. Server eksternal tidak mendukung sinkronisasi.'
       if(party)$('.cinema details').open=true
     }
     v.onloadeddata=()=>{if(party&&!party.host)followHost(v,party)}
+    if(party?.host){
+      v.onwaiting=()=>{v.dataset.waiting='1';sendPlayback()}
+      v.onplaying=()=>{delete v.dataset.waiting;sendPlayback()}
+    }
   }
   if(party){
     $('#unlock').hidden=true
@@ -558,7 +567,7 @@ function flush(){
   const v=$('#screen video')
   if(v){
     if(!v.ended&&v.currentTime&&!v.dataset.finished)mark(v.currentTime)
-    v.onerror=v.onloadeddata=v.onpause=v.onended=v.ontimeupdate=v.onplay=v.onseeked=v.onloadedmetadata=null
+    v.onwaiting=v.onplaying=v.onerror=v.onloadeddata=v.onpause=v.onended=v.ontimeupdate=v.onplay=v.onseeked=v.onloadedmetadata=null
   }
 }
 document.addEventListener('visibilitychange',()=>{
@@ -588,10 +597,14 @@ function goEpisode(id){
     }).catch(()=>{active.changing=false;toast('Gagal mengganti episode')})
   }else location.hash=link('watch',{id})
 }
-function sendPlayback(){
+function playbackState(){
   const v=$('#screen video')
+  const ready=v&&!v.error&&v.readyState>=1
+  return {episode:episode.id,position:ready?v.currentTime:null,playing:!!ready&&!v.paused&&!v.dataset.waiting}
+}
+function sendPlayback(){
   if(!party?.host||!episode||party.changing)return
-  hostUpdate({episode:episode.id,position:v?.currentTime??null,playing:!!v&&!v.paused}).catch(()=>{})
+  hostUpdate(playbackState()).catch(()=>{})
 }
 function followHost(v,data){
   const unlock=$('#unlock')
@@ -674,8 +687,7 @@ function monitorRoom(){
     if(signal.aborted)return
     try{
       if(!document.hidden&&!room.changing){
-        const v=$('#screen video')
-        update(await (room.host?hostUpdate({episode:episode.id,position:v?.currentTime??null,playing:!!v&&!v.paused}):roomCall('poll')))
+        update(await (room.host?hostUpdate(playbackState()):roomCall('poll')))
 
       }
     }catch(e){

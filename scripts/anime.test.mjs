@@ -339,3 +339,58 @@ test('Closing the player at 11:00 restores the same episode before the profile u
   assert.equal(reopened.video.currentTime,660)
   assert.equal(reopened.library.recent[0].resume,'ep11')
 })
+
+test('Only episode-listed MP4s can stream and seek through the backup route',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  const url='/anime/media/abc123'
+  let attempts=0
+  registerAnime(app,async(target,options)=>{
+    if(target instanceof URL)return Response.json({data:{mirrors:[{url:'https://pixeldrain.com/u/abc123'}]}})
+    attempts++
+    assert.equal(target,'https://pixeldrain.com/api/file/abc123')
+    assert.equal(options.headers.Range,'bytes=11-13')
+    return new Response('abc',{status:206,headers:{'Content-Range':'bytes 11-13/100',
+      'Content-Type':attempts===1?'video/mp4':'video/matroska','Accept-Ranges':'bytes'}})
+  })
+  assert.equal((await app.inject(url)).statusCode,404)
+  await app.inject('/anime/api?path=episode/xyz')
+  assert.equal((await app.inject({url,headers:{range:'bytes=1-2,3-4'}})).statusCode,416)
+  const get=()=>app.inject({url,headers:{range:'bytes=11-13'}})
+  const result=await get()
+  assert.equal(result.statusCode,206)
+  assert.equal(result.headers['content-range'],'bytes 11-13/100')
+  assert.equal(result.body,'abc')
+  assert.equal((await get()).statusCode,502)
+  assert.equal(attempts,2)
+})
+
+test('Host buffering stops the shared clock and failure does not broadcast zero',()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const video={readyState:3,currentTime:660,dataset:{},paused:false}
+  const state=runInNewContext(code.slice(code.indexOf('function playbackState'),code.indexOf('function sendPlayback'))+'\nplaybackState',
+    {$:()=>video,episode:{id:'ep'}})
+  assert.equal(state().playing,true)
+  video.dataset.waiting='1'
+  assert.equal(state().playing,false)
+  assert.equal(state().position,660)
+  video.error={code:4}
+  assert.equal(state().position,null)
+})
+
+test('Network failure or timeout retries same-origin before iframe fallback',()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  for(const mode of ['error','timeout']){
+    let video,timer
+    const screen={set innerHTML(html){video={html,readyState:0,networkState:2}}}
+    const play=runInNewContext(code.slice(code.indexOf('function play(i,'),code.indexOf('function collection('))+'\nplay',{
+      servers:[{native:true,url:'https://example.org/a.mp4',backup:'/anime/media/abc'}],
+      document:{querySelectorAll:()=>[]},esc:String,party:null,setTimeout:fn=>{timer=fn},
+      flush(){},smartPlayer(){},$:q=>q==='#screen'?screen:q==='#screen video'?video:{}
+    })
+    play(0)
+    if(mode==='error')video.onerror()
+    else timer()
+    assert.match(video.html,/src="\/anime\/media\/abc"/)
+  }
+})
