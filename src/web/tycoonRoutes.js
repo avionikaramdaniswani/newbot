@@ -10,7 +10,7 @@ export async function registerTycoon(app, db) {
     ['', 'index.html','text/html; charset=utf-8'],
     ['/play.js','play.js','text/javascript'],
     ['/style.css','style.css','text/css'],
-    ['/office.webp','office.webp','image/webp']
+    ['/room.js','room.js','text/javascript']
   ]) {
     app.get('/aitycoon'+path, async (_,reply)=>reply.type(mime)
       .header('Referrer-Policy','no-referrer').header('Cache-Control','no-cache')

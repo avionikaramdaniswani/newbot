@@ -1,3 +1,4 @@
+import {drawRoom} from './room.js?v=studio2'
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
 const tabs = ['Office','My AI','Rig PC','Staff','Company']
@@ -109,8 +110,7 @@ function paint(){
     const value=key==='pc'?state.rig+1:state[key]
     $('.'+key).dataset.rank=value>(key==='staff'?0:1)?'Lv.'+value:''
   }
-  const stage=state.room<3?0:state.room<7?1:state.room<12?2:3
-  $('.scene img').style.translate=(stage%2?'-50%':'0')+' '+(stage>=2?'-50%':'0')
+  drawRoom(state)
   $('.scene').classList.toggle('training',Boolean(job))
   document.querySelectorAll('nav button').forEach((el,i)=>el.toggleAttribute('aria-current',i===page))
 }
