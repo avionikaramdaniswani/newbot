@@ -27,15 +27,15 @@ const milestones=[
 ]
 // Nama, CPU, GPU, RAM (GB), VRAM (GB), harga, chapter minimum
 const rigs=[
-  ['PC Kentang','Dual Core','iGPU',4,0,0,1],
-  ['Budget Box','Core i3','GTX 1050 Ti',8,4,320,1],
-  ['Pixel Tower','Ryzen 5','GTX 1660',16,6,1600,3],
-  ['Studio Pro','Core i5','RTX 3060',32,12,6800,4],
-  ['Neon Forge','Ryzen 7','RTX 4070 Ti Super',64,16,28000,6],
-  ['Vector Max','Ryzen 9','RTX 4090',128,24,96000,7],
-  ['Twin Core','Threadripper','2 × RTX 5090',256,64,380000,9],
-  ['Tensor Rack','EPYC','4 × H100',512,320,1250000,10],
-  ['Orbit Cluster','Dual EPYC','8 × B200',2048,1440,5400000,12]
+  ['PC Kentang','Dual Core','iGPU',0.5,0,0,1],
+  ['Budget Box','Core i3','GTX 1050 Ti',1,4,320,1],
+  ['Pixel Tower','Ryzen 5','GTX 1660',2,6,1600,3],
+  ['Studio Pro','Core i5','RTX 3060',4,12,6800,4],
+  ['Neon Forge','Ryzen 7','RTX 4070 Ti Super',8,16,28000,6],
+  ['Vector Max','Ryzen 9','RTX 4090',16,24,96000,7],
+  ['Twin Core','Threadripper','2 × RTX 5090',32,64,380000,9],
+  ['Tensor Rack','EPYC','4 × H100',64,320,1250000,10],
+  ['Orbit Cluster','Dual EPYC','8 × B200',128,1440,5400000,12]
 ]
 const models=['Seed','Spark','Echo','Prism','Atlas','Helix','Aurora','Cosmos','Infinity']
 // Intelligence, kreativitas, coding, poin riset untuk rilis
@@ -56,10 +56,11 @@ const storage=['128 GB SATA','256 GB SATA','512 GB NVMe','1 TB NVMe','2 TB Gen4'
 const bonuses=[4,6,3,5]
 let computer=0
 let component=0
+let bulk=false
 
 function partName(slot,rank){
   const rig=rigs[rank]
-  return [rig[1],rig[2]+(rank?' · '+rig[4]+' GB':''),rig[3]+' GB',storage[rank]][slot]
+  return [rig[1],rig[2]+(rank?' · '+rig[4]+' GB':''),rig[3].toLocaleString('id-ID')+' GB',storage[rank]][slot]
 }
 function bonus(skill){
   const slot=[0,2,3,1][skill]
@@ -69,13 +70,18 @@ function multiplier(){
   const hardware=bonuses.reduce((sum,value,i)=>sum+value*Math.log2(1+compute(i)),0)
   return 1+(state.pcs.length-1)*.025+hardware/100
 }
+function targetsForPart(){
+  if(!bulk) return [computer]
+  const rank=state.pcs[computer][component]
+  return state.pcs.flatMap((pc,i)=>pc[component]===rank?[i]:[])
+}
 function partOffer(){
   const rank=state.pcs[computer][component]+1
   if(rank>=rigs.length) return null
   const chapter=Math.max(1,rigs[rank][6]+[0,1,-1,0][component])
   const tier=Math.max(1,rank-(component===2?1:0))
   const cost=Math.round(rigs[rank][5]*[.27,.38,.15,.20][component])
-  return {rank,chapter,tier,cost}
+  return {rank,chapter,tier,cost:cost*targetsForPart().length}
 }
 function newPcCost(){return Math.round(800*state.pcs.length**2.3)}
 function purchase(key){
@@ -93,7 +99,10 @@ function purchase(key){
   if(key==='add'){
     computer=state.pcs.length
     state.pcs.push([0,0,0,0])
-  } else state.pcs[computer][component]++
+  } else {
+    for(const i of targetsForPart()) state.pcs[i][component]++
+  }
+  bulk=false
   state.rig=Math.max(...state.pcs.map(pc=>Math.min(...pc)))
   return true
 }
@@ -103,15 +112,19 @@ function workshop(animate=false){
   const offer=partOffer()
   const socket=(i,content)=>`<button data-part="${i}" aria-label="${parts[i]}" aria-pressed="${component===i}" class="socket part${i}" data-lv="${pc[i]}">${content}</button>`
   const ready=offer && state.room+1>=offer.chapter && state.tier+1>=offer.tier
-  const nextBonus=skillBonus(compute(component)+2**pc[component])-bonus([0,3,1,2][component])
-  const choices=state.pcs.map((_,i)=>`<button data-computer="${i}" aria-pressed="${computer===i}">PC ${i+1}</button>`).join('')
+  const quantity=targetsForPart().length
+  const gain=quantity*2**pc[component]
+  const nextBonus=skillBonus(compute(component)+gain)-bonus([0,3,1,2][component])
+  const choices=state.pcs.map((machine,i)=>
+    `<option value="${i}" ${computer===i?'selected':''}>PC ${i+1} · ${partName(component,machine[component])}</option>`).join('')
   $('#workbench').innerHTML=`
     <div class="title"><h2>Rig PC</h2><small>${state.pcs.length} / ${limit} PC · Ch. ${state.room+1}</small></div>
-    <div class="computers">${choices}</div>
+    <div class="computers"><select aria-label="Pilih komputer" id="computer">${choices}</select>
+    <button data-weak>Terlemah ↓</button></div>
     <div class="blueprint">
       <div class="tower ${animate?'assemble':''}">
         <div class="board"></div>
-        ${socket(0,'<i class="fan"></i>')}
+        ${socket(0,'<i class="chip"><b>CPU</b></i>')}
         ${socket(1,pc[1]?'<i class="fan"></i><i class="fan"></i>':'iGPU')}
         ${socket(2,'<i></i><i></i>')}
         ${socket(3,'SSD')}
@@ -119,18 +132,22 @@ function workshop(animate=false){
       </div>
       <div class="parts">${parts.map((name,i)=>`<button data-part="${i}" aria-pressed="${i===component}"><b>${name} · ${pc[i]+1}</b><small>${partName(i,pc[i])}</small></button>`).join('')}</div>
     </div>
-    <div class="stats">${parts.map((name,i)=>`<span>${name} <b>${compute(i)}</b></span>`).join('')}</div>
-    <small>Daya semua PC · ${state.tier<8?'Target '+releasePower[state.tier]+' per komponen':'AI maksimal'}</small>
-    <div class="stats">${skills.map((_,i)=>`<span>${['INT','KRE','CODE','ART'][i]} <b>+${bonus(i)}</b></span>`).join('')}</div>
     <section class="offer">${offer?`
+      <div class="scope"><button data-scope="one" aria-pressed="${!bulk}">PC ${computer+1}</button>
+      <button data-scope="all" aria-pressed="${bulk}">Semua selevel (${state.pcs.filter(machine=>machine[component]===pc[component]).length})</button></div>
       <b>${parts[component]} → ${partName(component,offer.rank)}</b>
-      <p>${nextBonus?'+'+nextBonus+' '+specialties[component]+' · ':''}+${2**pc[component]} daya ${parts[component]} · Pendapatan naik</p>
+      <p>${nextBonus?'+'+nextBonus+' '+specialties[component]+' · ':''}+${gain} daya ${parts[component]} · Pendapatan naik</p>
       <div class="goal ${ready?'met':''}">Perusahaan Ch. ${offer.chapter} · AI ${models[offer.tier-1]}</div>
-      <button class="action" data-action="install" ${ready?'':'disabled'}>${ready?'Pasang':'Terkunci'} · ${money(offer.cost)}</button>`:'Komponen sudah maksimal.'}</section>
+      <button class="action" data-action="install" ${ready?'':'disabled'}>${ready?'Pasang ×'+quantity:'Terkunci'} · ${money(offer.cost)}</button>`:'Komponen sudah maksimal.'}</section>
+    <h3>Daya tim <small>${state.tier<8?'Menuju '+models[state.tier+1]:'Maksimum'}</small></h3>
+    ${meters(parts.map((name,i)=>[name,compute(i),releasePower[state.tier]??1152]))}
     ${state.pcs.length<limit?row('Tambah PC','+2,5% pendapatan dasar','add',money(newPcCost())):'<p>Kapasitas penuh · '+(limit===capacities.at(-1)?'Maksimal':'Slot berikutnya di Ch. '+(capacities.findIndex(n=>n>limit)+1))+'</p>'}
     ${row('Server · '+state.server,'+100 kapasitas pengguna','server',money(price('server')))}`
-  const strip=$('.computers')
-  strip.scrollLeft=strip.children[computer].offsetLeft-strip.offsetLeft
+  $('#computer').onchange=event=>{
+    computer=Number(event.target.value)
+    bulk=false
+    workshop()
+  }
 }
 function requirements(key){
   if(key==='release'){
@@ -142,9 +159,13 @@ function requirements(key){
   return [['Tahap AI',state.tier+1,tier],['Server',state.server,server],
     ['Peneliti',state.staff,staff],['Pengguna',users(),total]]
 }
+function meters(items){
+  return '<div class="meters">'+items.map(([label,value,min])=>
+    `<div class="meter"><div><span>${label}</span><b>${value} / ${min||'—'}</b></div>
+    <progress aria-label="${label}" value="${value}" max="${min||1}"></progress></div>`).join('')+'</div>'
+}
 function checklist(key){
-  return requirements(key).map(([label,value,min])=>
-    `<div class="goal ${value>=min?'met':''}"><span>${value>=min?'✓':'○'} ${label}</span><b>${value}/${min}</b></div>`).join('')
+  return meters(requirements(key).filter(([, ,min])=>min>0))
 }
 const money=value=>'$'+Math.floor(value).toLocaleString('id-ID')
 let state, page=0, version=0, busy=false
@@ -190,7 +211,7 @@ function paint(){
   $('#bonus').textContent=remaining>0?remaining+'s':'+'+(5+state.staff)
   const job=state.job
   $('#status').textContent=job?skills[job.skill]+' · '+Math.ceil((job.end-Date.now())/1000)+' dtk':users()===100*state.server?'Server penuh':'Kapasitas server'
-  $('progress').value=job?1-(job.end-Date.now())/job.duration:users()/(100*state.server)
+  $('.console progress').value=job?1-(job.end-Date.now())/job.duration:users()/(100*state.server)
   $('#train').textContent=job?'Progres':'Training'
   for(const key of ['pc','server','staff']){
     const value=key==='pc'?state.rig+1:state[key]
@@ -216,9 +237,11 @@ function row(title,detail,action,label){
 function panel(){
   paint()
   $('main').classList.toggle('building',page===2)
+  $('main').classList.toggle('managing',page!==0 && page!==2)
+  if(dialog.open && (page===0 || page===2)) dialog.close()
   if(page===2) return workshop(!busy)
   if(!page){dialog.close();return}
-  $('.title h2').textContent=tabs[page]
+  $('dialog h2').textContent=tabs[page]
   $('#notice').textContent=''
   const upgrade=key=>row(upgrades[key][0]+' · '+state[key],upgrades[key][1],key,money(price(key)))
   const article=$('article')
@@ -227,10 +250,11 @@ function panel(){
     article.innerHTML='<b>AI '+next+'/9 · '+models[state.tier]+'</b>'+
       (next<models.length?checklist('release')+row('Rilis '+models[next],'+35% pengali dasar','release',targets[state.tier][3]+' RP'):'<p>Model tertinggi tercapai.</p>')+
       '<p>'+state.points+' RP · Ketuk robot di karpet untuk riset.</p>'+skills.map((name,i)=>
-      row(name+' · '+state.skills[i]+' + '+bonus(i),'+25 pengguna · '+duration()+' detik','train'+i,state.job?'Sedang dilatih':trainingCost()+' RP')
+      row(name+' · '+(state.skills[i]+bonus(i)),'Rig +'+bonus(i)+' · '+duration()+' detik','train'+i,state.job?'Sedang dilatih':trainingCost()+' RP')
     ).join('')
   }
-  if(page===3) article.innerHTML=upgrade('staff')
+  if(page===3) article.innerHTML=`<div class="team"><i class="face"></i><div><b>${state.staff} peneliti</b><small>Tim riset · ${rooms[state.room]}</small></div></div>
+    <div class="team-stats"><b>+${state.staff*15} pengguna</b><b>${5+state.staff} RP / riset</b></div>`+upgrade('staff')
   if(page===4){
     article.innerHTML='<b>Chapter '+(state.room+1)+'/14 · '+rooms[state.room]+' · '+capacities[state.room]+' PC</b>'+
       (state.room<13?checklist('room')+row(rooms[state.room+1],'+25% pengali dasar','room',money(price('room'))):'<p>Interstellar AI tercapai.</p>')+
@@ -238,7 +262,7 @@ function panel(){
     $('#lab').value=state.name
     $('#ai').value=state.ai
   }
-  if(!dialog.open) dialog.showModal()
+  if(!dialog.open) dialog.show()
 }
 function trainingCost(){return 5+state.tier*3+Math.floor((model()-1)/12)}
 function duration(){
@@ -293,19 +317,30 @@ async function start(){
   }
   settle()
   paint()
-  $('#close').onclick=()=>dialog.close()
-  dialog.onclose=()=>{page=0;paint()}
+  $('#close').onclick=()=>{page=0;panel()}
   document.addEventListener('click',async event=>{
     const button=event.target.closest('button')
     if(!button || busy) return
     settle()
+    if(button.hasAttribute('data-weak')){
+      computer=state.pcs.reduce((best,pc,i)=>pc[component]<state.pcs[best][component]?i:best,0)
+      bulk=false
+      return workshop()
+    }
+    if(button.dataset.scope){
+      bulk=button.dataset.scope==='all'
+      return workshop()
+    }
     if(button.dataset.part!==undefined || button.dataset.computer!==undefined){
+      bulk=false
       if(button.dataset.part!==undefined) component=Number(button.dataset.part)
       else computer=Number(button.dataset.computer)
       return workshop()
     }
     if(button.dataset.page!==undefined){
+      bulk=false
       page=Number(button.dataset.page)
+      dialog.scrollTop=0
       return panel()
     }
     if(!button.dataset.action || !act(button.dataset.action)) return
