@@ -9,6 +9,22 @@ export const shopItems = {
 
 export function createShop({ getPublicUrl, issueTycoon }) {
   return {
+    async openAnime(socket, message, active) {
+      if (!active()) return
+      const send = body => socket.sendMessage(message.key.remoteJid, body, {quoted:message})
+      const base = getPublicUrl()
+      if (!URL.canParse(base) || new URL(base).protocol !== 'https:') {
+        return send({text:'Alamat HTTPS SeaBot belum diatur.'})
+      }
+      const url = new URL('/anime', base).href
+      try {
+        await send({text:'*SeaAnime*\nCari anime, cek jadwal, dan lanjutkan episode terakhir.', nativeFlow:[
+          {text:'Buka SeaAnime',url,useWebview:true}
+        ]})
+      } catch {
+        if (active()) await send({text:'*SeaAnime*\n'+url})
+      }
+    },
     async open(socket, message, active, blindBox = false, tycoon = false) {
       const chat = message.key.remoteJid
       const reply = text => active() && socket.sendMessage(chat, { text }, { quoted: message })

@@ -1,3 +1,4 @@
+import { registerAnime } from './web/animeRoutes.js'
 import { registerTycoon } from './web/tycoonRoutes.js'
 import { registerTunas } from './web/tunasRoutes.js'
 import Fastify from 'fastify'
@@ -72,6 +73,7 @@ await shopAccess.init()
 const banners = shopBanners(settings)
 const mlCheckout = createMlCheckout(mongo, db)
 mlCheckout.startStatusWorker(app)
+registerAnime(app)
 registerTunas(app)
 registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog), banners, mlCheckout, settings)
 registerWebRoutes({
