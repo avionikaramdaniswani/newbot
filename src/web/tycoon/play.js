@@ -1,8 +1,7 @@
-import {displayRoom,drawRoom} from './room.js?v=social13'
-import {metrics,skills,models,targets,capacities,costAt,products,techBonus} from './metrics.js?v=social13'
+import {displayRoom,drawRoom} from './room.js?v=solo14'
+import {metrics,skills,models,targets,perChapter,maxRank,singlePC,costAt,products,techBonus} from './metrics.js?v=solo14'
 const boosted=(...args)=>metrics(state).boosted(...args)
 const production=(...args)=>metrics(state).production(...args)
-const quality=(...args)=>metrics(state).quality(...args)
 const score=(...args)=>metrics(state).score(...args)
 const average=(...args)=>metrics(state).average(...args)
 const productInfo=(...args)=>metrics(state).productInfo(...args)
@@ -38,7 +37,7 @@ const fmt=value=>Math.floor(value).toLocaleString('id-ID')
 const classes=['Legacy','Basic','Entry','Standard','Advanced','Professional','Workstation','Enterprise','Industrial','Research','Supercomputer','Quantum','Orbital','Interstellar']
 const parts=['CPU','GPU','RAM','SSD']
 const specialties=['INT','ART','Kreativitas','Coding']
-const chapterOf=rank=>Math.min(13,Math.floor(rank/7))
+const chapterOf=rank=>Math.min(13,Math.floor(rank/perChapter))
 function trainingProgress(){
   const target=targets[state.tier]
   if(!target) return {seconds:0,progress:1}
@@ -52,10 +51,11 @@ function trainingProgress(){
 function eta(seconds){
   if(!seconds) return 'Stat lengkap'
   if(seconds<60) return seconds+' dtk'
+  if(seconds>=86400) return Math.floor(seconds/86400)+' hari '+Math.floor(seconds%86400/3600)+' jam'
   if(seconds<3600) return Math.ceil(seconds/60)+' mnt'
   return Math.floor(seconds/3600)+' jam '+Math.floor(seconds%3600/60)+' mnt'
 }
-const speed=n=>Number(n.toFixed(1)).toLocaleString('id-ID')
+const speed=n=>Number(n.toFixed(2)).toLocaleString('id-ID')
 function trainingView(){
   const target=targets[state.tier]
   return `<h3>Benchmark · ${average([0,1,2,3])}/100</h3>`+skills.map((label,i)=>{
@@ -67,68 +67,54 @@ function trainingView(){
 }
 
 let component=0, step=1
-const steps=[1,5,10,100]
+const steps=[1,10,50,100,Infinity]
 function partName(slot,rank){
-  const cpu=['1 core 400 MHz','1 core 600 MHz','1 core 800 MHz','1 core 1 GHz','2 core 1 GHz','2 core 1,2 GHz','2 core 1,5 GHz']
-  const gb=base=>Number((base*1.1**rank).toFixed(1)).toLocaleString('id-ID')+' GB'
-  return [cpu[rank]??(2+chapterOf(rank)*2)+' core · '+(1.5+rank*.05).toFixed(2)+' GHz',rank?gb(.5)+' VRAM':'iGPU',gb(.5),gb(32)][slot]
+  const scale=rank/maxRank
+  const cores=2**Math.floor(8*scale)
+  const memory=base=>{
+    const gb=base*2**(Math.floor(52*scale)/4)
+    return gb>=1024?speed(gb/1024)+' TB':speed(gb)+' GB'
+  }
+  const mhz=400+Math.floor(scale*5600/50)*50
+  return [cores+' core · '+(mhz<1000?mhz+' MHz':(mhz/1000).toLocaleString('id-ID')+' GHz'),
+    rank?memory(.5)+' VRAM':'iGPU',memory(.5),memory(32)][slot]
 }
 function cap(){
   // AI minimum per kelas komponen, indeks berbasis nol.
   const required=[0,0,1,1,2,3,3,4,5,5,6,7,7,8]
   let room=state.room
   while(room>0 && required[room]>state.tier) room--
-  return room===13?99:7*(room+1)-1
-}
-function migrateFleet(){
-  if(state.pcVersion===2) return
-  const pcs=state.pcs ?? [Array(4).fill(state.rig)]
-  state.units=pcs.length
-  // Keep the best unlocked part in each slot across all old machines.
-  state.blueprint=parts.map((_,slot)=>Math.max(...pcs.map(pc=>pc[slot])))
-  state.pcVersion=2
-  delete state.pcs
-  delete state.names
+  return (room+1)*perChapter-1
 }
 function partCost(slot,from,to){
   let cost=0
   for(let rank=from;rank<to;rank++) cost+=costAt(slot,rank)
   return cost
 }
-function newPcCost(){
-  const hardware=state.blueprint.reduce((sum,rank,i)=>sum+partCost(i,0,rank),0)
-  return Math.round(800*state.units**2.3)+hardware
-}
 function offer(){
   const rank=state.blueprint[component]
   const end=Math.max(rank,Math.min(cap(),rank+step))
-  return {rank,end,cost:partCost(component,rank,end)*state.units,
-    gain:(boosted(end,component)-boosted(rank,component))*state.units}
+  return {rank,end,cost:partCost(component,rank,end),gain:boosted(end,component)-boosted(rank,component)}
 }
-function purchase(key){
-  const adding=key==='add'
-  const plan=offer()
-  if(adding?state.units>=capacities[state.room]:!plan.gain) return false
-  const cost=adding?newPcCost():plan.cost
+function purchase(){
+  const {cost,end,gain}=offer()
+  if(!gain) return false
   if(state.cash<cost) return notify('Kurang '+money(Math.ceil(cost-state.cash)))
   state.cash-=cost
-  if(adding) state.units++
-  else {
-    state.blueprint[component]=plan.end
-    state.rig=Math.max(state.rig,Math.floor(Math.min(...state.blueprint)*8/99))
-  }
+  state.blueprint[component]=end
+  state.rig=Math.max(state.rig,Math.floor(Math.min(...state.blueprint)*8/maxRank))
   return true
 }
 function choices(key,labels,current){
   return '<div class="pills">'+labels.map((label,i)=>`<button data-${key}="${i}" aria-pressed="${current===i}">${label}</button>`).join('')+'</div>'
 }
 function workshop(animate=false){
-  const pc=state.blueprint, limit=capacities[state.room]
+  const pc=state.blueprint
   const {rank,end,cost,gain}=offer()
-  const total=boosted(rank,component)*state.units
-  const socket=(i,content)=>`<button data-part="${i}" aria-label="${parts[i]}" aria-pressed="${component===i}" class="socket part${i}" data-lv="${Math.floor(pc[i]*8/99)}">${content}</button>`
+  const total=boosted(rank,component)
+  const socket=(i,content)=>`<button data-part="${i}" aria-label="${parts[i]}" aria-pressed="${component===i}" class="socket part${i}" data-lv="${Math.floor(pc[i]*8/maxRank)}">${content}</button>`
   $('#workbench').innerHTML=`
-    <div class="title"><h2>My PC · ${state.units}/${limit}</h2><button class="shortcut" data-page="6">Riset hardware ›</button></div>
+    <div class="title"><h2>My PC</h2><button class="shortcut" data-page="6">Riset hardware ›</button></div>
     <div class="blueprint">
       <div class="tower ${animate?'assemble':''}">
         <div class="board"></div>
@@ -138,19 +124,18 @@ function workshop(animate=false){
         ${socket(3,'SSD')}
         <div class="vents"><i class="fan"></i><i class="fan"></i></div>
       </div>
-      <div class="parts">${parts.map((name,i)=>`<button data-part="${i}" aria-pressed="${i===component}"><b>${name} · Lv. ${pc[i]+1}</b><small>${partName(i,pc[i])}</small></button>`).join('')}</div>
+      <div class="parts">${parts.map((name,i)=>`<button data-part="${i}" aria-pressed="${i===component}"><b>${name} · Lv. ${fmt(pc[i]+1)}</b><small>${partName(i,pc[i])}</small></button>`).join('')}</div>
     </div>
-    <div class="rig-output">${parts.map((_,i)=>`<div class="meter"><small>${specialties[i]}</small><b>${speed(boosted(pc[i],i)*state.units)}/s</b></div>`).join('')}</div>
-    ${gain?choices('step',['+1','+5','+10','MAX'],steps.indexOf(step)):''}
+    <div class="rig-output">${parts.map((_,i)=>`<div class="meter"><small>${specialties[i]}</small><b>${speed(boosted(pc[i],i))}/s</b></div>`).join('')}</div>
+    ${gain?choices('step',['+1','+10','+50','+100','MAX'],steps.indexOf(step)):''}
     <section class="offer">
-      <b>${classes[chapterOf(rank)]} · ${parts[component]} Lv. ${rank+1}${gain?' → '+(end+1):''}</b>
-      <p>${boosted(rank,component).toLocaleString("id-ID")} ${specialties[component]}/s per PC × ${state.units} PC</p>
+      <b>${classes[chapterOf(rank)]} · ${parts[component]} Lv. ${fmt(rank+1)}${gain?' → '+fmt(end+1):''}</b>
+      <progress aria-label="Level komponen" value="${rank+1}" max="${cap()+1}"></progress>
+      <p>Chapter ${state.room+1} · Batas Lv. ${fmt(cap()+1)}</p>
       ${gain?`<div class="delta">${speed(total)} → ${speed(total+gain)} ${specialties[component]}/s</div>
-      <button class="action" data-action="install">Upgrade semua · ${money(cost)}</button>`:
-      cap()===99?'Level maksimum':'Lanjut di Chapter '+(chapterOf(cap())+2)}
-    </section>
-    ${state.units<limit?row('Tambah PC','Mengikuti blueprint aktif','add',money(newPcCost())):
-      '<p>'+(state.room===13?'Kapasitas maksimal':'Slot penuh · Ekspansi di Company')+'</p>'}`
+      <button class="action" data-action="install">Upgrade ${parts[component]} · ${money(cost)}</button>`:
+      cap()===maxRank?'Level maksimum':'Lanjut di Chapter '+(chapterOf(cap())+2)}
+    </section>`
 }
 function rigClick(button){
   const d=button.dataset
@@ -276,7 +261,7 @@ function jobView(){
 }
 function techCost(i){return Math.round(450*3.4**state.tech[i])}
 function labView(){
-  return '<button data-page="2">← Blueprint PC</button><p>+5% per level untuk semua PC · Maks. +50%</p>'+
+  return '<button data-page="2">← My PC</button><p>+5% per level per komponen · Maks. +50%</p>'+
     ['Multi-core','Render paralel','Cache adaptif','Transfer cepat'].map((label,i)=>{
       const lv=state.tech[i]
       const locked=lv>state.room
@@ -326,7 +311,7 @@ function paint(){
   $('#company').textContent=state.name
   $('#level').textContent='Lv. '+model()+' · '+(token?'Online':'Tamu')
   $('#chapter').textContent=(state.room+1)+' / 14 · '+rooms[state.room]
-  $('.rig-summary').textContent=state.units+' / '+capacities[state.room]+' PC · Rig PC  ›'
+  $('.rig-summary').textContent='My PC · Lv. '+fmt(1+Math.min(...state.blueprint))+' ›'
   $('#cash').textContent=money(state.cash)
   $('#rate').textContent='+$'+rate().toFixed(1)+'/detik'
   $('#model').textContent=state.ai+' · '+models[state.tier]
@@ -431,8 +416,8 @@ function visitOffice(p){
     <h3>Ch. ${p.room+1} · ${rooms[p.room]}</h3>
     <p>${models[p.tier]} · Benchmark ${p.benchmark}/100 · ${p.staff} peneliti</p>
     <div class="visit-stats">${[['Valuasi',money(p.value)],['Pendapatan','$'+speed(p.rate)+'/s'],['Pengguna',fmt(p.users)],['Reputasi',fmt(p.reputation)]].map(([k,v])=>`<span><small>${k}</small>${v}</span>`).join('')}</div>
-    <h3>Blueprint · ${p.units} PC</h3>
-    ${parts.map((part,i)=>`<p>${part} Lv. ${p.blueprint[i]+1} · ${partName(i,p.blueprint[i])}</p>`).join('')}
+    <h3>Spesifikasi PC</h3>
+    ${parts.map((part,i)=>`<p>${part} Lv. ${fmt(p.blueprint[i]+1)} · ${partName(i,p.blueprint[i])}</p>`).join('')}
     <h3>Produk aktif</h3>
     ${p.products.map((lv,i)=>lv?`<p>${products[i][0]} · Lv. ${lv}</p>`:'').join('')||'<p>Belum ada produk.</p>'}`
   drawRoom(p)
@@ -463,7 +448,7 @@ function panel(){
   if(page===6) article.innerHTML=labView()
   if(page===3) article.innerHTML=lastProducts=productView()
   if(page===4){
-    article.innerHTML='<b>Chapter '+(state.room+1)+'/14 · '+rooms[state.room]+' · '+capacities[state.room]+' PC</b>'+
+    article.innerHTML='<b>Chapter '+(state.room+1)+'/14 · '+rooms[state.room]+' · Maks Lv. '+fmt(cap()+1)+'</b>'+
       (state.room<13?checklist('room')+row(rooms[state.room+1],'+25% pengali dasar','room',money(price('room'))):'<p>Interstellar AI tercapai.</p>')+
       upgrade('server')+upgrade('staff')+'<label>Nama perusahaan<input maxlength="18" id="lab"></label><label>Nama model<input maxlength="14" id="ai"></label><button class="action" data-action="name">Simpan nama</button>'
     $('#lab').value=state.name
@@ -476,7 +461,7 @@ function act(key){
   if(/^tech[0-3]$/.test(key)) return invest(false,Number(key.at(-1)))
   if(key==='market') return invest(true,productIndex)
   if(key==='develop') return develop()
-  if(key==='install' || key==='add') return purchase(key)
+  if(key==='install') return purchase()
   if(key==='research'){
     if(Date.now()<state.ready) return false
     state.resources=state.resources.map((n,i)=>n+robotBonus()*production(i))
@@ -509,7 +494,7 @@ async function start(){
   state.rig ??= Math.min(8,Math.max(0,(state.gpu ?? 1)-1))
   state.tier ??= 0
   state.skills[3] ??= 0
-  const migrating=state.pcVersion!==2 || !state.products || !state.jobs
+  const migrating=state.pcVersion!==3 || !state.products || !state.jobs
   state.products ??= products.map(()=>0)
   if(!state.pcVersion){
     state.pcs=(state.pcs ?? [Array(4).fill(state.rig)]).map(pc=>pc.map(rank=>[0,3,6,10,15,21,28,35,42][rank]))
@@ -518,7 +503,7 @@ async function start(){
     state.resources=state.resources.map((n,i)=>n+(state.points||0)+(targets[state.tier-1]?.[i]||0))
     delete state.points
   }
-  migrateFleet()
+  singlePC(state)
   initProjects()
   if(state.job){
     state.resources[state.job.skill]+=60

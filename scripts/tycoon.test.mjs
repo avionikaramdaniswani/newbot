@@ -29,48 +29,49 @@ test('All eight releases require every stat and cash, preserve stats and ignore 
   assert.equal(state.tier,8)
   assert.ok(!act('release'))
 `))
-test('Blueprint keeps the strongest parts and migrates only once',()=>simulate(`
+test('Old fleets become one PC, credit extra units once and keep released models',()=>simulate(`
   state.pcs.push([3,0,2,0],[1,4,0,1])
-  migrateFleet()
-  migrateFleet()
-  assert.deepEqual(state.blueprint,[3,4,2,1])
-  assert.equal(state.units,3)
-  assert.equal(production(0),15)
-  assert.equal(production(1),9)
-  assert.equal(production(2),6)
-  assert.equal(production(3),21)
-  assert.equal(purchase('add'),false)
+  singlePC(state)
+  assert.deepEqual(state.blueprint,[124,149,100,75])
+  const after=JSON.stringify(state)
+  singlePC(state)
+  assert.equal(JSON.stringify(state),after)
+  assert.ok(!('units' in state || 'pcs' in state))
+  state={room:13,tier:8,units:64,pcVersion:2,blueprint:[99,99,99,99],resources:[0,0,0,0]}
+  singlePC(state)
+  assert.deepEqual(state.blueprint,[2799,2799,2799,2799])
+  assert.equal(score(0),80)
 `))
-test('Buying a PC before or after upgrading costs the same',()=>simulate(`
-  migrateFleet()
-  assert.equal(newPcCost(),800)
-  assert.ok(!purchase('install'))
-  assert.equal(state.blueprint[0],0)
-  state.cash=890
-  assert.ok(purchase('install'))
-  assert.equal(newPcCost(),845)
-  assert.ok(purchase('add'))
-  assert.equal(state.cash,0)
-  assert.equal(production(0),4)
-  assert.equal(offer().cost,2*costAt(0,1))
-`))
-test('Blueprint respects all chapter caps and charges every unit',()=>simulate(`
-  migrateFleet()
-  state.units=3
+test('Batch upgrades cost exactly the sum of individual levels',()=>simulate(`
+  singlePC(state)
   step=100
+  assert.ok(!purchase())
+  assert.equal(state.blueprint[0],0)
+  state.cash=Array.from({length:100},(_,r)=>costAt(0,r)).reduce((a,b)=>a+b)
+  assert.ok(purchase())
+  assert.equal(state.cash,0)
+  assert.equal(state.blueprint[0],100)
+  assert.equal(production(1),1)
+`))
+test('All four components grow at every level across 14 chapters',()=>simulate(`
+  singlePC(state)
+  step=Infinity
   for(let room=0;room<14;room++){
     state.room=room
     state.tier=room?milestones[room-1][1]-1:0
-    assert.equal(cap(),room===13?99:room*7+6)
+    assert.equal(cap(),(room+1)*200-1)
     for(component=0;component<4;component++){
       const plan=offer()
+      assert.ok(Number.isSafeInteger(plan.cost))
       state.cash=plan.cost
-      assert.ok(purchase('install'))
+      assert.ok(purchase())
       assert.equal(state.blueprint[component],cap())
       assert.equal(state.cash,0)
-      assert.equal(purchase('install'),false)
+      assert.equal(purchase(),false)
+      assert.ok(!partName(component,cap()).includes('Infinity'))
     }
   }
+  for(let i=1;i<=maxRank;i++) assert.ok(output(i)>output(i-1))
 `))
 test('Group command keeps the session private even on button failure',async()=>{
   const sent=[]
@@ -89,7 +90,7 @@ test('Group command keeps the session private even on button failure',async()=>{
   assert.doesNotMatch(sent[1][1],/private-token/)
 })
 test('Products respect unlocks, stats, cash, server capacity and level 50',()=>simulate(`
-  migrateFleet()
+  singlePC(state)
   state.products=products.map(()=>0)
   state.skills=[0,0,0,0]
   state.server=1
@@ -103,7 +104,7 @@ test('Products respect unlocks, stats, cash, server capacity and level 50',()=>s
   assert.equal(state.cash,0)
   assert.ok(rate()>before)
   assert.ok(!develop())
-  state.resources.fill(1e13)
+  state.resources.fill(1e14)
   state.cash=1e16
   productIndex=1
   assert.ok(!develop())
@@ -119,7 +120,7 @@ test('Products respect unlocks, stats, cash, server capacity and level 50',()=>s
 test('Contracts enforce eligibility, concurrency, timer, persistence and one payout',()=>simulate(`
   initProjects()
   assert.ok(!jobAction(1,false))
-  state.resources.fill(5000)
+  state.resources.fill(1000000)
   assert.ok(jobAction(0,false))
   assert.ok(!jobAction(1,false))
   assert.ok(!jobAction(0,true))
@@ -140,7 +141,7 @@ test('Contracts enforce eligibility, concurrency, timer, persistence and one pay
 `))
 test('Research, marketing and evolution affect the correct production channels',()=>simulate(`
   initProjects()
-  migrateFleet()
+  singlePC(state)
   state.staff=0
   state.products=products.map(()=>0)
   state.cash=1000000
@@ -178,7 +179,7 @@ test('Global rankings authenticate, calculate scores and exclude private save fi
     createIndex(){},findOne(){return {player:saved._id}},
     updateOne(_,update){saved.office=update.$set.office},
     find(query){
-      if(query.office) return [saved]
+      if(query.officeVersion) return [saved]
       assert.deepEqual(query,{'office.value':{$gte:0}})
       return {sort(){return this},limit(n){assert.equal(n,100);return this},toArray(){return [saved]}}
     }
@@ -192,7 +193,7 @@ test('Global rankings authenticate, calculate scores and exclude private save fi
   assert.doesNotMatch(res.body,/secret|cash|whatsapp|token|resources|_id/)
 })
 test('Research caps at +50% and first contract is available immediately',()=>simulate(`
-  migrateFleet()
+  singlePC(state)
   initProjects()
   state.tech.fill(10)
   assert.equal(production(0),1.5)

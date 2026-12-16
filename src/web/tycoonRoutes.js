@@ -10,8 +10,8 @@ export async function registerTycoon(app, db) {
   const categories=['value','rate','benchmark','reputation','users']
   for(const key of categories) await games.createIndex({['office.'+key]:-1,_id:1},{sparse:true})
   // Older saves are indexed once. A concurrent save always wins.
-  for await(const game of games.find({office:{$exists:false}},{projection:{state:1,version:1}})){
-    await games.updateOne({_id:game._id,version:game.version},{$set:{office:officeSnapshot(game.state)}})
+  for await(const game of games.find({officeVersion:{$ne:3}},{projection:{state:1,version:1}})){
+    await games.updateOne({_id:game._id,version:game.version},{$set:{office:officeSnapshot(game.state),officeVersion:3}})
   }
   for (const [path,file,mime] of [
     ['', 'index.html','text/html; charset=utf-8'],
@@ -41,7 +41,7 @@ export async function registerTycoon(app, db) {
     if(!state) return await games.findOne({_id},{projection:{_id:0,state:1,version:1}}) ?? {version:0}
     if(!Number.isSafeInteger(version) || version<0 || typeof state!=='object') return reply.code(400).send({})
     try {
-      const result=await games.updateOne({_id,version},{$set:{state,office:officeSnapshot(state)},$inc:{version:1}},{upsert:version===0})
+      const result=await games.updateOne({_id,version},{$set:{state,office:officeSnapshot(state),officeVersion:3},$inc:{version:1}},{upsert:version===0})
       if(result.matchedCount || result.upsertedCount) return {version:version+1}
     } catch(error) {
       if(error.code!==11000) throw error
