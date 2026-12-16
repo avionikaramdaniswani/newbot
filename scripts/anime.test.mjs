@@ -202,9 +202,21 @@ test('Party player separates chat and host controls from solo viewing',async()=>
     party:null,episode:null,auth:'',localStorage:{setItem(){}}}
   const ui=runInNewContext(code.split("$('form button').innerHTML")[0]+
     code.slice(code.indexOf('function partyBox'),code.indexOf('function drawParty'))+
-    '\ncontroller=new AbortController();({watch,joinPanel})',context)
+    '\ncontroller=new AbortController();({watch,joinPanel,collection,toggleList})',context)
   assert.match(ui.joinPanel(),/id="join"/)
-  assert.match(await ui.watch('ep2'),/data-create/)
+  const solo=await ui.watch('ep2')
+  assert.match(solo,/data-create/)
+  assert.doesNotMatch(solo,/Ganti server|buka pemutar/i)
+  assert.match(solo,/data-list="liked"/)
+  assert.match(solo,/data-list="saved"/)
+  assert.ok(ui.toggleList('saved'))
+  assert.ok(ui.toggleList('liked'))
+  const saved=new URLSearchParams('tab=saved'),liked=new URLSearchParams('tab=liked')
+  assert.match(ui.collection(saved),/#detail\?id=show/)
+  assert.match(ui.collection(liked),/#detail\?id=show/)
+  assert.equal(ui.toggleList('saved'),false)
+  assert.doesNotMatch(ui.collection(saved),/#detail\?id=show/)
+  assert.match(ui.collection(liked),/#detail\?id=show/)
   context.party={room:'AB12',host:false}
   const html=await ui.watch('ep2')
   assert.match(html,/id="chat"/)
@@ -224,7 +236,11 @@ test('Public profile is opt-in, exposes only favorites and count, and can be rev
     async createIndex(){},
     async findOne(filter){return filter.publicId===row.publicId?row:null},
     async findOneAndUpdate(filter,update){assert.equal(filter._id,player);Object.assign(row,update.$set);return row},
-    async updateOne(filter,update){assert.equal(filter._id,player);assert.ok(update.$unset);delete row.publicId}
+    async updateOne(filter,update){
+      assert.equal(filter._id,player)
+      if(update.$set)Object.assign(row,update.$set)
+      else{assert.ok(update.$unset);delete row.publicId}
+    }
   }
   const sessions={async createIndex(){},async findOne(){return {player}}}
   await registerAnimeSocial(app,{collection:name=>name==='anime_profiles'?profiles:sessions})
@@ -236,6 +252,12 @@ test('Public profile is opt-in, exposes only favorites and count, and can be rev
   assert.match(id,/^[a-f0-9]{32}$/)
   const read=()=>app.inject({url:'/anime/public/'+id})
   assert.deepEqual((await read()).json(),{name:'Lily',saved:[{title:'Example',slug:'example'}],done:1})
+  const look={name:'Ava',bio:'Suka anime',frame:'rose',avatar:'data:image/jpeg;base64,/9j/2Q==',banner:''}
+  const edit=fields=>app.inject({method:'POST',url:'/anime/profile',headers:{authorization:'Bearer '+'a'.repeat(64)},payload:{look:fields}})
+  assert.equal((await edit({...look,avatar:'https://example.org/tracker'})).statusCode,400)
+  assert.equal((await edit(look)).statusCode,200)
+  assert.deepEqual((await read()).json().look,look)
+  assert.equal((await read()).json().name,'Ava')
   await publish(false)
   assert.equal((await read()).statusCode,404)
 })

@@ -3,6 +3,10 @@ import {createHash,randomBytes,randomInt} from 'node:crypto'
 const hash=value=>createHash('sha256').update(value).digest('hex')
 const validId=value=>typeof value==='string'&&/^[\w-]{1,240}$/.test(value)
 const short=(s,n)=>typeof s==='string'?s.trim().slice(0,n):''
+function validPhoto(value,max){
+  return value===''||typeof value==='string'&&value.length<=max&&
+    /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(value)
+}
 
 export async function registerAnimeSocial(app,db){
   const sessions=db.collection('anime_sessions')
@@ -17,17 +21,26 @@ export async function registerAnimeSocial(app,db){
     const data=profile.data||{}
     const saved=(data.saved||[]).filter(item=>validId(item?.slug))
       .map(item=>({slug:item.slug,title:short(item.title,120)}))
-    return {name:short(data.name,20)||'Penonton',saved,
+    return {name:profile.look?.name||short(data.name,20)||'Penonton',look:profile.look,saved,
       done:(data.progress||[]).filter(p=>p?.done===true).length}
   })
   for(const table of [sessions,rooms]) await table.createIndex({expires:1},{expireAfterSeconds:0})
 
-  app.post('/anime/profile',{bodyLimit:300000},async(req,reply)=>{
+  app.post('/anime/profile',{bodyLimit:900000},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const token=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
     const auth=token && await sessions.findOne({_id:hash(token),expires:{$gt:new Date()}})
     if(!auth)return reply.code(401).send({})
     const _id=auth.player
+    if(req.body?.look){
+      const {name,bio,frame,avatar,banner}=req.body.look
+      if(!short(name,20)||!['lime','sky','rose','gold','plain'].includes(frame)||
+        !validPhoto(avatar,90000)||!validPhoto(banner,300000))return reply.code(400).send({})
+      const look={name:short(name,20),bio:short(bio,160),frame,avatar,banner}
+      // Playback updates only write data, so photos are uploaded once per profile edit.
+      await profiles.updateOne({_id},{$set:{look},$setOnInsert:{version:0}},{upsert:true})
+      return {ok:true}
+    }
     if(typeof req.body?.publish==='boolean'){
       if(!req.body.publish){
         await profiles.updateOne({_id},{$unset:{publicId:1}})
