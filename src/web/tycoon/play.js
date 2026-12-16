@@ -1,5 +1,5 @@
-import {displayRoom,drawRoom} from './room.js?v=solo14'
-import {metrics,skills,models,targets,perChapter,maxRank,singlePC,costAt,products,techBonus} from './metrics.js?v=solo14'
+import {displayRoom,drawRoom} from './room.js?v=training15'
+import {metrics,skills,models,targets,migrateTraining,perChapter,maxRank,singlePC,costAt,products,techBonus} from './metrics.js?v=training15'
 const boosted=(...args)=>metrics(state).boosted(...args)
 const production=(...args)=>metrics(state).production(...args)
 const score=(...args)=>metrics(state).score(...args)
@@ -290,11 +290,14 @@ function invest(marketing,i){
   return true
 }
 const robotBonus=()=>5+state.staff+state.tier*2
+// Longer boosts still improve throughput, but cannot more than halve the grind.
+const robotCooldown=()=>15+2*robotBonus()
+const offlineHours=8
 function settle(){
   const now=Date.now()
   const ticks=Math.floor((now-state.time)/1000)
   if(ticks<=0) return
-  const seconds=Math.min(ticks,7200)
+  const seconds=Math.min(ticks,offlineHours*3600)
   state.cash+=rate()*seconds
   for(let i=0;i<skills.length;i++) state.resources[i]+=seconds*production(i)
   state.time+=ticks*1000
@@ -438,7 +441,7 @@ function panel(){
   const article=$('article')
   if(page===1){
     const next=state.tier+1
-    article.innerHTML='<b>'+models[state.tier]+' · '+next+'/9</b><small>Bonus robot +'+robotBonus()+'s per tap</small><div data-training>'+trainingView()+'</div>'+
+    article.innerHTML='<b>'+models[state.tier]+' · '+next+'/9</b><small>Bonus robot +'+robotBonus()+'s tiap '+robotCooldown()+'s · Offline maks. '+offlineHours+' jam</small><div data-training>'+trainingView()+'</div>'+
       (next<models.length?row('Rilis '+models[next],'Stat tetap tersimpan','release',money(targets[state.tier][4])):'')
   }
   article.classList.toggle('products',page===3)
@@ -465,7 +468,7 @@ function act(key){
   if(key==='research'){
     if(Date.now()<state.ready) return false
     state.resources=state.resources.map((n,i)=>n+robotBonus()*production(i))
-    state.ready=Date.now()+15000
+    state.ready=Date.now()+robotCooldown()*1000
   } else if(key==='name'){
     state.name=$('#lab').value.trim() || state.name
     state.ai=$('#ai').value.trim() || state.ai
@@ -494,7 +497,7 @@ async function start(){
   state.rig ??= Math.min(8,Math.max(0,(state.gpu ?? 1)-1))
   state.tier ??= 0
   state.skills[3] ??= 0
-  const migrating=state.pcVersion!==3 || !state.products || !state.jobs
+  const migrating=!state.trainingVersion || state.pcVersion!==3 || !state.products || !state.jobs
   state.products ??= products.map(()=>0)
   if(!state.pcVersion){
     state.pcs=(state.pcs ?? [Array(4).fill(state.rig)]).map(pc=>pc.map(rank=>[0,3,6,10,15,21,28,35,42][rank]))
@@ -503,6 +506,8 @@ async function start(){
     state.resources=state.resources.map((n,i)=>n+(state.points||0)+(targets[state.tier-1]?.[i]||0))
     delete state.points
   }
+  if(saved.state && state.pcVersion===3) migrateTraining(state)
+  state.trainingVersion=1
   singlePC(state)
   initProjects()
   if(state.job){

@@ -1,7 +1,7 @@
 const skills=['INT','Kreativitas','Coding','ART']
 const models=['Seed','Spark','Echo','Prism','Atlas','Helix','Aurora','Cosmos','Infinity']
 // INT, Kreativitas, Coding, ART, biaya rilis
-const targets=[
+const oldTargets=[
   [360000,240000,300000,180000,900],
   [7200000,5600000,8800000,4800000,6500],
   [52000000,64000000,48000000,72000000,38000],
@@ -11,6 +11,20 @@ const targets=[
   [73500000000,61250000000,68250000000,84000000000,22000000],
   [480000000000,384000000000,540000000000,440000000000,95000000]
 ]
+// Stretch later training stages more than the tutorial. Cash prices stay put.
+const difficulty=[1.5,2,2,2.5,2.75,3,3,3.25]
+const targets=oldTargets.map((row,t)=>row.map((n,i)=>i===4?n:Math.round(n*difficulty[t])))
+function migrateTraining(s){
+  if(s.trainingVersion===1) return
+  // Keep the fraction completed between consecutive benchmark thresholds.
+  s.resources=s.resources.map((value,i)=>{
+    const t=oldTargets.findIndex(row=>value<=row[i])
+    if(t===-1) return Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(value*difficulty.at(-1)))
+    const from=oldTargets[t-1]?.[i]??0, to=targets[t-1]?.[i]??0
+    return to+Math.ceil((value-from)*(targets[t][i]-to)/(oldTargets[t][i]-from))
+  })
+  s.trainingVersion=1
+}
 const skillSlots=[0,2,3,1]
 const perChapter=200
 const maxRank=14*perChapter-1
@@ -103,4 +117,4 @@ export function metrics(state){
   function rate(){return economy().rate}
   return {boosted,production,quality,score,average,productInfo,economy,users,rate}
 }
-export {skills,models,targets,perChapter,maxRank,singlePC,costAt,products,techBonus}
+export {skills,models,targets,migrateTraining,perChapter,maxRank,singlePC,costAt,products,techBonus}

@@ -1,4 +1,4 @@
-import {metrics,perChapter,singlePC,products,costAt,targets} from './tycoon/metrics.js'
+import {metrics,migrateTraining,perChapter,singlePC,products,costAt,targets} from './tycoon/metrics.js'
 
 const valid=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 const levels=(a,n,max)=>Array.isArray(a)&&a.length===n&&a.every(v=>valid(v,max))
@@ -18,6 +18,7 @@ export function officeSnapshot(s){
     !Array.isArray(s.resources)||s.resources.length!==4||
     !s.resources.every(v=>Number.isFinite(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER)) return null
   s={...s}
+  if(s.pcVersion===3) migrateTraining(s)
   singlePC(s)
   const data=metrics(s)
   const {rate,users}=data.economy()

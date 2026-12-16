@@ -120,7 +120,7 @@ test('Products respect unlocks, stats, cash, server capacity and level 50',()=>s
 test('Contracts enforce eligibility, concurrency, timer, persistence and one payout',()=>simulate(`
   initProjects()
   assert.ok(!jobAction(1,false))
-  state.resources.fill(1000000)
+  state.resources.fill(1500000)
   assert.ok(jobAction(0,false))
   assert.ok(!jobAction(1,false))
   assert.ok(!jobAction(0,true))
@@ -198,4 +198,50 @@ test('Research caps at +50% and first contract is available immediately',()=>sim
   state.tech.fill(10)
   assert.equal(production(0),1.5)
   assert.ok(jobAction(0,false))
+`))
+test('Training migration keeps partial progress and runs once',()=>simulate(`
+  state.resources=oldTargets[2].slice(0,4).map((n,i)=>(n+oldTargets[3][i])/2)
+  migrateTraining(state)
+  migrateTraining(state)
+  assert.deepEqual(state.resources,targets[2].slice(0,4).map((n,i)=>(n+targets[3][i])/2))
+`))
+test('Offline credit stops at eight hours and robot boost stays below 50 percent',()=>simulate(`
+  singlePC(state)
+  initProjects()
+  state.skills=[0,0,0,0]
+  state.products=products.map(()=>0)
+  state.staff=30
+  state.server=1
+  state.time=Date.now()-12*3600000
+  settle()
+  assert.equal(state.resources[0],28800)
+  assert.ok(robotBonus()/robotCooldown()<.5)
+`))
+test('Ten-minute management cycle reaches the last chapter in 12 to 16 days',()=>simulate(`
+  state={room:0,tier:0,rig:0,skills:[0,0,0,0],resources:[10,10,10,10],staff:0,
+    server:1,cash:250,blueprint:[0,0,0,0],products:products.map(()=>0)}
+  initProjects()
+  let minutes=0
+  while(state.room<13 && minutes<16*1440){
+    minutes+=10
+    state.cash+=rate()*600
+    state.resources=state.resources.map((n,i)=>n+production(i)*(600+robotBonus()))
+    if(state.tier<8 && requirements('release').every(([,v,min])=>v>=min)) act('release')
+    const [,,server,staff]=milestones[state.room]
+    for(const [key,goal] of [['staff',staff],['server',server]]){
+      if(state[key]<goal && state.cash>=price(key)) act(key)
+    }
+    if(state.cash>=price('room') && requirements('room').every(([,v,min])=>v>=min)) act('room')
+    for(let i=0;i<4;i++) if(techCost(i)<state.cash*.25) invest(false,i)
+    for(productIndex=0;productIndex<products.length;productIndex++){
+      const p=productInfo(productIndex)
+      if(p.ready && p.cost<state.cash*.08) develop()
+    }
+    for(step of [100,10,1]) for(component=0;component<4;component++){
+      if(offer().cost<=state.cash*.45) purchase()
+    }
+  }
+  assert.equal(state.room,13)
+  assert.equal(state.tier,8)
+  assert.ok(minutes>=12*1440)
 `))
