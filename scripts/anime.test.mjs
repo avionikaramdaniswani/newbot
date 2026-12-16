@@ -103,6 +103,10 @@ test('Party invitation grants chat and viewing but never playback control',async
   const table={
     async createIndex(){},
     async insertOne(row){record=row},
+    find(filter){
+      assert.equal(filter.listed,true)
+      return {sort(){return this},limit(){return this},async toArray(){return record?.listed?[record]:[]}}
+    },
     async updateOne(filter,update){
       for(const key of Object.keys(update.$unset))delete record.members[key.split('.')[1]]
     },
@@ -141,6 +145,7 @@ test('Party invitation grants chat and viewing but never playback control',async
   assert.equal((await post(guest,'poll',{room:(room[0]==='A'?'B':'A')+room.slice(1)})).statusCode,404)
   const owner=await post(host,'poll',{name:'Host'})
   assert.equal(owner.json().host,true)
+  assert.deepEqual((await app.inject('/anime/rooms')).json(),[])
   const other=await post(guest,'poll',{name:'Guest'})
   assert.equal(other.json().host,false)
   assert.equal(other.json().people.length,2)
@@ -163,6 +168,11 @@ test('Party invitation grants chat and viewing but never playback control',async
   assert.equal((await post(guest,'poll')).json().chat.filter(m=>m.kind==='join').length,3)
   await post(host,'end')
   assert.equal((await post(guest,'poll',{room})).statusCode,404)
+  const listed=(await post(host,'create',{episode:'show-2',listed:true,title:'Anime'})).json()
+  await post(host,'poll',{name:'Host'})
+  assert.deepEqual((await app.inject('/anime/rooms')).json(),[{room:listed.room,title:'Anime',host:'Host',count:1}])
+  await post(host,'leave')
+  assert.deepEqual((await app.inject('/anime/rooms')).json(),[])
   assert.equal((await app.inject({method:'POST',url:'/anime/profile',payload:{}})).statusCode,401)
 })
 
@@ -464,7 +474,7 @@ test('Profile counts only active seconds after seeking to 12:00, including at do
   const library={progress:[{seconds:1440,done:true}]}
   const counter={}
   const ctx={library,auth:'',document,window:new EventTarget(),AbortController,performance:{now:()=>now},
-    save(){},$:()=>counter,post:async()=>({watchMs:65000})}
+    save(){},$:q=>q==='#watchTime'?counter:null,post:async()=>({watchMs:65000})}
   const api=runInNewContext(code.slice(code.indexOf('function durationLabel'),code.indexOf('async function leaderboard'))+
     code.slice(code.indexOf('let accountWatchMs'),code.indexOf('function play(i,'))+
     '\n({watchLabel,reportViewing,trackViewing})',ctx)
@@ -487,4 +497,95 @@ test('Profile counts only active seconds after seeking to 12:00, including at do
   api.reportViewing(1000)
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(counter.textContent,'1 menit 5 detik')
+})
+
+test('Ten active seconds reach the leaderboard before opening it, and levels use completed minutes',async()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const document=new EventTarget(),video=new EventTarget()
+  Object.assign(video,{readyState:4,currentTime:0,playbackRate:1})
+  let now=0,server=0
+  const calls=[]
+  const api=runInNewContext(code.slice(code.indexOf('function durationLabel'),code.indexOf('async function schedule'))+
+    code.slice(code.indexOf('let accountWatchMs'),code.indexOf('function play(i,'))+
+    code.slice(code.indexOf('function levelOf'),code.indexOf('function followButton'))+
+    '\n({levelOf,leaderboard,reportViewing,trackViewing})',{
+    document,window:new EventTarget(),AbortController,performance:{now:()=>now},auth:'yes',back:'',esc:String,icon:()=>'', $:()=>null,
+    post:async(path,body)=>{
+      if(path==='time'){calls.push(body.ms);server+=body.ms;return {watchMs:server}}
+      assert.equal(path,'leaderboard')
+      return [{seconds:Math.floor(server/1000),name:'Test',mine:true}]
+    }
+  })
+  const stop=api.trackViewing(video,api.reportViewing)
+  video.dispatchEvent(new Event('playing'))
+  for(let i=0;i<40;i++){
+    now+=250;video.currentTime+=0.25;video.dispatchEvent(new Event('timeupdate'))
+  }
+  stop()
+  assert.match(await api.leaderboard(),/10 detik/)
+  assert.equal(calls[1],1500)
+  assert.deepEqual([0,29,30,89,90].map(api.levelOf),[1,1,2,2,3])
+})
+
+test('Follow, activity privacy, comments, replies and likes across two sessions',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  const id='1'.repeat(32)
+  const profiles=[{_id:'anna',publicId:id,look:{name:'Anna'},nowPlaying:{title:'Test',series:'anime',at:Date.now()}},{_id:'bob'}]
+  const comments=[],edges=[]
+  const matches=(row,q)=>Object.entries(q).every(([k,v])=>{
+    if(v?.$exists!==undefined)return (k in row)===v.$exists
+    if(v?.$gt)return row[k]>v.$gt
+    if(v?.$in)return v.$in.includes(row[k])
+    if(v?.$ne)return row[k]!==v.$ne
+    return row[k]===v
+  })
+  const table=rows=>({
+    async createIndex(){},
+    async findOne(q){return rows.find(r=>matches(r,q))},
+    find(q){return {sort(){return this},limit(){return this},async toArray(){return rows.filter(r=>matches(r,q))}}},
+    async insertOne(r){rows.push(r)},
+    async countDocuments(q){return rows.filter(r=>matches(r,q)).length},
+    async deleteOne(q){const i=rows.findIndex(r=>matches(r,q));if(i>=0)rows.splice(i,1)},
+    async updateOne(q,update){
+      const row=await this.findOne(q)
+      if(!row&&update.$setOnInsert)rows.push(q)
+      if(row&&update.$set)Object.assign(row,update.$set)
+      if(update.$addToSet)row.likes=[...new Set([...row.likes,update.$addToSet.likes])]
+      if(update.$pull)row.likes=row.likes.filter(v=>v!==update.$pull.likes)
+      return {matchedCount:row?1:0}
+    }
+  })
+  let player='bob'
+  const tables={anime_profiles:table(profiles),anime_comments:table(comments),anime_follows:table(edges),
+    anime_rooms:table([]),anime_sessions:{async createIndex(){},async findOne(){return {player}}}}
+  await registerAnimeSocial(app,{collection:k=>tables[k]})
+  const post=(path,payload)=>app.inject({method:'POST',url:'/anime/'+path,headers:{authorization:'Bearer '+'c'.repeat(64)},payload})
+  const social=async(action,props={})=>(await post('community',{action,...props})).json()
+  const comment=async(action,props={})=>post('comments',{action,episode:'ep1',...props})
+  assert.equal((await social('follow',{id,on:true})).following,true)
+  assert.equal((await social('list')).following[0].watch,null)
+  player='anna'
+  assert.equal((await post('community',{action:'follow',id,on:true})).statusCode,400)
+  await social('settings',{id:'activity',on:true})
+  assert.equal((await social('list')).followers,1)
+  await comment('write',{text:'Secret',spoiler:true})
+  const root=comments[0]._id
+  player='bob'
+  assert.equal((await social('list')).following[0].watch.title,'Test')
+  await social('follow',{id,on:false})
+  assert.equal((await social('list')).following.length,0)
+  await comment('write',{parent:root,text:'Reply'})
+  await comment('like',{id:root,on:true})
+  await comment('like',{id:root,on:true})
+  await comment('delete',{id:root})
+  const rows=(await comment('list')).json()
+  assert.equal(rows[0].likes,1)
+  assert.equal(rows[1].spoiler,true)
+  assert.equal(rows[1].parent,root)
+  assert.equal(rows[0].profile,undefined)
+  assert.equal(rows[0].author,undefined)
+  player='anna'
+  await comment('delete',{id:root})
+  assert.equal(comments.length,1)
 })

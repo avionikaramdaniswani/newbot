@@ -146,15 +146,17 @@ function durationLabel(seconds){
   }).filter(Boolean).join(' ')||'0 detik'
 }
 async function leaderboard(){
+  await timeSync
   const rows=await post('leaderboard',{})
   return `${back}<section class="ranking"><div class="rankTitle">${icon('trophy')}
     <div><small>GLOBAL · SEPANJANG WAKTU</small><h1>Leaderboard</h1></div></div>
-    <p>50 penonton dengan waktu tonton terlama di pemutar SeaAnime.</p>
+    <p>Top 50 · Minimal 1 detik aktif di pemutar internal.</p>
+    <div class="rankNote">${!auth?'Mode tamu · Buka .anime dari chat pribadi untuk masuk peringkat.':timeError?'Waktu belum tersinkron. Buka ulang .anime dari chat pribadi.':accountWatchMs<1000?'Akun terhubung · Belum ada 1 detik tercatat di server.':'Akun terhubung · '+watchLabel()}<button data-retry>Perbarui</button></div>
     <ol>${rows.map((r,i)=>`<li class="${r.mine?'mine':''}"><b>${i+1}</b>
-    <div><strong>${esc(r.name)}${r.mine?' · Kamu':''}</strong><small>${durationLabel(r.seconds)}</small></div>
+    <div><strong>${profileLink(r.profile,r.name)}${r.mine?' · Kamu':''}</strong><small>Lv. ${levelOf(Math.floor(r.seconds/60))} · ${durationLabel(r.seconds)}</small></div>
     ${i<3?icon('trophy'):''}</li>`).join('')}</ol>
     ${rows.length?'':'<p class="empty">Belum ada waktu tonton tercatat.</p>'}
-    <p class="hint">${auth?'Nama tampil jika profil publik aktif.':'Buka .anime lewat chat pribadi untuk masuk peringkat.'} Pemutar eksternal tidak dihitung.</p></section>`
+    <p class="hint">Nama disamarkan untuk profil privat. Pemutar eksternal tidak dihitung.</p></section>`
 }
 async function schedule(p){
   const days=arr((await api('schedule')).data)
@@ -225,7 +227,7 @@ function sources(a){
 }
 function joinPanel(){
   return `<section class="invite"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="15" rx="4"/><path d="M8 21h8M10 7l5 3.5-5 3.5z"/></svg>Watch Party</h2>
-    <form id="join"><input aria-label="Kode ruangan" placeholder="Kode 4 karakter" autocomplete="off" autocapitalize="characters" required maxlength="4"><button class="primary">Gabung →</button></form></section>`
+    <form id="join"><input aria-label="Kode ruangan" placeholder="Kode 4 karakter" autocomplete="off" autocapitalize="characters" required maxlength="4"><button class="primary">Gabung →</button></form><a href="#rooms">Ruangan publik →</a></section>`
 }
 function joinRoom(e){
   e.preventDefault()
@@ -260,13 +262,13 @@ async function watch(id){
     ${servers.length?`<details class="serverOptions"><summary>Server pemutar</summary><div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${s.native?'Simpan posisi · ':''}${esc(s.label)}</button>`).join('')}</div></details>`:'<p>Belum ada server yang tersedia.</p>'}
     <div class="pages">${prev?`<a href="${link('watch',{id:prev})}">← Sebelumnya</a>`:''}
     ${next?`<a class="primary" href="${link('watch',{id:next})}">Selanjutnya →</a>`:''}</div>
-    ${partyBox()}${episodes(a.episode_list,id)}`
+    ${partyBox()}${episodes(a.episode_list,id)}<section id="discussion"></section>`
 }
-let accountWatchMs=0
+let accountWatchMs=0,shareActivity=false,timeSync=Promise.resolve(),timeError=false
 function watchLabel(){
   return durationLabel(Math.floor((auth?accountWatchMs:library.guestWatchMs||0)/1000))
 }
-function reportViewing(ms){
+function reportViewing(ms,viewing){
   if(!auth){
     if(ms>0){
       library.guestWatchMs=(Number(library.guestWatchMs)||0)+ms
@@ -274,19 +276,22 @@ function reportViewing(ms){
     }
     return
   }
-  post('time',{ms}).then(({watchMs})=>{
+  const send=()=>post('time',{ms,viewing:shareActivity?viewing:null})
+  timeSync=timeSync.then(send,send).then(({watchMs})=>{
     if(!Number.isFinite(watchMs))return
+    timeError=false
     accountWatchMs=Math.max(accountWatchMs,watchMs)
     const counter=$('#watchTime')
     if(counter)counter.textContent=watchLabel()
-  }).catch(()=>{if(ms)toast('Waktu tonton belum tersinkron.')})
+    if($('#levelBox'))$('#levelBox').outerHTML=levelBox(Math.floor(accountWatchMs/60000))
+  }).catch(()=>{timeError=true;if(ms)toast('Waktu tonton belum tersinkron.')})
 }
 function trackViewing(video,report){
   const events=new AbortController()
-  let stamp=0,position=0,pending=0,running=false,started=false
+  let stamp=0,position=0,pending=0,running=false,started=false,first=true
   function send(){
     const ms=Math.min(15000,Math.floor(pending))
-    if(ms>0){pending-=ms;report(ms)}
+    if(ms>0){pending-=ms;report(ms,running);if(ms>=1000)first=false}
   }
   function sample(){
     const now=performance.now(),elapsed=now-stamp
@@ -296,11 +301,11 @@ function trackViewing(video,report){
     }
     stamp=now
     position=video.currentTime
-    if(pending>=10000)send()
+    if(pending>=(first?1500:8000))send()
   }
   function start(){
     if(video.paused||video.seeking||document.hidden||video.readyState<2)return
-    if(!started){started=true;report(0)}
+    if(!started){started=true;report(0,true)}
     sample()
     running=true
   }
@@ -322,7 +327,7 @@ function play(i,backup=false){
   smartPlayer()
   const v=$('#screen video')
   if(v){
-    v.stopViewing=trackViewing(v,reportViewing)
+    v.stopViewing=trackViewing(v,(ms,active)=>reportViewing(ms,active?{series:episode.series,title:episode.title}:null))
     if(backup)$('#tools small').textContent='Jalur cadangan · Posisi tersimpan otomatis'
     if(s.backup&&!backup)setTimeout(()=>{
       if(v===$('#screen video')&&!v.readyState&&v.networkState===2)play(i,true)
@@ -401,6 +406,7 @@ async function loadProfile(){
       accountLook=result.look
       if(result.resumeKey)resumeKey='sea-resume-'+result.resumeKey
       publicId=result.publicId||''
+      shareActivity=!!result.activity
       library=result.data||{saved:[],recent:[]}
       try{sessionStorage.setItem('anime-profile',auth)}catch{}
     }catch{
@@ -443,8 +449,11 @@ async function viewer(id){
   const res=await fetch('/anime/public/'+id,{signal:controller.signal})
   if(res.status===404)return back+'<p class="empty">Tautan profil tidak aktif.</p>'
   if(!res.ok)throw Error()
-  const {name,saved,done,look}=await res.json()
+  const {name,saved,done,look,xp}=await res.json()
+  const status=auth?await post('community',{action:'status',id}).catch(()=>null):null
   return `${back}${portrait(look||{name})}
+    ${!auth?'<p>Kirim .anime lewat chat pribadi untuk mengikuti.</p>':status&&!status.mine?`<div class="heading"><span>${status.followers} pengikut</span>${followButton(id,status.following)}</div>`:''}
+    ${levelBox(xp||0)}
     <div class="stats"><div><b>${done}</b>Episode selesai</div><div><b>${saved.length}</b>Disimpan</div></div>
     <h2>Koleksi</h2>${saved.map(a=>`<a class="favoriteRow" href="${routeOf(a)}">${esc(a.title||a.slug)} ${icon('play')}</a>`).join('')||'<p class="hint">Belum ada koleksi.</p>'}`
 }
@@ -569,15 +578,16 @@ function profile(){
     for(const genre of arr(p.genres))counts.set(genre,(counts.get(genre)||0)+1)
   }
   const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>esc(x[0]))
-  return `${portrait(appearance(),true)}
-    <small>${auth&&!broken?'WhatsApp terhubung · ':broken?'Sinkronisasi terhenti · ':'Profil perangkat'}</small>
-    ${auth?'<button data-logout>Keluar dari akun</button>':'<p>Kirim .anime ke chat pribadi bot untuk sinkronisasi WhatsApp. Koleksi tamu tetap di perangkat ini.</p>'}
-    <div class="stats"><div><b>${done}</b>Episode selesai</div><div><b id="watchTime">${watchLabel()}</b>Waktu tonton aktif</div></div>
+  return `<section class="socialProfile">${portrait(appearance(),true)}
+    <small>${auth&&!broken?'WhatsApp terhubung':broken?'Sinkronisasi terhenti':'Profil perangkat · Buka .anime dari chat pribadi untuk bergabung.'}</small>
+    <div class="socialCounts"><span><b>${done}</b>Episode</span><span><b id="followers">—</b>Pengikut</span><a href="#friends"><b id="following">—</b>Mengikuti</a></div>
+    ${levelBox(Math.floor((auth?accountWatchMs:library.guestWatchMs||0)/60000))}
+    <div class="timeRow">Waktu tonton aktif <strong id="watchTime">${watchLabel()}</strong></div>
+    ${top.length?`<div class="genreRow">${top.map(g=>`<span>${g}</span>`).join('')}</div>`:''}
+    <div class="shortcuts"><a href="#friends">${icon('profile')}Teman</a><a href="#leaderboard">${icon('trophy')}Peringkat</a></div>
+    ${auth?'<div id="friendPreview"></div>':''}
     ${wrappedCard()}
-    ${auth?publicPanel():''}
-    <h2>Genre favorit</h2><p class="tags">${top.join(' · ')||'Belum ada episode tercatat'}</p>
-    <p class="hint">Hanya waktu putar aktif di pemutar SeaAnime yang dihitung.</p>
-    ${shelf('Disimpan',library.saved,'#library')}${shelf('Terakhir dibuka',library.recent,link('library',{tab:'recent'}))}`
+    ${auth?`<details class="privacy"><summary>Profil publik & privasi</summary>${publicPanel()}<div id="socialPrefs"></div></details><button data-logout>Keluar dari akun</button>`:''}</section>`
 }
 function mark(seconds,done=false){
   if(!episode||!Number.isFinite(seconds))return
@@ -607,7 +617,7 @@ function smartPlayer(){
   const v=$('#screen video')
   const pos=library.progress.find(p=>p.id===episode.id)?.at||0
   const tools=$('#tools')
-  tools.innerHTML=`<small>${v?'Posisi tersimpan otomatis · Ketuk dua kali untuk ±10 detik':pos?'Posisi terakhir '+clock(pos)+' · Server ini hanya menyimpan episode':'Server eksternal · Hanya episode yang tersimpan'}</small>
+  tools.innerHTML=`<small>${v?'Posisi tersimpan otomatis · Ketuk dua kali untuk ±10 detik':pos?'Posisi terakhir '+clock(pos)+' · Server eksternal tanpa EXP':'Server eksternal · Waktu tonton dan EXP tidak dihitung'}</small>
     <div class="toolrow">${episode.next&&v&&(!party||party.host)?`<label><input type="checkbox" id="auto" ${library.auto!==false?'checked':''}> Lanjut otomatis</label>`:''}
     <button data-finish>${episode.next&&!v&&(!party||party.host)?'Selesai & lanjut →':'Tandai selesai'}</button></div>`
   if(!v)return
@@ -658,7 +668,8 @@ window.addEventListener('pagehide',()=>{
 const roomCall=(action,extra={})=>post('party',{action,device:deviceKey,room:party?.room,name:appearance().name||'Tamu '+deviceKey.slice(0,4),...extra})
 function hostUpdate(state){
   const active=party
-  const send=()=>roomCall('sync',{...state,room:active.room})
+  const title=episode?.title
+  const send=()=>roomCall('sync',{...state,title,room:active.room})
   active.pending=(active.pending||Promise.resolve()).then(send,send)
   return active.pending
 }
@@ -715,8 +726,8 @@ function followHost(v,data){
   start()
 }
 function partyBox(){
-  if(!party)return '<button class="partyStart" data-create>＋ Buat Watch Party</button>'
-  return `<section class="party"><div class="heading"><h2>Obrolan</h2><small id="count"></small></div>
+  if(!party)return '<div class="partyChoice"><button class="partyStart" data-create>＋ Buat Watch Party</button><label><input type="checkbox" id="listed"> Tampilkan di ruangan publik</label></div>'
+  return `<section class="party"><div class="heading"><h2>Obrolan · ${party.listed?'Publik':'Privat'}</h2><small id="count"></small></div>
     <small id="people"></small><div id="chat"><div aria-live="polite"></div></div>
     <form id="message"><input required maxlength="220" placeholder="Tulis pesan…" aria-label="Pesan"><button>Kirim</button></form>
     </section>`
@@ -784,7 +795,7 @@ async function partyAction(d,b){
     b.disabled=true
     try{
       const id=episode.id
-      const {room}=await roomCall('create',{episode:id})
+      const {room}=await roomCall('create',{episode:id,title:episode.title,listed:$('#listed').checked})
       if(id===episode?.id)location.hash=link('party',{room,id})
     }catch{toast('Ruangan belum bisa dibuat');b.disabled=false}
   }
@@ -877,10 +888,12 @@ async function render(){
       party={...data,room}
       id=data.episode
     }
-    const body=await (route==='viewer'?viewer(id):tab==='profile'?profile():(room||route==='watch')&&id?watch(id):route==='detail'&&id?detail(id):
+    const body=await (route==='rooms'?roomList():route==='friends'?friends():route==='viewer'?viewer(id):tab==='profile'?profile():(room||route==='watch')&&id?watch(id):route==='detail'&&id?detail(id):
       tab==='explore'?explore(p):route==='schedule'?schedule(p):route==='leaderboard'?leaderboard():tab==='library'?collection(p):home())
     if(active.signal.aborted)return
     main.innerHTML=body
+    if($('#discussion'))discussion(id)
+    if($('#friendPreview'))socialPreview()
     if($('#join'))$('#join').onsubmit=joinRoom
     if($('.hero')) {
       const rail=$('.hero')
@@ -931,6 +944,7 @@ main.onclick=e=>{
   const b=e.target.closest('button')
   if(!b)return
   const d=b.dataset
+  if(d.follow)return changeFollow(b)
   if('edit'in d)return editProfile()
   if(d.wrapped)return shareText(monthly(d.wrapped).text)
   if('publicShare'in d)return shareText(location.origin+location.pathname+link('viewer',{id:publicId}))
@@ -938,7 +952,8 @@ main.onclick=e=>{
     b.disabled=true
     post('profile',{publish:d.publish==='on'}).then(result=>{
       publicId=result.publicId
-      if($('.sharing'))$('.sharing').outerHTML=publicPanel()
+      if(!publicId)shareActivity=false
+      if($('.sharing')){$('.sharing').outerHTML=publicPanel();socialPreview()}
       toast(publicId?'Tautan profil aktif':'Tautan dinonaktifkan')
     }).catch(()=>{b.disabled=false;toast('Gagal memperbarui tautan')})
     return
@@ -973,3 +988,137 @@ main.onclick=e=>{
 }
 window.addEventListener('hashchange',()=>{navCount++;render()})
 loadProfile().then(render)
+
+function levelOf(xp){
+  return Math.floor((1+Math.sqrt(1+4*xp/15))/2)
+}
+function levelBox(xp){
+  const level=levelOf(xp),floor=15*level*(level-1),goal=level*30
+  return `<div id="levelBox"><div><strong>Level ${level}</strong><span>${xp-floor} / ${goal} EXP</span></div>
+    <progress value="${xp-floor}" max="${goal}" aria-label="Progres level"></progress>
+    <small>${xp} EXP total · 1 EXP per menit aktif</small></div>`
+}
+function profileLink(id,name){
+  return id?`<a href="${link('viewer',{id})}">${esc(name)}</a>`:esc(name)
+}
+function followButton(id,on){
+  return `<button class="follow" data-follow="${esc(id)}" aria-pressed="${on}">${on?'Mengikuti':'Ikuti'}</button>`
+}
+async function changeFollow(b){
+  b.disabled=true
+  try{
+    const result=await post('community',{action:'follow',id:b.dataset.follow,on:b.getAttribute('aria-pressed')!=='true'})
+    if(b.isConnected)render()
+    toast(result.following?'Sekarang mengikuti':'Berhenti mengikuti')
+  }catch{b.disabled=false;toast('Tidak bisa mengubah daftar teman')}
+}
+function personRow(p,on){
+  return `<div class="person"><span>${esc(Array.from(p.name)[0])}</span><div><strong>${profileLink(p.id,p.name)}</strong>
+    <small>Level ${levelOf(p.xp)}</small>
+    ${p.watch?`<a class="liveTitle" href="${link('detail',{id:p.watch.series})}">● Menonton ${esc(p.watch.title)}</a>`:''}</div>${followButton(p.id,on)}</div>`
+}
+async function friends(){
+  if(!auth)return back+'<p class="empty">Buka .anime dari chat pribadi untuk mengikuti teman.</p>'
+  const {following,suggestions}=await post('community',{action:'list'})
+  const ordered=following.sort((a,b)=>Number(!!b.watch)-Number(!!a.watch))
+  return `${back}<div class="heading"><h1>Teman</h1><button data-retry>Perbarui</button></div>
+    <div id="friendFeed">${ordered.map(p=>personRow(p,true)).join('')||'<p class="hint">Buka profil publik teman dan ketuk Ikuti.</p>'}</div>
+    <h2>Temukan teman</h2>${suggestions.map(p=>personRow(p,false)).join('')||'<p class="hint">Belum ada saran baru.</p>'}`
+}
+async function socialPreview(){
+  const box=$('#friendPreview'),prefs=$('#socialPrefs')
+  if(!box)return
+  try{
+    const data=await post('community',{action:'list'})
+    if(!box.isConnected)return
+    $('#followers').textContent=data.followers
+    $('#following').textContent=data.following.length
+    const active=data.following.filter(p=>p.watch)
+    box.innerHTML=active.length?'<h2>Sedang menonton</h2>'+active.slice(0,3).map(p=>personRow(p,true)).join(''):''
+    prefs.innerHTML=publicId?Object.entries({discover:'Tampilkan profil di komunitas, komentar, dan peringkat',activity:'Bagikan judul yang sedang ditonton ke pengikut'}).map(([id,text])=>
+      `<label><input type="checkbox" data-pref="${id}" ${data[id]?'checked':''}>${text}</label>`).join(''):''
+    prefs.onchange=async e=>{
+      const input=e.target
+      input.disabled=true
+      try{
+        await post('community',{action:'settings',id:input.dataset.pref,on:input.checked})
+        if(input.dataset.pref==='activity')shareActivity=input.checked
+      }
+      catch{input.checked=!input.checked;toast('Pengaturan gagal disimpan')}
+      finally{input.disabled=false}
+    }
+  }catch{box.textContent='Data teman belum tersedia.'}
+}
+async function roomList(){
+  const res=await fetch('/anime/rooms',{signal:controller.signal})
+  if(!res.ok)throw Error()
+  const rows=await res.json()
+  return `${back}<div class="heading"><h1>Ruangan publik</h1><button data-retry>Perbarui</button></div>
+    ${rows.map(r=>`<a class="listedRoom" href="${link('party',{room:r.room})}">${icon('play')}<div><strong>${esc(r.title)}</strong>
+    <small>Host · ${esc(r.host)} · ${r.count}/40</small></div><b>Gabung</b></a>`).join('')||
+    '<p class="empty">Belum ada ruangan aktif. Buat Watch Party publik dari halaman episode.</p>'}`
+}
+async function discussion(id){
+  const box=$('#discussion')
+  box.innerHTML=`<div class="heading"><h2>Komentar episode</h2><button data-refresh>Perbarui</button></div>
+    ${auth?`<form><button type="button" hidden data-cancel></button>
+    <textarea maxlength="500" required placeholder="Tulis komentar…" aria-label="Komentar"></textarea>
+    <div><label><input type="checkbox"> Spoiler</label><button class="primary">Kirim</button></div></form>`:
+    '<p>Buka .anime dari chat pribadi untuk berkomentar.</p>'}<div class="thread"></div>`
+  const thread=box.querySelector('.thread'),form=box.querySelector('form')
+  const cancel=box.querySelector('[data-cancel]')
+  let parent=null,rows=[],request=0
+  const call=(action,opts={})=>post('comments',{action,episode:id,...opts})
+  const item=c=>`<article><strong>${profileLink(c.profile,c.name)}</strong>
+    <small>${new Date(c.at).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'})}</small>
+    ${c.spoiler?`<details><summary>Lihat spoiler</summary><p>${esc(c.text)}</p></details>`:`<p>${esc(c.text)}</p>`}
+    <button data-heart="${c.id}" aria-pressed="${c.liked}">${c.liked?'♥':'♡'} ${c.likes}</button>
+    ${!c.parent?`<button data-reply="${c.id}">Balas</button>`:''}
+    ${c.mine?`<button data-delete="${c.id}">Hapus</button>`:''}</article>`
+  async function refresh(){
+    const ticket=++request
+    try{
+      const list=await call('list')
+      if(ticket!==request||!box.isConnected)return
+      rows=list
+      const ids=new Set(rows.map(c=>c.id))
+      thread.innerHTML=rows.filter(c=>!ids.has(c.parent)).map(c=>item(c)+
+        `<div class="replies">${rows.filter(r=>r.parent===c.id).reverse().map(item).join('')}</div>`).join('')||'<p class="hint">Belum ada komentar.</p>'
+    }catch{thread.textContent='Komentar belum bisa dimuat.'}
+  }
+  if(form)form.onsubmit=async e=>{
+    e.preventDefault()
+    const send=form.querySelector('.primary')
+    if(send.disabled)return
+    send.disabled=true
+    try{
+      await call('write',{parent,text:form.querySelector('textarea').value,spoiler:form.querySelector('input').checked})
+      form.reset();parent=null;cancel.hidden=true
+      await refresh()
+    }catch(e){toast(e.message==='429'?'Tunggu sebentar sebelum mengirim lagi':'Komentar belum terkirim')}
+    finally{send.disabled=false}
+  }
+  box.onclick=async e=>{
+    const b=e.target.closest('button')
+    if(!b||b.type==='submit'&&b.form)return
+    const d=b.dataset
+    if('refresh'in d)return refresh()
+    if(!auth)return toast('Buka .anime dari chat pribadi')
+    if('cancel'in d){parent=null;cancel.hidden=true;return}
+    if(d.reply){
+      parent=d.reply
+      cancel.textContent='Membalas '+rows.find(c=>c.id===parent).name+' ×'
+      cancel.hidden=false
+      form.querySelector('textarea').focus()
+      return
+    }
+    b.disabled=true
+    try{
+      if(d.heart)await call('like',{id:d.heart,on:b.getAttribute('aria-pressed')!=='true'})
+      if(d.delete&&confirm('Hapus komentar ini?'))await call('delete',{id:d.delete})
+      await refresh()
+    }catch{toast('Coba lagi')}
+    finally{b.disabled=false}
+  }
+  await refresh()
+}

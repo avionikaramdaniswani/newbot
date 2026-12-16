@@ -1,4 +1,5 @@
 import {createHash,randomBytes,randomInt} from 'node:crypto'
+import {registerCommunity} from './animeCommunity.js'
 
 const hash=value=>createHash('sha256').update(value).digest('hex')
 const validId=value=>typeof value==='string'&&/^[\w-]{1,240}$/.test(value)
@@ -18,18 +19,19 @@ export async function registerAnimeSocial(app,db){
     const token=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
     return token&&sessions.findOne({_id:hash(token),expires:{$gt:new Date()}})
   }
+  await registerCommunity(app,db,session)
   app.post('/anime/leaderboard',{bodyLimit:256},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const viewer=await session(req)
     const rows=await profiles.find({watchMs:{$gte:1000}},
-      {projection:{watchMs:1,publicId:1,'look.name':1,'data.name':1}})
+      {projection:{watchMs:1,publicId:1,discover:1,'look.name':1,'data.name':1}})
       .sort({watchMs:-1,_id:1}).limit(50).toArray()
     return rows.map(row=>({
       name:row.publicId?short(row.look?.name||row.data?.name,20)||'Penonton':'Penonton privat',
-      seconds:Math.floor(row.watchMs/1000),mine:row._id===viewer?.player
+      seconds:Math.floor(row.watchMs/1000),mine:row._id===viewer?.player,profile:row.discover?row.publicId:undefined
     }))
   })
-  app.post('/anime/time',{bodyLimit:256},async(req,reply)=>{
+  app.post('/anime/time',{bodyLimit:2048},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const user=await session(req)
     if(!user)return reply.code(401).send({})
@@ -37,8 +39,12 @@ export async function registerAnimeSocial(app,db){
     if(!Number.isInteger(ms)||ms<0||ms>15000)return reply.code(400).send({})
     // Concurrent players share one wall-clock budget per account.
     const now=Date.now()
+    const viewing=req.body.viewing
+    const activity=validId(viewing?.series)&&short(viewing.title,100)?
+      {series:viewing.series,title:short(viewing.title,100),at:now}:null
     const elapsed={$max:[0,{$subtract:[now,{$ifNull:['$watchAt',now]}]}]}
     const result=await profiles.findOneAndUpdate({_id:user.player},[{$set:{
+      nowPlaying:{$cond:[{$and:['$activity','$publicId',!!activity]},{$literal:activity},'$$REMOVE']},
       watchMs:{$add:[{$ifNull:['$watchMs',0]},{$min:[ms,elapsed]}]},
       watchAt:{$max:[now,{$ifNull:['$watchAt',now]}]},
       version:{$ifNull:['$version',0]}
@@ -54,6 +60,7 @@ export async function registerAnimeSocial(app,db){
     const saved=(data.saved||[]).filter(item=>validId(item?.slug))
       .map(item=>({slug:item.slug,title:short(item.title,120)}))
     return {name:profile.look?.name||short(data.name,20)||'Penonton',look:profile.look,saved,
+      xp:profile.watchMs?Math.floor(profile.watchMs/60000):undefined,
       done:(data.progress||[]).filter(p=>p?.done===true).length}
   })
   for(const table of [sessions,rooms]) await table.createIndex({expires:1},{expireAfterSeconds:0})
@@ -74,7 +81,7 @@ export async function registerAnimeSocial(app,db){
     }
     if(typeof req.body?.publish==='boolean'){
       if(!req.body.publish){
-        await profiles.updateOne({_id},{$unset:{publicId:1}})
+        await profiles.updateOne({_id},{$unset:{publicId:1,activity:1,discover:1,nowPlaying:1}})
         return {publicId:''}
       }
       const result=await profiles.findOneAndUpdate({_id},
@@ -97,6 +104,16 @@ export async function registerAnimeSocial(app,db){
     return reply.code(409).send({})
   })
 
+  app.get('/anime/rooms',async(_,reply)=>{
+    reply.header('Cache-Control','no-store')
+    const now=Date.now()
+    const list=await rooms.find({listed:true,updated:{$gt:now-20000},expires:{$gt:new Date(now)}},
+      {projection:{members:1,title:1,episode:1,host:1}}).sort({updated:-1}).limit(40).toArray()
+    return list.filter(r=>r.members[r.host]?.seen>now-20000).map(r=>({
+      room:r._id,title:r.title||r.episode,host:r.members[r.host].name,
+      count:Object.values(r.members).filter(m=>m.seen>now-20000).length
+    }))
+  })
   app.post('/anime/party',{bodyLimit:2048},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const {action,room,episode,device,name,text,position,playing}=req.body??{}
@@ -108,7 +125,8 @@ export async function registerAnimeSocial(app,db){
       for(let attempt=0;attempt<5;attempt++){
         const _id=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')
         try{
-          await rooms.insertOne({_id,host:hash(_id+device),episode,chat:[],members:{},expires:new Date(now+21600000)})
+          await rooms.insertOne({_id,host:hash(_id+device),episode,listed:req.body.listed===true,
+            title:short(req.body.title,100),updated:now,chat:[],members:{},expires:new Date(now+21600000)})
           return {room:_id}
         }catch(error){if(error.code!==11000)throw error}
       }
@@ -135,6 +153,7 @@ export async function registerAnimeSocial(app,db){
       fields[member+'.seen']=now
       fields[member+'.name']=nick
       Object.assign(fields,{episode,position,playing:playing===true,updated:now})
+      if(req.body.title)fields.title=short(req.body.title,100)
     }else if(action==='chat'){
       if(!short(text,220))return bad()
       filter[member+'.seen']={$gt:now-45000}
@@ -160,7 +179,7 @@ export async function registerAnimeSocial(app,db){
     if(!r)return reply.code(action==='chat'?429:404).send({})
     const people=Object.entries(r.members).filter(([,v])=>v.seen>now-20000)
       .map(([id,v])=>({name:v.name,host:id===r.host}))
-    return {episode:r.episode,host:user===r.host,people,chat:r.chat,
+    return {episode:r.episode,listed:!!r.listed,host:user===r.host,people,chat:r.chat,
       position:r.position==null?null:r.position+(r.playing?(now-r.updated)/1000:0),playing:r.playing}
   })
   return async player=>{

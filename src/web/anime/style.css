@@ -159,3 +159,54 @@ body:not(.inRoom) header[hidden]+main{padding-top:max(10px,env(safe-area-inset-t
 .ranking li:nth-child(-n+3) b,.ranking li svg{color:var(--medal)}
 .ranking li svg{margin-left:auto;margin-right:6px}
 .ranking li.mine{box-shadow:inset 3px 0 var(--pop);color:var(--pop)}
+
+.socialProfile{max-width:740px;margin:auto}
+.socialProfile .coverArt{height:clamp(115px,31vw,222px)}
+.socialProfile .portraitRow{margin-top:-49px}
+.socialProfile .avatarRing{height:104px;width:104px}
+.socialProfile .portrait h1{font-size:26px;letter-spacing:-.9px}
+.socialProfile .portrait{margin-bottom:4px}
+.socialCounts,.timeRow,#levelBox>div,.person,.listedRoom,.rankNote,#discussion form>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.socialCounts{border-block:1px solid var(--line);margin:18px 0;padding:14px 0}
+.socialCounts>*{flex:1;text-align:center;font-size:12px;color:var(--mute)}
+.socialCounts b{display:block;font-size:20px;color:white}
+.socialCounts>*+*{border-left:1px solid var(--line)}
+#levelBox{padding:16px 18px;border-radius:18px;background:linear-gradient(110deg,#283223,#1c2323);border:1px solid #dfff781c}
+#levelBox strong{font-size:18px;color:var(--pop)}
+#levelBox span,.timeRow,.rankNote{font-size:13px}
+#levelBox progress{display:block;appearance:none;margin:12px 0 7px;width:100%;height:7px;background:#444b42;accent-color:var(--pop);border:0;border-radius:16px;overflow:hidden}
+#levelBox progress::-webkit-progress-bar{background:#444b42}
+#levelBox progress::-webkit-progress-value{background:linear-gradient(90deg,#87db87,var(--pop));border-radius:15px}
+.timeRow{padding:15px 0;color:var(--mute)}
+.timeRow strong{color:white;text-align:right}
+.genreRow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}
+.genreRow span{border-radius:20px;background:#b4bbff15;color:#cbceff;font-size:12px;padding:6px 11px}
+.privacy{border-block:1px solid var(--line);margin:18px 0}
+.privacy summary,.thread summary{cursor:pointer;padding:14px 0;font-weight:650}
+.privacy h2{display:none}
+.privacy .sharing{margin:0}
+#socialPrefs label,.partyChoice label,#discussion form label{display:flex;gap:9px;align-items:center;color:var(--mute);font-size:13px;padding:10px 0}
+:is(#socialPrefs,.partyChoice,#discussion) input[type=checkbox]{width:18px;height:18px;accent-color:var(--pop);margin:0;flex-shrink:0}
+.person,.listedRoom{border-bottom:1px solid var(--line);padding:15px 0}
+.person>div,.listedRoom>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.person>span{background:#30334b;color:#d5dbff;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;font-weight:800;text-transform:uppercase}
+.person small,.listedRoom small,.liveTitle{display:block;margin-top:3px}
+.follow,.listedRoom b{border-radius:18px;background:var(--pop);color:var(--ink);font-size:13px;padding:9px 15px}
+.follow[aria-pressed=true]{background:var(--soft);color:white}
+.liveTitle,.listedRoom svg,.invite a,.rankNote button,.thread details summary{font-size:13px;color:var(--pop)}
+#friendPreview:not(:empty),#friendFeed{margin:22px 0}
+.rankNote{color:#d2d6e4;background:var(--soft);border-radius:15px;padding:14px;margin-top:14px}
+.invite a{font-weight:650;padding:4px}
+#discussion{max-width:750px;margin:28px auto 0}
+#discussion form{display:block;border-radius:17px;padding:12px 15px}
+#discussion textarea{font:inherit;font-size:16px;display:block;background:none;color:white;border:0;outline:none;resize:vertical;width:100%;min-height:68px}
+#discussion .primary{color:var(--ink);min-height:36px;padding:8px 18px}
+#discussion [hidden]{display:none}
+#discussion [data-cancel]{color:var(--pop);padding-left:0}
+.thread article{padding:14px 0 5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.thread small{margin-left:10px}
+.thread p{color:#e8ebf2;white-space:pre-wrap;margin-top:6px}
+.thread button{font-size:13px;padding:10px 18px 10px 0;color:var(--mute)}
+.thread button[aria-pressed=true],.thread [data-delete]{color:#ff99b2}
+.replies{padding-left:18px;border-left:2px solid var(--line)}
+.thread summary{padding:8px 0}
