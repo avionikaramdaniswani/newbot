@@ -28,6 +28,19 @@ test('Anime serves the app, restricts upstream paths and caches catalogue only',
     return {ok:true,json:async()=>({status:'success',data:[{slug:'abc'}],pagination:{has_next:true}})}
   })
   for(const path of ['/anime','/anime/style.css','/anime/app.js'])assert.equal((await app.inject(path)).statusCode,200)
+  const page=await app.inject('/anime')
+  assert.equal(page.headers['cache-control'],'no-store')
+  const assets=page.body.match(/\/anime\/[a-f0-9]{16}\/(?:app\.js|style\.css)/g)
+  assert.equal(assets.length,2)
+  for(const path of assets){
+    const asset=await app.inject(path)
+    assert.equal(asset.statusCode,200)
+    assert.match(asset.headers['cache-control'],/immutable/)
+    if(path.endsWith('.js')){
+      assert.match(asset.body,/Periksa kode 4 karakter/)
+      assert.doesNotMatch(asset.body,/Periksa kode 8 karakter/)
+    }
+  }
   for(const path of ['../','https://example.org','episode/../abc','search','home&path=home','detail/abc?page=3']){
     const r=await app.inject({url:'/anime/api',query:{path}})
     assert.equal(r.statusCode,400)

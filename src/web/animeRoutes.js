@@ -1,16 +1,28 @@
-import {readFile} from 'node:fs/promises'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 
 const base='https://www.sankavollerei.web.id/anime/animekompi/'
 const paths=/^(home|terbaru|movie|donghua|live-action|tokusatsu|upcoming|schedule|search|genres|order\/popular|(?:genre|detail|episode)\/[a-zA-Z0-9_-]{1,240})$/
 export function registerAnime(app,request=fetch){
   const cache=new Map(), pending=new Map()
   const policy="default-src 'none'; script-src 'self'; style-src 'self'; img-src https:; frame-src https:; media-src https:; connect-src 'self' https://www.sankavollerei.web.id; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-  for(const [path,file,type] of [['','index.html','text/html'],['/app.js','app.js','text/javascript'],['/style.css','style.css','text/css']]){
-    app.get('/anime'+path,async (_,reply)=>reply.type(type+'; charset=utf-8')
-      .header('Cache-Control','no-cache').header('Referrer-Policy','no-referrer')
+  const read=file=>readFileSync(new URL('./anime/'+file,import.meta.url),'utf8')
+  let html=read('index.html')
+  function serve(path,type,body,immutable=false){
+    app.get(path,async (_,reply)=>reply.type(type+'; charset=utf-8')
+      .header('Cache-Control',immutable?'public, max-age=31536000, immutable':'no-store').header('Referrer-Policy','no-referrer')
       .header('Content-Security-Policy',policy)
-      .send(await readFile(new URL('./anime/'+file,import.meta.url))))
+      .send(body))
   }
+  for(const [file,type] of [['app.js','text/javascript'],['style.css','text/css']]){
+    const body=read(file)
+    const hash=createHash('sha256').update(body).digest('hex').slice(0,16)
+    const path='/anime/'+hash+'/'+file
+    html=html.replace('/anime/'+file,path)
+    serve('/anime/'+file,type,body)
+    serve(path,type,body,true)
+  }
+  serve('/anime','text/html',html)
   app.get('/anime/api',async ({query},reply)=>{
     const {path,page='1',q=''}=query
     if(typeof path!=='string'||!paths.test(path)||typeof page!=='string'||!/^\d{1,4}$/.test(page)||Number(page)<1||
