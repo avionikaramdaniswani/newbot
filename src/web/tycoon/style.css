@@ -98,3 +98,34 @@ header,main,nav{background:#242c44}.console,.rig-summary{background:#303954;bord
 .part2 i{background:repeating-linear-gradient(#233142 0 5px,currentColor 5px 7px)}
 @media(max-width:370px){.meter{font-size:11px}.meter>div{gap:3px}.meter b{letter-spacing:-.3px}.scope button{padding:8px 3px}}
 .resource{margin:12px 0}.resource small{font-variant-numeric:tabular-nums}.resource progress{height:9px}.resource>div{font-size:14px}article h3{font-size:15px;margin:18px 0 8px}
+/* Fleet and training */
+main,.balance,.console,.hud span{font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.balance{font-size:clamp(14px,4.3vw,19px)}
+nav button,.action,.row button,#train,.console,.offer,.blueprint,.parts button,.team-stats b{border-radius:15px}
+nav [aria-current]{background:#354760;color:#99f3da}
+#workbench .title{margin:14px 0;font-size:13px}
+.pills,.rename,.dock{display:flex;gap:6px;align-items:center;margin:12px 0}
+.pills button,.rename button,.dock [data-clear]{flex:1;font-size:12px;border-radius:24px;background:#303d57;padding:11px 2px;color:#d5dff4}
+.pills [aria-pressed=true]{background:#9cebd5;color:#152738}
+.rename input{flex:3;min-width:0;margin:0}
+.fleet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fleet button{position:relative;text-align:left;background:linear-gradient(145deg,#344562,#28344e);padding:12px;border-radius:19px;border:2px solid transparent}
+.fleet button[aria-pressed=true]{border-color:#8be7ce;background:#244450}
+.fleet button:after{content:"";position:absolute;top:10px;right:10px;width:17px;height:17px;border-radius:50%;border:1px solid #8ba0be;text-align:center;font-size:12px}
+.fleet button[aria-pressed=true]:after{content:"✓";background:#9cebd5;color:#132e36}
+.fleet strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fleet span{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px}
+.fleet small,.resource small{color:#c8d5e9}
+.fleet .focus{color:#91f5d2;font-weight:800}
+.case{display:block;position:relative;margin:3px auto 11px;width:40px;height:54px;background:radial-gradient(circle at 50% 32%,#172036 12%,currentColor 14% 22%,#121c30 24% 31%,transparent 33%),radial-gradient(circle at 50% 78%,#172036 12%,currentColor 14% 22%,#121c30 24% 31%,transparent 33%),#293549;border:3px solid #9daec6;border-radius:5px;color:hsl(var(--h) 85% 74%);box-shadow:-7px 2px #566883,-7px 5px #121c30,0 3px #121c30}
+.dock{position:sticky;bottom:-22px;background:#1b2237;padding:12px 0 17px;margin-bottom:-22px}
+.dock .action{flex:3}
+.resource{padding:8px 0;margin:8px 0}
+.resource>div:first-child{font-size:16px;margin-bottom:3px}
+.resource b{font-size:clamp(16px,5vw,21px)}
+.resource small:first-child{color:var(--bar);font-size:14px}
+.resource progress{height:6px;margin-top:9px}
+.offer p{font-size:14px;color:#b7eadf}
+.parts button{padding:9px}
+aside{z-index:10}
+@media(max-width:360px){.fleet button{padding:8px}.fleet small{font-size:11px}.pills button{font-size:11px}.meter>div{flex-wrap:wrap}}

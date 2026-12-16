@@ -62,6 +62,7 @@ export async function handleGroupCommand({ socket, message, command, active, own
       '╰───────────────',
       '',
       '╭─ *Game*',
+      '│ ▸ .aity → AI Tycoon',
       '│ ▸ .tebakbom → game 9 kotak',
       '│ ▸ .math 1|2|3 → kuis hitung',
       ...(inGroup ? [

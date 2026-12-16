@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {createShop} from '../src/core/shop.js'
+
+const code=readFileSync(new URL('../src/web/tycoon/play.js',import.meta.url),'utf8')
+  .split('\n').slice(1).join('\n').split('start().catch')[0]
+function simulate(actions){
+  runInNewContext(code+`
+    state={pcs:[[0,0,0,0]],cash:0,room:0,tier:0,rig:0,resources:[0,0,0,0]}
+    ${actions}`,{assert,document:{querySelector:()=>({open:true})},location:{hash:''},sessionStorage:{getItem(){}}})
+}
+test('All eight releases require every stat and cash, preserve stats and ignore PC power',()=>simulate(`
+  for(const target of targets){
+    state.cash=target[4]-1
+    state.resources=target.slice(0,4)
+    assert.ok(!act('release'))
+    state.cash++
+    for(let i=0;i<4;i++){
+      state.resources[i]--
+      assert.ok(!act('release'))
+      state.resources[i]++
+    }
+    assert.ok(act('release'))
+    assert.equal(state.cash,0)
+    assert.deepEqual(state.resources,target.slice(0,4))
+  }
+  assert.equal(state.tier,8)
+  assert.ok(!act('release'))
+`))
+test('Mixed fleet, equalization, affordability and all chapter limits',()=>simulate(`
+  state.pcs.push([3,0,0,0])
+  selected.add(0); selected.add(1)
+  step=0
+  assert.equal(offer().gain,4)
+  assert.ok(!purchase('install'))
+  assert.equal(state.pcs[0][0],0)
+  state.cash=offer().cost
+  assert.ok(purchase('install'))
+  assert.equal(state.cash,0)
+  assert.equal(production(0),10)
+  assert.equal(production(1),2)
+  step=100
+  for(let room=0;room<14;room++){
+    state.room=room
+    state.tier=room?milestones[room-1][1]-1:0
+    assert.equal(cap(),room===13?99:room*7+6)
+    for(component=0;component<4;component++){
+      state.cash=offer().cost
+      assert.ok(purchase('install'))
+      assert.ok(state.pcs.every(pc=>pc[component]===cap()))
+      assert.equal(state.cash,0)
+    }
+  }
+`))
+test('Group command keeps the session private even on button failure',async()=>{
+  const sent=[]
+  const player='123@s.whatsapp.net'
+  const shop=createShop({getPublicUrl:()=>'https://example.org',issueTycoon:id=>{
+    assert.equal(id,player)
+    return 'private-token'
+  }})
+  await shop.open({async sendMessage(to,body){
+    if(body.nativeFlow) throw Error()
+    sent.push([to,body.text])
+  }},{key:{remoteJid:'group@g.us',participant:'12@lid',participantAlt:player}},()=>true,false,true)
+  assert.equal(sent[0][0],player)
+  assert.match(sent[0][1],/#private-token/)
+  assert.equal(sent[1][0],'group@g.us')
+  assert.doesNotMatch(sent[1][1],/private-token/)
+})

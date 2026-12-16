@@ -15,19 +15,28 @@ export function createShop({ getPublicUrl, issueTycoon }) {
       const base = URL.canParse(getPublicUrl()) ? new URL(getPublicUrl()) : null
       if (base?.protocol !== 'https:') return reply('Alamat web SeaBot belum diatur oleh admin SeaBot.')
       if (tycoon) {
-        if (!chat.endsWith('@s.whatsapp.net') && !chat.endsWith('@lid')) {
-          return reply('Kirim .aitycoon lewat chat pribadi untuk membuka perusahaanmu.')
-        }
+        const group = chat.endsWith('@g.us')
+        const primary = group ? message.key.participant : chat
+        const alternate = group ? message.key.participantAlt : message.key.remoteJidAlt
+        const recipient = alternate?.endsWith('@s.whatsapp.net') ? alternate : primary
+        if (!recipient || !/@(lid|s\.whatsapp\.net)$/.test(recipient)) return reply('Kirim .aity lewat chat pribadi.')
         const link = new URL('/aitycoon', base)
-        link.hash = await issueTycoon(message.key.remoteJidAlt?.endsWith('@s.whatsapp.net') ? message.key.remoteJidAlt : chat)
-        const text = '*AI Tycoon* · Tautan pribadi berlaku 24 jam. Simpan untukmu sendiri.'
+        link.hash = await issueTycoon(recipient)
+        if (!active()) return
+        const text = '*AI Tycoon* · Tautan pribadi berlaku 24 jam.'
         try {
-          return await socket.sendMessage(chat, { text, nativeFlow: [
+          await socket.sendMessage(recipient, { text, nativeFlow: [
             {text:'Main AI Tycoon',url:link.href,useWebview:true}
-          ] }, {quoted:message})
+          ] })
         } catch {
-          return reply(text + '\n' + link.href)
+          try {
+            await socket.sendMessage(recipient, {text:text+'\n'+link.href})
+          } catch {
+            return reply('Tautan gagal dikirim. Coba .aity di chat pribadi.')
+          }
         }
+        if (group) await reply('Tombol AI Tycoon sudah dikirim ke chat pribadi.')
+        return
       }
       const url = new URL(blindBox ? '/blindbox?v=toko8-4' : '/shop', base)
       if (!active()) return

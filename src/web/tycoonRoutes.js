@@ -16,7 +16,7 @@ export async function registerTycoon(app, db) {
       .header('Referrer-Policy','no-referrer').header('Cache-Control','no-cache')
       .send(await readFile(new URL('./tycoon/'+file,import.meta.url))))
   }
-  app.post('/aitycoon/save',{bodyLimit:4096},async (request,reply)=>{
+  app.post('/aitycoon/save',{bodyLimit:16384},async (request,reply)=>{
     const token=request.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
     const session=token && await sessions.findOne({_id:digest(token),expires:{$gt:new Date()}})
     if(!session) return reply.code(401).send({})
