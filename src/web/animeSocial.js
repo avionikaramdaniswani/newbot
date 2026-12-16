@@ -13,6 +13,37 @@ export async function registerAnimeSocial(app,db){
   const profiles=db.collection('anime_profiles')
   const rooms=db.collection('anime_rooms')
   await profiles.createIndex({publicId:1},{unique:true,sparse:true})
+  await profiles.createIndex({watchMs:-1,_id:1})
+  async function session(req){
+    const token=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+    return token&&sessions.findOne({_id:hash(token),expires:{$gt:new Date()}})
+  }
+  app.post('/anime/leaderboard',{bodyLimit:256},async(req,reply)=>{
+    reply.header('Cache-Control','no-store')
+    const viewer=await session(req)
+    const rows=await profiles.find({watchMs:{$gte:1000}},
+      {projection:{watchMs:1,publicId:1,'look.name':1,'data.name':1}})
+      .sort({watchMs:-1,_id:1}).limit(50).toArray()
+    return rows.map(row=>({
+      name:row.publicId?short(row.look?.name||row.data?.name,20)||'Penonton':'Penonton privat',
+      seconds:Math.floor(row.watchMs/1000),mine:row._id===viewer?.player
+    }))
+  })
+  app.post('/anime/time',{bodyLimit:256},async(req,reply)=>{
+    const user=await session(req)
+    if(!user)return reply.code(401).send({})
+    const ms=req.body?.ms
+    if(!Number.isInteger(ms)||ms<0||ms>15000)return reply.code(400).send({})
+    // Concurrent players share one wall-clock budget per account.
+    const now=Date.now()
+    const elapsed={$max:[0,{$subtract:[now,{$ifNull:['$watchAt',now]}]}]}
+    await profiles.updateOne({_id:user.player},[{$set:{
+      watchMs:{$add:[{$ifNull:['$watchMs',0]},{$min:[ms,elapsed]}]},
+      watchAt:{$max:[now,{$ifNull:['$watchAt',now]}]},
+      version:{$ifNull:['$version',0]}
+    }}],{upsert:true})
+    return {ok:true}
+  })
   app.get('/anime/public/:id',async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const id=req.params.id
@@ -28,8 +59,7 @@ export async function registerAnimeSocial(app,db){
 
   app.post('/anime/profile',{bodyLimit:900000},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
-    const token=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
-    const auth=token && await sessions.findOne({_id:hash(token),expires:{$gt:new Date()}})
+    const auth=await session(req)
     if(!auth)return reply.code(401).send({})
     const _id=auth.player
     if(req.body?.look){

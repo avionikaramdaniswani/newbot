@@ -1,6 +1,7 @@
 const $=q=>document.querySelector(q)
 const main=$('main')
 const icons={
+  trophy:'M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 2v6m-5 1h10',
   heart:'M20.8 5.7a5.5 5.5 0 0 0-7.8 0L12 6.8l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.5a5.5 5.5 0 0 0 0-7.8Z',
   profile:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0',
   home:'M3 10 12 3l9 7v11h-7v-7h-4v7H3Z',
@@ -11,7 +12,7 @@ const icons={
   play:'M6 3v18l15-9z',back:'M20 12H4m7-7-7 7 7 7'
 }
 const icon=k=>`<svg viewBox="0 0 24 24" fill="${k==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`
-const menu={home:'Beranda',explore:'Jelajahi',schedule:'Jadwal',library:'Koleksi',profile:'Profil'}
+const menu={home:'Beranda',explore:'Jelajahi',library:'Koleksi',profile:'Profil'}
 const categories={terbaru:'Terbaru','order/popular':'Populer',movie:'Film',donghua:'Donghua','live-action':'Live action',tokusatsu:'Tokusatsu',upcoming:'Segera tayang'}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const link=(route,params={})=>'#'+route+'?'+new URLSearchParams(params)
@@ -42,7 +43,7 @@ const title=a=>a.anime_title||a.title||'Tanpa judul'
 const cover=a=>a.poster||a.image||a.cover
 const info=a=>[a.anime_type||a.type,a.year,a.rating>0?'★ '+a.rating:'',a.anime_status||a.status].filter(Boolean).map(esc).join('  ·  ')
 const clean=items=>arr(items).filter(a=>a&&showId(a)&&!a.uncensored&&!arr(a.genres).some(g=>/^(hentai|adult|erotica)$/i.test(g.name||g)))
-const routeOf=a=>a.resume?link('watch',{id:a.resume}):link('detail',{id:showId(a)})
+const routeOf=a=>link('detail',{id:showId(a)})
 function playbackBadge(id){
   const p=id&&library.progress?.find(x=>x.id===id)
   if(!p)return ''
@@ -107,7 +108,7 @@ async function home(){
   const featured=clean(data.featured).length?clean(data.featured):clean(latest)
   if(!featured.length)throw Error()
   const popular=arr(data.popularWeekly||data.popular||data.popularAnime)
-  return hero(featured.slice(0,6))+joinPanel()+
+  return hero(featured.slice(0,6))+shortcuts()+joinPanel()+
     shelf('Lanjut nonton',library.recent.filter(a=>!library.progress.some(p=>p.id===a.resume&&p.done&&!p.at)),link('library',{tab:'recent'}))+
     shelf('Baru rilis',latest,'#explore')+
     shelf('Populer minggu ini',popular.length?popular:data.trendingToday,link('explore',{cat:'order/popular'}))+
@@ -133,12 +134,34 @@ async function explore(p){
     `<div class="pages">${page>1?`<a href="${link('explore',{cat,q,genre,page:page-1})}">← Kembali</a>`:''}
     <small>Halaman ${page}</small>${more?`<a href="${link('explore',{cat,q,genre,page:page+1})}">Berikutnya →</a>`:''}</div>`
 }
+function shortcuts(){
+  return `<div class="shortcuts"><a href="#schedule">${icon('schedule')}Jadwal</a>
+    <a href="#leaderboard">${icon('trophy')}Leaderboard</a></div>`
+}
+function durationLabel(seconds){
+  return [[86400,'hari'],[3600,'jam'],[60,'menit'],[1,'detik']].map(([unit,name])=>{
+    const n=Math.floor(seconds/unit)
+    seconds%=unit
+    return n?`${n} ${name}`:''
+  }).filter(Boolean).join(' ')||'0 detik'
+}
+async function leaderboard(){
+  const rows=await post('leaderboard',{})
+  return `${back}<section class="ranking"><div class="rankTitle">${icon('trophy')}
+    <div><small>GLOBAL · SEPANJANG WAKTU</small><h1>Leaderboard</h1></div></div>
+    <p>50 penonton dengan waktu tonton terlama di pemutar SeaAnime.</p>
+    <ol>${rows.map((r,i)=>`<li class="${r.mine?'mine':''}"><b>${i+1}</b>
+    <div><strong>${esc(r.name)}${r.mine?' · Kamu':''}</strong><small>${durationLabel(r.seconds)}</small></div>
+    ${i<3?icon('trophy'):''}</li>`).join('')}</ol>
+    ${rows.length?'':'<p class="empty">Belum ada waktu tonton tercatat.</p>'}
+    <p class="hint">${auth?'Nama tampil jika profil publik aktif.':'Buka .anime lewat chat pribadi untuk masuk peringkat.'} Pemutar eksternal tidak dihitung.</p></section>`
+}
 async function schedule(p){
   const days=arr((await api('schedule')).data)
   const today=new Intl.DateTimeFormat('id-ID',{weekday:'long',timeZone:'Asia/Jakarta'}).format(new Date())
   const day=days.find(d=>d.day===(p.get('day')||today))||days[0]
   if(!day)throw Error()
-  return '<div class="heading"><h1>Jadwal tayang</h1><small>WIB</small></div>'+
+  return back+'<div class="heading"><h1>Jadwal tayang</h1><small>WIB</small></div>'+
     chips(Object.fromEntries(days.map(d=>[d.day,d.day])),day.day,d=>link('schedule',{day:d}))+
     cards(arr(day.list).map(a=>({...a,clock:a.time&&Number.isFinite(Date.parse(a.time))?new Date(a.time).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):''})),true)
 }
@@ -172,13 +195,13 @@ async function detail(id){
   if(!clean([a]).length)throw Error()
   current={title:a.title,slug:id,poster:cover(a),type:a.type,year:a.year}
   const recent=library.recent.find(x=>x.slug===id)
-  const start=recent?.resume||arr(a.episodes)[0]?.slug
+  const progress=recent&&library.progress?.find(p=>p.id===recent.resume)
   return `${back}<div class="detail"><div class="poster">${img(cover(a),false)}</div>
     <div><small class="eyebrow">${esc(a.studio)}</small><h1>${esc(a.title)}</h1><p>${info(a)}</p><small>${esc(a.duration)}</small></div></div>
-    <div class="actions">${slug(start)?`<a class="primary" href="${link('watch',{id:start})}">${icon('play')} ${recent?'Lanjut Ep. '+esc(recent.episode):'Mulai nonton'}</a>`:''}
-    </div><div class="reactions">${animeActions()}</div>
+    <div class="reactions">${animeActions()}</div>
     <p class="tags">${arr(a.genres).map(g=>esc(g.name||g)).join('　·　')}</p>
     ${a.synopsis?`<p class="synopsis">${esc(a.synopsis)}</p><button data-more>Baca selengkapnya</button>`:''}
+    ${recent?`<p class="lastEpisode">Terakhir dibuka · Episode ${esc(recent.episode||'—')}${progress?.at?' · '+clock(progress.at):progress?.done?' · Selesai':''}</p>`:''}
     ${episodes(a.episodes,recent?.resume)}`
 }
 const direct=url=>/\.(mp4|webm|m4v)(?:[?#]|$)/i.test(url)
@@ -239,6 +262,37 @@ async function watch(id){
     ${next?`<a class="primary" href="${link('watch',{id:next})}">Selanjutnya →</a>`:''}</div>
     ${partyBox()}${episodes(a.episode_list,id)}`
 }
+function trackViewing(video,report){
+  const events=new AbortController()
+  let stamp=0,position=0,pending=0,running=false,started=false
+  function send(){
+    const ms=Math.min(15000,Math.floor(pending))
+    if(ms>0){pending-=ms;report(ms)}
+  }
+  function sample(){
+    const now=performance.now(),elapsed=now-stamp
+    const delta=(video.currentTime-position)*1000/video.playbackRate
+    if(running&&!video.seeking&&delta>0&&delta<=elapsed+300&&elapsed<5000){
+      pending+=Math.min(delta,elapsed)
+    }
+    stamp=now
+    position=video.currentTime
+    if(pending>=10000)send()
+  }
+  function start(){
+    if(video.paused||video.seeking||document.hidden||video.readyState<2)return
+    if(!started){started=true;report(0)}
+    sample()
+    running=true
+  }
+  function stop(){sample();running=false;send()}
+  for(const name of ['playing','seeked','ratechange'])video.addEventListener(name,start,events)
+  for(const name of ['waiting','pause','ended','seeking','error'])video.addEventListener(name,stop,events)
+  video.addEventListener('timeupdate',sample,events)
+  document.addEventListener('visibilitychange',()=>document.hidden?stop():start(),events)
+  window.addEventListener('pagehide',stop,events)
+  return ()=>{stop();events.abort()}
+}
 function play(i,backup=false){
   flush()
   const s=servers[i]
@@ -248,6 +302,7 @@ function play(i,backup=false){
   smartPlayer()
   const v=$('#screen video')
   if(v){
+    if(auth)v.stopViewing=trackViewing(v,ms=>post('time',{ms}).catch(()=>{}))
     if(backup)$('#tools small').textContent='Jalur cadangan · Posisi tersimpan otomatis'
     if(s.backup&&!backup)setTimeout(()=>{
       if(v===$('#screen video')&&!v.readyState&&v.networkState===2)play(i,true)
@@ -297,7 +352,7 @@ try{
   sessionStorage.setItem('anime-device',deviceKey)
 }catch{}
 async function post(path,body){
-  const r=await fetch('/anime/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(path==='profile'?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body),keepalive:path==='profile'&&document.hidden&&new Blob([JSON.stringify(body)]).size<60000,signal:AbortSignal.timeout(10000)})
+  const r=await fetch('/anime/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(auth&&path!=='party'?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body),keepalive:path==='time'||(path==='profile'&&document.hidden&&new Blob([JSON.stringify(body)]).size<60000),signal:AbortSignal.timeout(10000)})
   if(!r.ok)throw Error(String(r.status))
   return r.json()
 }
@@ -358,7 +413,7 @@ async function sync(){
 }
 function publicPanel(){
   return `<section class="sharing"><h2>Profil publik</h2>
-    <p>Tautan menampilkan foto, banner, nama, bio, koleksi tersimpan, dan jumlah episode selesai. Like dan riwayat tetap privat.</p>
+    <p>Tautan menampilkan foto, banner, nama, bio, koleksi tersimpan, dan jumlah episode selesai. Nama juga tampil di leaderboard. Like dan riwayat tetap privat.</p>
     <div class="actions">${publicId?`<a href="${link('viewer',{id:publicId})}">Pratinjau</a>
     <button class="primary" data-public-share>Bagikan</button><button data-publish="off">Nonaktifkan</button>`:
     '<button class="primary" data-publish="on">Aktifkan tautan</button>'}</div></section>`
@@ -566,6 +621,7 @@ let autoplay=''
 function flush(){
   const v=$('#screen video')
   if(v){
+    v.stopViewing?.()
     if(!v.ended&&v.currentTime&&!v.dataset.finished)mark(v.currentTime)
     v.onwaiting=v.onplaying=v.onerror=v.onloadeddata=v.onpause=v.onended=v.ontimeupdate=v.onplay=v.onseeked=v.onloadedmetadata=null
   }
@@ -802,7 +858,7 @@ async function render(){
       id=data.episode
     }
     const body=await (route==='viewer'?viewer(id):tab==='profile'?profile():(room||route==='watch')&&id?watch(id):route==='detail'&&id?detail(id):
-      tab==='explore'?explore(p):tab==='schedule'?schedule(p):tab==='library'?collection(p):home())
+      tab==='explore'?explore(p):route==='schedule'?schedule(p):route==='leaderboard'?leaderboard():tab==='library'?collection(p):home())
     if(active.signal.aborted)return
     main.innerHTML=body
     if($('#join'))$('#join').onsubmit=joinRoom
@@ -835,7 +891,7 @@ async function render(){
       main.innerHTML='<div class="empty"><h2>Ruangan tidak tersedia</h2><p>Kode salah, ruangan penuh, atau sudah berakhir.</p><a href="#home">Ke beranda</a></div>'
       return
     }
-    if(!route||route==='home'){main.innerHTML=joinPanel()+'<button data-retry>Muat ulang katalog</button>';$('#join').onsubmit=joinRoom;return}
+    if(!route||route==='home'){main.innerHTML=shortcuts()+joinPanel()+'<button data-retry>Muat ulang katalog</button>';$('#join').onsubmit=joinRoom;return}
     main.innerHTML=`<div class="empty"><h2>Gagal memuat halaman</h2><p>Cek koneksi atau coba lagi nanti.</p><button class="primary" data-retry>Coba lagi</button><p><a href="#home">Ke beranda</a></p></div>`
   }
 }

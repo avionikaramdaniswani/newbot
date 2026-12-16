@@ -325,7 +325,7 @@ test('Closing the player at 11:00 restores the same episode before the profile u
       localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
       $:s=>s==='#screen video'?video:{},save(){},toast(){},sendPlayback(){}}
     const api=runInNewContext(code.slice(code.indexOf('function restoreCheckpoint'),code.indexOf('async function loadProfile'))+
-      code.slice(code.indexOf('function mark('),code.indexOf("document.addEventListener('visibilitychange'"))+
+      code.slice(code.indexOf('function mark('),code.indexOf("document.addEventListener('visibilitychange'",code.indexOf('function flush(')))+
       '\nrestoreCheckpoint();smartPlayer();({flush})',ctx)
     video.onloadedmetadata()
     return {library,video,...api}
@@ -384,7 +384,7 @@ test('Network failure or timeout retries same-origin before iframe fallback',()=
     let video,timer
     const screen={set innerHTML(html){video={html,readyState:0,networkState:2}}}
     const play=runInNewContext(code.slice(code.indexOf('function play(i,'),code.indexOf('function collection('))+'\nplay',{
-      servers:[{native:true,url:'https://example.org/a.mp4',backup:'/anime/media/abc'}],
+      auth:'',servers:[{native:true,url:'https://example.org/a.mp4',backup:'/anime/media/abc'}],
       document:{querySelectorAll:()=>[]},esc:String,party:null,setTimeout:fn=>{timer=fn},
       flush(){},smartPlayer(){},$:q=>q==='#screen'?screen:q==='#screen video'?video:{}
     })
@@ -393,4 +393,65 @@ test('Network failure or timeout retries same-origin before iframe fallback',()=
     else timer()
     assert.match(video.html,/src="\/anime\/media\/abc"/)
   }
+})
+
+test('Continue, recent and catalog cards open detail, only episode selection opens the player',async()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8').split("$('form button').innerHTML")[0]
+  const ui=runInNewContext(code+'\ncontroller=new AbortController();({routeOf,detail,shortcuts,menu,durationLabel})',{
+    URL,URLSearchParams,AbortController,location:{hostname:'example.org'},
+    document:{querySelector:()=>({addEventListener(){}})},
+    fetch:async()=>({ok:true,json:async()=>({data:{slug:'show',title:'Show',episodes:[{slug:'ep2',num:2}]}})})
+  })
+  assert.equal(ui.routeOf({slug:'show',resume:'ep2'}),'#detail?id=show')
+  const html=await ui.detail('show')
+  assert.doesNotMatch(html,/<video|<iframe|id="screen"|Mulai nonton/)
+  assert.equal(html.match(/#watch/g).length,1)
+  assert.match(html,/#watch\?id=ep2/)
+  assert.ok(!ui.menu.schedule)
+  assert.match(ui.shortcuts(),/#schedule/)
+  assert.match(ui.shortcuts(),/#leaderboard/)
+  assert.equal(ui.durationLabel(90061),'1 hari 1 jam 1 menit 1 detik')
+})
+
+test('Viewing time excludes seeking, buffering and hidden tabs and stops on cleanup',()=>{
+  let now=0
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const document=new EventTarget(),video=new EventTarget()
+  Object.assign(video,{readyState:4,currentTime:0,playbackRate:1})
+  const track=runInNewContext(code.slice(code.indexOf('function trackViewing'),code.indexOf('function play(i,'))+'\ntrackViewing',
+    {document,window:new EventTarget(),AbortController,performance:{now:()=>now}})
+  const totals=[]
+  const stop=track(video,ms=>totals.push(ms))
+  const fire=type=>video.dispatchEvent(new Event(type))
+  const advance=()=>{now+=1000;video.currentTime++;fire('timeupdate')}
+  fire('playing')
+  advance()
+  video.seeking=true;video.currentTime=660;fire('seeking')
+  video.seeking=false;fire('seeked')
+  advance()
+  fire('waiting');advance()
+  fire('playing');advance()
+  document.hidden=true;document.dispatchEvent(new Event('visibilitychange'))
+  advance()
+  stop()
+  fire('playing');advance()
+  assert.equal(totals.reduce((a,b)=>a+b,0),3000)
+})
+
+test('Leaderboard exposes duration and public names without account identifiers',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  const table={
+    async createIndex(){},
+    find(filter){
+      assert.equal(filter.watchMs.$gte,1000)
+      return {sort(order){assert.equal(order.watchMs,-1);return this},limit(n){assert.equal(n,50);return this},
+        async toArray(){return [{_id:'secret',watchMs:90061999,look:{name:'Hidden'}},
+          {_id:'other',publicId:'private-link',watchMs:2000,look:{name:'Lily'}}]}}
+    }
+  }
+  await registerAnimeSocial(app,{collection:()=>table})
+  const res=await app.inject({method:'POST',url:'/anime/leaderboard',payload:{}})
+  assert.deepEqual(res.json(),[{name:'Penonton privat',seconds:90061,mine:false},{name:'Lily',seconds:2,mine:false}])
+  assert.equal((await app.inject({method:'POST',url:'/anime/time',payload:{ms:1000}})).statusCode,401)
 })
