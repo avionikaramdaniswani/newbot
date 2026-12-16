@@ -87,8 +87,14 @@ test('Party invitation grants chat and viewing but never playback control',async
   const table={
     async createIndex(){},
     async insertOne(row){record=row},
+    async updateOne(filter,update){
+      for(const key of Object.keys(update.$unset))delete record.members[key.split('.')[1]]
+    },
+    async deleteOne(filter){
+      if(record.host===filter.host)record=null
+    },
     async findOneAndUpdate(filter,update){
-      if(record._id!==filter._id||filter.host&&record.host!==filter.host)return null
+      if(record?._id!==filter._id||filter.host&&record.host!==filter.host)return null
       for(const [key,value] of Object.entries(update.$set)){
         const [,uid,prop]=key.split('.')
         if(uid)(record.members[uid]??={})[prop]=value
@@ -102,7 +108,18 @@ test('Party invitation grants chat and viewing but never playback control',async
   const host='a'.repeat(48),guest='b'.repeat(48)
   const post=(device,action,fields={})=>app.inject({method:'POST',url:'/anime/party',
     payload:{action,device,room:record?._id,...fields}})
-  await post(host,'create',{episode:'show-1'})
+  const {room}=(await post(host,'create',{episode:'show-1'})).json()
+  assert.match(room,/^[A-F0-9]{8}$/)
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const location={}
+  const input={value:room.toLowerCase()}
+  const join=runInNewContext(code.slice(code.indexOf('const link='),code.indexOf('const arr='))+
+    code.slice(code.indexOf('function joinRoom'),code.indexOf('async function watch'))+'\njoinRoom',
+    {location,URLSearchParams,$:()=>input,toast:assert.fail})
+  join({preventDefault(){}})
+  assert.equal(location.hash,'#party?room='+room)
+  assert.equal((await post(guest,'poll',{room:'bad'})).statusCode,400)
+  assert.equal((await post(guest,'poll',{room:(room[0]==='A'?'B':'A')+room.slice(1)})).statusCode,404)
   const owner=await post(host,'poll',{name:'Host'})
   assert.equal(owner.json().host,true)
   const other=await post(guest,'poll',{name:'Guest'})
@@ -116,6 +133,10 @@ test('Party invitation grants chat and viewing but never playback control',async
   assert.equal(msg.episode,'show-2')
   assert.equal(msg.position,22)
   assert.equal(msg.chat[0].text,'Hai')
+  await post(guest,'leave')
+  assert.equal((await post(host,'poll')).json().people.length,1)
+  await post(host,'end')
+  assert.equal((await post(guest,'poll',{room})).statusCode,404)
   assert.equal((await app.inject({method:'POST',url:'/anime/profile',payload:{}})).statusCode,401)
 })
 
@@ -144,4 +165,25 @@ test('Smart player resumes, seeks both ways, saves on pause and respects auto-ne
   library.auto=false
   video.onended()
   assert.equal(next.length,1)
+})
+
+test('Party player separates chat and host controls from solo viewing',async()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const context={URL,URLSearchParams,AbortController,location:{hostname:'example.org'},
+    document:{querySelector:()=>({addEventListener(){}})},
+    fetch:async()=>({ok:true,json:async()=>({data:{anime_slug:'show',title:'Episode 2',
+      default_iframe:'https://player.example.org/embed',episode_list:[{slug:'ep3',number:3}]}})}),
+    party:null,episode:null,auth:'',localStorage:{setItem(){}}}
+  const ui=runInNewContext(code.split("$('form button').innerHTML")[0]+
+    code.slice(code.indexOf('function partyBox'),code.indexOf('function drawParty'))+
+    '\ncontroller=new AbortController();({watch,joinPanel})',context)
+  assert.match(ui.joinPanel(),/id="join"/)
+  assert.match(await ui.watch('ep2'),/data-create/)
+  context.party={room:'AB123456',host:false}
+  const html=await ui.watch('ep2')
+  assert.match(html,/id="chat"/)
+  assert.match(html,/AB123456/)
+  assert.doesNotMatch(html,/Detail anime|data-create|ep3/)
+  context.party.host=true
+  assert.match(await ui.watch('ep2'),/ep3/)
 })

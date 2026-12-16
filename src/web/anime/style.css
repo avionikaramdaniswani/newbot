@@ -30,3 +30,34 @@ main form{width:100%;margin:12px 0;padding:2px}main form button{color:var(--pop)
 @media(min-width:650px){.slide .wash{width:100%;inset:0;filter:blur(48px) brightness(.55);z-index:-3;transform:scale(1.15)}.slide:before{background:linear-gradient(90deg,#101115ba 0%,#10111575 46%,transparent 80%),linear-gradient(0deg,#111117aa,transparent)}.slide>img:not(.wash){mask-image:linear-gradient(to right,transparent,#000 48%)}}
 @media(max-width:649px){.wash{display:none}}
 @media(prefers-reduced-motion:reduce){.skeleton i{animation:none}}
+
+.invite,.invite h2,.roomHead,.roomHead button{display:flex;align-items:center;gap:10px}
+.invite{background:linear-gradient(110deg,#242a24,#1b1e25 65%);border:1px solid #ffffff12;border-radius:18px;justify-content:space-between;padding:14px 16px;flex-wrap:wrap;margin:4px 0 24px}
+.invite h2{font-size:17px;white-space:nowrap}
+.invite svg,.roomHead [data-share],#count,#message button{color:var(--pop)}
+#join{flex:1 1 260px;max-width:420px;background:#101115;margin:0;border-radius:14px}
+#join input{text-transform:uppercase;letter-spacing:2px;font-weight:700}
+#join input::placeholder{text-transform:none;letter-spacing:0;font-weight:500}
+#join button{white-space:nowrap;min-height:40px}
+.inRoom header,.inRoom nav{display:none}
+.inRoom main{padding:env(safe-area-inset-top) 14px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:100dvh}
+.roomHead{min-height:62px;font-size:14px}
+.roomHead a{display:grid;padding:10px 0}
+.roomHead [data-share]{margin-left:auto;background:#dcff6512;letter-spacing:1px;padding:10px;border-radius:12px;font:700 14px monospace}
+.roomHead button svg{width:15px;height:15px}
+.roomHead [data-leave]{color:#ffaca5;padding:10px 0}
+.theater{display:grid;gap:14px;grid-template-rows:auto 1fr;flex:1}
+.theater>*{min-width:0}
+.cinema h1{font-size:17px;margin:12px 0 4px}
+.cinema summary{cursor:pointer;font-size:13px;color:var(--pop);padding:9px 0}
+.cinema .chips{margin-inline:0;padding:0}
+#roomStatus{font-size:12px}
+.theater .party{display:flex;flex-direction:column;margin:0;padding:14px;background:#181a20}
+.party h2{font-size:17px}
+#people{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theater #chat{flex:1;min-height:136px;max-height:none;position:relative;margin:12px 0;border-top:1px solid var(--line)}
+#chat>div{position:absolute;inset:0;overflow:auto;padding-top:8px}
+#chat .firstChat{text-align:center;color:var(--mute);margin-top:34px}
+#message{margin:0}
+@media(min-width:860px){.theater{grid-template-columns:1fr 320px;grid-template-rows:auto;flex:none;min-height:65dvh}}
+@media(max-width:360px){.roomHead{gap:6px;font-size:12px}.roomHead [data-share]{padding:9px 6px;gap:4px}}

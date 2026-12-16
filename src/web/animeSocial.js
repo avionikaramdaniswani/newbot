@@ -36,11 +36,16 @@ export async function registerAnimeSocial(app,db){
     const now=Date.now()
     if(action==='create'){
       if(!validId(episode))return bad()
-      const _id=randomBytes(16).toString('hex')
-      await rooms.insertOne({_id,host:hash(_id+device),episode,chat:[],members:{},expires:new Date(now+21600000)})
-      return {room:_id}
+      for(let attempt=0;attempt<5;attempt++){
+        const _id=randomBytes(4).toString('hex').toUpperCase()
+        try{
+          await rooms.insertOne({_id,host:hash(_id+device),episode,chat:[],members:{},expires:new Date(now+21600000)})
+          return {room:_id}
+        }catch(error){if(error.code!==11000)throw error}
+      }
+      return reply.code(503).send({})
     }
-    if(typeof room!=='string'||!/^[a-f0-9]{32}$/.test(room))return bad()
+    if(typeof room!=='string'||!/^[A-F0-9]{8}$/.test(room))return bad()
     const user=hash(room+device)
     const filter={_id:room,expires:{$gt:new Date(now)}}
     const member='members.'+user

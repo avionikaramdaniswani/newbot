@@ -98,7 +98,7 @@ async function home(){
   const featured=clean(data.featured).length?clean(data.featured):clean(latest)
   if(!featured.length)throw Error()
   const popular=arr(data.popularWeekly||data.popular||data.popularAnime)
-  return hero(featured.slice(0,6))+
+  return hero(featured.slice(0,6))+joinPanel()+
     shelf('Lanjut nonton',library.recent,link('library',{tab:'recent'}))+
     shelf('Baru rilis',latest,'#explore')+
     shelf('Populer minggu ini',popular.length?popular:data.trendingToday,link('explore',{cat:'order/popular'}))+
@@ -170,6 +170,17 @@ function sources(a){
   }
   return [...urls.values()].sort((a,b)=>Number(b.native)-Number(a.native))
 }
+function joinPanel(){
+  return `<section class="invite"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="15" rx="4"/><path d="M8 21h8M10 7l5 3.5-5 3.5z"/></svg>Watch Party</h2>
+    <form id="join"><input aria-label="Kode ruangan" placeholder="Kode ruangan" autocomplete="off" autocapitalize="characters" required maxlength="12"><button class="primary">Gabung →</button></form></section>`
+}
+function joinRoom(e){
+  e.preventDefault()
+  const input=$('#join input')
+  const room=input.value.toUpperCase().replace(/[\s-]/g,'')
+  if(!/^[A-F0-9]{8}$/.test(room))return toast('Periksa kode 8 karakter')
+  location.hash=link('party',{room})
+}
 async function watch(id){
   const signal=controller.signal
   const {data:a}=await api('episode/'+id)
@@ -180,6 +191,16 @@ async function watch(id){
   if(signal.aborted)return ''
   episode={id,next,genres:arr(a.anime?.genres).map(g=>String(g.name||g).slice(0,30)).slice(0,6)}
   if(servers.length)remember('recent',{title:a.anime_title||a.anime?.title||a.title,slug:series,poster:cover(a.anime||a),resume:id,episode:a.episode})
+  if(party&&!servers.length)throw Error()
+  if(party)return `<div class="roomHead"><a href="#home" aria-label="Beranda">${icon('back')}</a><strong>Watch Party</strong>
+    <button data-share aria-label="Salin kode ruangan">${party.room} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 5V3H3v13h2"/></svg></button>
+    <button data-leave>${party.host?'Akhiri':'Keluar'}</button></div>
+    <div class="theater"><div class="cinema"><div id="screen"></div>
+    <h1>${esc(a.title)}</h1><p id="roomStatus"></p>
+    <details><summary>Pemutar${party.host?' & episode':''}</summary>
+    <div id="tools"></div><div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${esc(s.label)}</button>`).join('')}</div>
+    <a id="external" target="_blank" rel="noopener noreferrer">Buka pemutar ↗</a>
+    ${party.host?episodes(a.episode_list,id):''}</details></div>${partyBox()}</div>`
   return `<a class="back" href="${link('detail',{id:series})}">${icon('back')} Detail anime</a>
     <div id="screen"></div><div id="tools"></div><h1>${esc(a.title)}</h1>
     ${servers.length?`<div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${esc(s.label)}</button>`).join('')}</div>
@@ -215,7 +236,7 @@ try{
   sessionStorage.setItem('anime-device',deviceKey)
 }catch{}
 async function post(path,body){
-  const r=await fetch('/anime/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(path==='profile'?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)})
+  const r=await fetch('/anime/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(path==='profile'?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body),keepalive:path==='profile'&&document.hidden&&new Blob([JSON.stringify(body)]).size<60000,signal:AbortSignal.timeout(10000)})
   if(!r.ok)throw Error(String(r.status))
   return r.json()
 }
@@ -286,26 +307,13 @@ function smartPlayer(){
   const v=$('#screen video')
   const pos=library.progress.find(p=>p.id===episode.id)?.at||0
   const tools=$('#tools')
-  tools.innerHTML=`${v?'<small>Ketuk dua kali kiri / kanan untuk mundur atau maju 10 detik.</small>':
-    `<form id="stamp"><label>Penanda</label><input aria-label="Menit dan detik" maxlength="6" placeholder="12:30" value="${pos?clock(pos):''}" inputmode="text"><button>Simpan</button></form>
-    <small>Server eksternal · Atur posisi di pemutar secara manual.</small>`}
-    <div class="toolrow">${episode.next&&v?`<label><input type="checkbox" id="auto" ${library.auto!==false?'checked':''}> Lanjut otomatis</label>`:''}
+  tools.innerHTML=`<small>${v?'Posisi tersimpan otomatis · Ketuk dua kali untuk ±10 detik':pos?'Posisi terakhir '+clock(pos)+' · Server ini hanya menyimpan episode':'Server eksternal · Hanya episode yang tersimpan'}</small>
+    <div class="toolrow">${episode.next&&v&&(!party||party.host)?`<label><input type="checkbox" id="auto" ${library.auto!==false?'checked':''}> Lanjut otomatis</label>`:''}
     <button data-finish>${episode.next&&!v&&(!party||party.host)?'Selesai & lanjut →':'Tandai selesai'}</button></div>`
-  if(!v){
-    $('#stamp').onsubmit=e=>{
-      e.preventDefault()
-      const m=$('#stamp input').value.trim().match(/^(\d{1,3})(?::([0-5]\d))?$/)
-      if(!m)return toast('Gunakan format 12:30')
-      const seconds=Number(m[1])*60+Number(m[2]||0)
-      mark(seconds)
-      $('#stamp input').value=clock(seconds)
-      toast('Penanda disimpan · '+clock(seconds))
-    }
-    return
-  }
+  if(!v)return
   let last=0,tap=0,side=0
   v.onloadedmetadata=()=>{
-    if(pos<v.duration-1)v.currentTime=pos
+    if((!party||party.host)&&pos<v.duration-1)v.currentTime=pos
     if(autoplay===episode.id){autoplay='';v.play().catch(()=>toast('Tekan Play untuk mulai'))}
   }
   v.onpointerup=e=>{
@@ -323,7 +331,7 @@ function smartPlayer(){
   }
   v.onpause=()=>{if(!v.ended&&v.currentTime)mark(v.currentTime);sendPlayback()}
   v.onplay=()=>{delete v.dataset.finished;sendPlayback()}
-  v.onseeked=sendPlayback
+  v.onseeked=()=>{if(!v.ended)mark(v.currentTime);sendPlayback()}
   v.onended=()=>complete(v.duration)
 }
 let autoplay=''
@@ -331,9 +339,13 @@ function flush(){
   const v=$('#screen video')
   if(v){
     if(!v.ended&&v.currentTime&&!v.dataset.finished)mark(v.currentTime)
-    v.onpause=v.onended=v.ontimeupdate=v.onplay=v.onseeked=v.onloadedmetadata=null
+    v.onseeked=v.onpause=v.onended=v.ontimeupdate=v.onplay=v.onseeked=v.onloadedmetadata=null
   }
 }
+document.addEventListener('visibilitychange',()=>{
+  const v=$('#screen video')
+  if(document.hidden&&v&&!v.ended&&v.currentTime&&!v.dataset.finished)mark(v.currentTime)
+})
 window.addEventListener('pagehide',()=>{
   const v=$('#screen video')
   if(v&&!v.ended&&v.currentTime&&!v.dataset.finished)mark(v.currentTime)
@@ -347,7 +359,7 @@ function goEpisode(id){
     const active=party
     active.changing=true
     roomCall('sync',{episode:id,position:null,playing:false}).then(()=>{
-      if(party===active)location.hash=link('watch',{id,room:party.room})
+      if(party===active)location.replace(link('party',{id,room:party.room}))
     }).catch(()=>{active.changing=false;toast('Gagal mengganti episode')})
   }else location.hash=link('watch',{id})
 }
@@ -358,20 +370,21 @@ function sendPlayback(){
 }
 function partyBox(){
   if(!party)return '<button class="partyStart" data-create>＋ Buat Watch Party</button>'
-  return `<section class="party"><div class="heading"><h2>Watch Party</h2><button data-share>Undang ↗</button></div>
-    <small id="people"></small><p id="roomStatus"></p><div id="chat" aria-live="polite"></div>
+  return `<section class="party"><div class="heading"><h2>Obrolan</h2><small id="count"></small></div>
+    <small id="people"></small><div id="chat"><div aria-live="polite"></div></div>
     <form id="message"><input required maxlength="220" placeholder="Tulis pesan…" aria-label="Pesan"><button>Kirim</button></form>
-    <button data-leave>${party.host?'Akhiri ruangan':'Keluar'}</button> <small>· Aktif 6 jam</small></section>`
+    </section>`
 }
 function drawParty(data){
-  const chat=$('#chat')
+  const chat=$('#chat>div')
   if(!chat)return
+  $('#count').textContent=data.people.length+' online'
   $('#people').textContent=data.people.map(p=>p.name+(p.host?' (host)':'')).join(', ')
   const v=$('#screen video')
   $('#roomStatus').textContent=v&&(party.host||data.position!==null)?'Video mengikuti host':'Episode mengikuti host · Tekan Play bersama'
   const html=data.chat.map(m=>`<p><b>${esc(m.name)}</b> ${esc(m.text)}</p>`).join('')
   if(chat.dataset.last!==String(data.chat.at(-1)?.at)){
-    chat.innerHTML=html
+    chat.innerHTML=html||'<p class="firstChat">Mulai obrolan pertama</p>'
     chat.scrollTop=chat.scrollHeight
     chat.dataset.last=String(data.chat.at(-1)?.at)
   }
@@ -387,7 +400,7 @@ function monitorRoom(){
     if(signal.aborted||party!==room||room.changing)return
     if(data.episode!==episode.id){
       autoplay=data.episode
-      location.replace(link('watch',{id:data.episode,room:room.room}))
+      location.replace(link('party',{id:data.episode,room:room.room}))
     }else drawParty(data)
   }
   drawParty(room)
@@ -426,15 +439,13 @@ async function partyAction(d,b){
     try{
       const id=episode.id
       const {room}=await roomCall('create',{episode:id})
-      if(id===episode?.id)location.hash=link('watch',{room,id})
+      if(id===episode?.id)location.hash=link('party',{room,id})
     }catch{toast('Ruangan belum bisa dibuat');b.disabled=false}
   }
   if('share'in d){
-    const url=location.origin+'/anime'+link('watch',{room:party.room})
-    try{
-      if(navigator.share)await navigator.share({title:'SeaAnime',text:'Nonton bareng di SeaAnime',url})
-      else{await navigator.clipboard.writeText(url);toast('Undangan disalin')}
-    }catch(e){if(e.name!=='AbortError')prompt('Salin undangan ini',url)}
+    const code=party.room
+    try{await navigator.clipboard.writeText(code);toast('Kode disalin')}
+    catch{prompt('Salin kode ruangan',code)}
   }
   if('leave'in d){
     try{
@@ -501,7 +512,8 @@ async function render(){
   const [route,query]=location.hash.slice(1).split('?')
   const p=new URLSearchParams(query)
   let id=slug(p.get('id'))
-  const room=route==='watch'&&/^[a-f0-9]{32}$/.test(p.get('room'))?p.get('room'):''
+  const room=route==='party'&&/^[A-F0-9]{8}$/.test(p.get('room'))?p.get('room'):''
+  document.body.classList.toggle('inRoom',!!room)
   if(previous && previous.room!==room)post('party',{device:deviceKey,action:'leave',room:previous.room}).catch(()=>{})
   const tab=Object.hasOwn(menu,route)?route:'home'
   $('input').value=(p.get('q')||'').slice(0,100)
@@ -517,10 +529,11 @@ async function render(){
       party={...data,room}
       id=data.episode
     }
-    const body=await (tab==='profile'?profile():route==='watch'&&id?watch(id):route==='detail'&&id?detail(id):
+    const body=await (tab==='profile'?profile():(room||route==='watch')&&id?watch(id):route==='detail'&&id?detail(id):
       tab==='explore'?explore(p):tab==='schedule'?schedule(p):tab==='library'?collection(p):home())
     if(active.signal.aborted)return
     main.innerHTML=body
+    if($('#join'))$('#join').onsubmit=joinRoom
     if($('.hero')) {
       const rail=$('.hero')
       rail.addEventListener('keydown',e=>{
@@ -550,9 +563,10 @@ async function render(){
   }catch(error){
     if(active.signal.aborted)return
     if(room && error.message==='404'){
-      main.innerHTML='<div class="empty"><h2>Ruangan tidak tersedia</h2><p>Ruangan sudah berakhir atau penuh.</p><a href="#home">Ke beranda</a></div>'
+      main.innerHTML='<div class="empty"><h2>Ruangan tidak tersedia</h2><p>Kode salah, ruangan penuh, atau sudah berakhir.</p><a href="#home">Ke beranda</a></div>'
       return
     }
+    if(!route||route==='home'){main.innerHTML=joinPanel()+'<button data-retry>Muat ulang katalog</button>';$('#join').onsubmit=joinRoom;return}
     main.innerHTML=`<div class="empty"><h2>Gagal memuat halaman</h2><p>Cek koneksi atau coba lagi nanti.</p><button class="primary" data-retry>Coba lagi</button><p><a href="#home">Ke beranda</a></p></div>`
   }
 }
