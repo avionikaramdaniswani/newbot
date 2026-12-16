@@ -30,6 +30,7 @@ export async function registerAnimeSocial(app,db){
     }))
   })
   app.post('/anime/time',{bodyLimit:256},async(req,reply)=>{
+    reply.header('Cache-Control','no-store')
     const user=await session(req)
     if(!user)return reply.code(401).send({})
     const ms=req.body?.ms
@@ -37,12 +38,12 @@ export async function registerAnimeSocial(app,db){
     // Concurrent players share one wall-clock budget per account.
     const now=Date.now()
     const elapsed={$max:[0,{$subtract:[now,{$ifNull:['$watchAt',now]}]}]}
-    await profiles.updateOne({_id:user.player},[{$set:{
+    const result=await profiles.findOneAndUpdate({_id:user.player},[{$set:{
       watchMs:{$add:[{$ifNull:['$watchMs',0]},{$min:[ms,elapsed]}]},
       watchAt:{$max:[now,{$ifNull:['$watchAt',now]}]},
       version:{$ifNull:['$version',0]}
-    }}],{upsert:true})
-    return {ok:true}
+    }}],{upsert:true,returnDocument:'after',projection:{_id:0,watchMs:1}})
+    return {watchMs:result.watchMs}
   })
   app.get('/anime/public/:id',async(req,reply)=>{
     reply.header('Cache-Control','no-store')

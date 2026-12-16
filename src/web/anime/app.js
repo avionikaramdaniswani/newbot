@@ -262,6 +262,25 @@ async function watch(id){
     ${next?`<a class="primary" href="${link('watch',{id:next})}">Selanjutnya →</a>`:''}</div>
     ${partyBox()}${episodes(a.episode_list,id)}`
 }
+let accountWatchMs=0
+function watchLabel(){
+  return durationLabel(Math.floor((auth?accountWatchMs:library.guestWatchMs||0)/1000))
+}
+function reportViewing(ms){
+  if(!auth){
+    if(ms>0){
+      library.guestWatchMs=(Number(library.guestWatchMs)||0)+ms
+      save()
+    }
+    return
+  }
+  post('time',{ms}).then(({watchMs})=>{
+    if(!Number.isFinite(watchMs))return
+    accountWatchMs=Math.max(accountWatchMs,watchMs)
+    const counter=$('#watchTime')
+    if(counter)counter.textContent=watchLabel()
+  }).catch(()=>{if(ms)toast('Waktu tonton belum tersinkron.')})
+}
 function trackViewing(video,report){
   const events=new AbortController()
   let stamp=0,position=0,pending=0,running=false,started=false
@@ -286,11 +305,12 @@ function trackViewing(video,report){
     running=true
   }
   function stop(){sample();running=false;send()}
-  for(const name of ['playing','seeked','ratechange'])video.addEventListener(name,start,events)
-  for(const name of ['waiting','pause','ended','seeking','error'])video.addEventListener(name,stop,events)
-  video.addEventListener('timeupdate',sample,events)
-  document.addEventListener('visibilitychange',()=>document.hidden?stop():start(),events)
-  window.addEventListener('pagehide',stop,events)
+  const options={signal:events.signal}
+  for(const name of ['playing','seeked','ratechange'])video.addEventListener(name,start,options)
+  for(const name of ['waiting','pause','ended','seeking','error'])video.addEventListener(name,stop,options)
+  video.addEventListener('timeupdate',sample,options)
+  document.addEventListener('visibilitychange',()=>document.hidden?stop():start(),options)
+  window.addEventListener('pagehide',stop,options)
   return ()=>{stop();events.abort()}
 }
 function play(i,backup=false){
@@ -302,7 +322,7 @@ function play(i,backup=false){
   smartPlayer()
   const v=$('#screen video')
   if(v){
-    if(auth)v.stopViewing=trackViewing(v,ms=>post('time',{ms}).catch(()=>{}))
+    v.stopViewing=trackViewing(v,reportViewing)
     if(backup)$('#tools small').textContent='Jalur cadangan · Posisi tersimpan otomatis'
     if(s.backup&&!backup)setTimeout(()=>{
       if(v===$('#screen video')&&!v.readyState&&v.networkState===2)play(i,true)
@@ -377,6 +397,7 @@ async function loadProfile(){
     try{
       const result=await post('profile',{})
       version=result.version
+      accountWatchMs=Number(result.watchMs)||0
       accountLook=result.look
       if(result.resumeKey)resumeKey='sea-resume-'+result.resumeKey
       publicId=result.publicId||''
@@ -542,9 +563,8 @@ function editProfile(){
 }
 function profile(){
   const counts=new Map()
-  let time=0,done=0
+  let done=0
   for(const p of library.progress){
-    time+=Number(p.seconds)||0
     if(p.done)done++
     for(const genre of arr(p.genres))counts.set(genre,(counts.get(genre)||0)+1)
   }
@@ -552,11 +572,11 @@ function profile(){
   return `${portrait(appearance(),true)}
     <small>${auth&&!broken?'WhatsApp terhubung · ':broken?'Sinkronisasi terhenti · ':'Profil perangkat'}</small>
     ${auth?'<button data-logout>Keluar dari akun</button>':'<p>Kirim .anime ke chat pribadi bot untuk sinkronisasi WhatsApp. Koleksi tamu tetap di perangkat ini.</p>'}
-    <div class="stats"><div><b>${done}</b>Episode selesai</div><div><b>${Math.floor(time/3600)}j ${Math.floor(time%3600/60)}m</b>Estimasi ditonton</div></div>
+    <div class="stats"><div><b>${done}</b>Episode selesai</div><div><b id="watchTime">${watchLabel()}</b>Waktu tonton aktif</div></div>
     ${wrappedCard()}
     ${auth?publicPanel():''}
     <h2>Genre favorit</h2><p class="tags">${top.join(' · ')||'Belum ada episode tercatat'}</p>
-    <p class="hint">Estimasi dari progres terakhir dan episode yang ditandai selesai. Durasi yang tidak tersedia dihitung 24 menit.</p>
+    <p class="hint">Hanya waktu putar aktif di pemutar SeaAnime yang dihitung.</p>
     ${shelf('Disimpan',library.saved,'#library')}${shelf('Terakhir dibuka',library.recent,link('library',{tab:'recent'}))}`
 }
 function mark(seconds,done=false){
@@ -564,7 +584,7 @@ function mark(seconds,done=false){
   const {id,genres}=episode
   const prev=library.progress.find(p=>p.id===id)
   if(!done&&seconds===0&&prev?.at&&!$('#screen video')?.readyState)return
-  const record={id,genres,done:done||!!prev?.done,seconds:Math.max(prev?.seconds||0,Math.floor(seconds)),at:done?0:Math.floor(seconds)}
+  const record={id,genres,done:done||!!prev?.done,at:done?0:Math.floor(seconds)}
   const duration=$('#screen video')?.duration
   record.duration=Number.isFinite(duration)?duration:prev?.duration
   record.month=prev?.month||(done&&!prev?.done?new Date(Date.now()+7*3600000).toISOString().slice(0,7):undefined)
@@ -576,8 +596,8 @@ function mark(seconds,done=false){
   library.progress=[record,...library.progress.filter(p=>p.id!==id)].slice(0,600)
   save()
 }
-function complete(duration){
-  mark(Number.isFinite(duration)&&duration>0?duration:1440,true)
+function complete(){
+  mark(0,true)
   const active=$('.episodes [aria-current]')
   active?.classList?.add('finished')
   if(episode.next&&(!$('#screen video')||library.auto!==false)&&(!party||party.host))goEpisode(episode.next)
@@ -615,7 +635,7 @@ function smartPlayer(){
   v.onpause=()=>{if(!v.ended&&v.currentTime)mark(v.currentTime);sendPlayback()}
   v.onplay=()=>{delete v.dataset.finished;sendPlayback()}
   v.onseeked=()=>{if(!v.ended)mark(v.currentTime);sendPlayback()}
-  v.onended=()=>complete(v.duration)
+  v.onended=complete
 }
 let autoplay=''
 function flush(){
@@ -927,13 +947,13 @@ main.onclick=e=>{
   if('finish'in d){
     const v=$('#screen video')
     if(v){v.pause();v.dataset.finished="1"}
-    complete(v?.duration)
+    complete()
     return
   }
   if('create'in d||'share'in d||'leave'in d)return partyAction(d,b)
   if('retry'in d)render()
   if('clear'in d){
-    if(b.textContent==='Hapus riwayat'){b.textContent='Hapus riwayat dan statistik? Ketuk lagi';return}
+    if(b.textContent==='Hapus riwayat'){b.textContent='Hapus riwayat dan rekap? Waktu tonton tetap tersimpan. Ketuk lagi';return}
     library.recent=[]
     library.progress=[]
     if(resumeKey)try{localStorage.removeItem(resumeKey)}catch{}

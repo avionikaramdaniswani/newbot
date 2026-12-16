@@ -386,7 +386,7 @@ test('Network failure or timeout retries same-origin before iframe fallback',()=
     const play=runInNewContext(code.slice(code.indexOf('function play(i,'),code.indexOf('function collection('))+'\nplay',{
       auth:'',servers:[{native:true,url:'https://example.org/a.mp4',backup:'/anime/media/abc'}],
       document:{querySelectorAll:()=>[]},esc:String,party:null,setTimeout:fn=>{timer=fn},
-      flush(){},smartPlayer(){},$:q=>q==='#screen'?screen:q==='#screen video'?video:{}
+      flush(){},smartPlayer(){},trackViewing(){},reportViewing(){},$:q=>q==='#screen'?screen:q==='#screen video'?video:{}
     })
     play(0)
     if(mode==='error')video.onerror()
@@ -454,4 +454,37 @@ test('Leaderboard exposes duration and public names without account identifiers'
   const res=await app.inject({method:'POST',url:'/anime/leaderboard',payload:{}})
   assert.deepEqual(res.json(),[{name:'Penonton privat',seconds:90061,mine:false},{name:'Lily',seconds:2,mine:false}])
   assert.equal((await app.inject({method:'POST',url:'/anime/time',payload:{ms:1000}})).statusCode,401)
+})
+
+test('Profile counts only active seconds after seeking to 12:00, including at double speed',async()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const document=new EventTarget(),video=new EventTarget()
+  Object.assign(video,{readyState:4,currentTime:0,playbackRate:1})
+  let now=0
+  const library={progress:[{seconds:1440,done:true}]}
+  const counter={}
+  const ctx={library,auth:'',document,window:new EventTarget(),AbortController,performance:{now:()=>now},
+    save(){},$:()=>counter,post:async()=>({watchMs:65000})}
+  const api=runInNewContext(code.slice(code.indexOf('function durationLabel'),code.indexOf('async function leaderboard'))+
+    code.slice(code.indexOf('let accountWatchMs'),code.indexOf('function play(i,'))+
+    '\n({watchLabel,reportViewing,trackViewing})',ctx)
+  const stop=api.trackViewing(video,api.reportViewing)
+  const fire=name=>video.dispatchEvent(new Event(name))
+  assert.equal(api.watchLabel(),'0 detik')
+  fire('playing')
+  now=1000;video.currentTime=1;fire('timeupdate')
+  video.seeking=true;video.currentTime=720;fire('seeking')
+  video.seeking=false;fire('seeked')
+  assert.equal(api.watchLabel(),'1 detik')
+  video.playbackRate=2;fire('ratechange')
+  now=3000;video.currentTime=724;fire('timeupdate')
+  video.paused=true;fire('pause')
+  now+=60000;fire('timeupdate')
+  stop()
+  assert.equal(api.watchLabel(),'3 detik')
+  ctx.auth='signed-in'
+  assert.equal(api.watchLabel(),'0 detik')
+  api.reportViewing(1000)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(counter.textContent,'1 menit 5 detik')
 })
