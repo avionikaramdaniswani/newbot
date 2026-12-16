@@ -38,17 +38,55 @@ const rigs=[
   ['Orbit Cluster','Dual EPYC','8 × B200',128,1440,5400000,12]
 ]
 const models=['Seed','Spark','Echo','Prism','Atlas','Helix','Aurora','Cosmos','Infinity']
-// Intelligence, kreativitas, coding, poin riset untuk rilis
-const targets=[[2,1,1,5],[4,2,3,12],[7,5,5,25],[11,8,9,45],
-  [16,12,14,70],[23,18,21,110],[32,25,29,160],[45,36,40,240]]
+// INT, Kreativitas, Coding, ART dan RP yang dipakai saat rilis.
+const targets=[
+  [600,360,480,300,5],
+  [6000,4500,7500,3600,12],
+  [42000,36000,30000,48000,25],
+  [210000,150000,240000,180000,45],
+  [960000,1200000,840000,1080000,70],
+  [4800000,3600000,5400000,4200000,110],
+  [24000000,18000000,21000000,27000000,160],
+  [120000000,90000000,135000000,105000000,240]
+]
+const fmt = value => Math.floor(value).toLocaleString('id-ID')
+const skillSlots=[0,2,3,1]
 const capacities=[3,5,8,12,16,20,24,30,36,42,48,54,60,64]
 const releasePower=[1,4,12,32,80,200,480,1152]
 // Each component contributes independently across all machines.
 function compute(slot){
   return state.pcs.reduce((total,pc)=>total+2**pc[slot]-1,0)
 }
-function skillBonus(value){
-  return Math.floor(Math.log2(1+value)*1.5)
+function production(skill){
+  // Even the starter hardware produces one point per second per skill.
+  return compute(skillSlots[skill])+state.pcs.length
+}
+function trainingProgress(){
+  const target=targets[state.tier]
+  if(!target) return {seconds:0,progress:1}
+  let seconds=0,progress=0
+  for(let i=0;i<skills.length;i++){
+    progress+=Math.min(1,state.resources[i]/target[i])/skills.length
+    seconds=Math.max(seconds,Math.ceil((target[i]-state.resources[i])/production(i)))
+  }
+  return {seconds,progress}
+}
+function eta(seconds){
+  if(!seconds) return 'Stat lengkap'
+  if(seconds<60) return seconds+' dtk'
+  if(seconds<3600) return Math.ceil(seconds/60)+' mnt'
+  return Math.floor(seconds/3600)+' jam '+Math.floor(seconds%3600/60)+' mnt'
+}
+function trainingView(){
+  const target=targets[state.tier]
+  const {seconds}=trainingProgress()
+  return `<h3>Training otomatis · ${eta(seconds)}</h3>`+skills.map((label,i)=>{
+    const have=state.resources[i]
+    const needed=target?.[i]
+    return `<div class="meter resource"><div><strong>${label}</strong><b>+${fmt(production(i))}/dtk</b></div>
+      ${needed?`<progress aria-label="${label}" max="${needed}" value="${have}"></progress>`:''}
+      <small>${fmt(have)}${needed?' / '+fmt(needed):''}</small></div>`
+  }).join('')
 }
 const parts=['CPU','GPU','RAM','SSD']
 const specialties=['INT','ART','Kreativitas','Coding']
@@ -61,10 +99,6 @@ let bulk=false
 function partName(slot,rank){
   const rig=rigs[rank]
   return [rig[1],rig[2]+(rank?' · '+rig[4]+' GB':''),rig[3].toLocaleString('id-ID')+' GB',storage[rank]][slot]
-}
-function bonus(skill){
-  const slot=[0,2,3,1][skill]
-  return skillBonus(compute(slot))
 }
 function multiplier(){
   const hardware=bonuses.reduce((sum,value,i)=>sum+value*Math.log2(1+compute(i)),0)
@@ -114,7 +148,6 @@ function workshop(animate=false){
   const ready=offer && state.room+1>=offer.chapter && state.tier+1>=offer.tier
   const quantity=targetsForPart().length
   const gain=quantity*2**pc[component]
-  const nextBonus=skillBonus(compute(component)+gain)-bonus([0,3,1,2][component])
   const choices=state.pcs.map((machine,i)=>
     `<option value="${i}" ${computer===i?'selected':''}>PC ${i+1} · ${partName(component,machine[component])}</option>`).join('')
   $('#workbench').innerHTML=`
@@ -136,10 +169,11 @@ function workshop(animate=false){
       <div class="scope"><button data-scope="one" aria-pressed="${!bulk}">PC ${computer+1}</button>
       <button data-scope="all" aria-pressed="${bulk}">Semua selevel (${state.pcs.filter(machine=>machine[component]===pc[component]).length})</button></div>
       <b>${parts[component]} → ${partName(component,offer.rank)}</b>
-      <p>${nextBonus?'+'+nextBonus+' '+specialties[component]+' · ':''}+${gain} daya ${parts[component]} · Pendapatan naik</p>
+      <p>+${fmt(gain)} ${specialties[component]}/dtk · Total ${fmt(compute(component)+state.pcs.length+gain)}/dtk</p>
       <div class="goal ${ready?'met':''}">Perusahaan Ch. ${offer.chapter} · AI ${models[offer.tier-1]}</div>
       <button class="action" data-action="install" ${ready?'':'disabled'}>${ready?'Pasang ×'+quantity:'Terkunci'} · ${money(offer.cost)}</button>`:'Komponen sudah maksimal.'}</section>
-    <h3>Daya tim <small>${state.tier<8?'Menuju '+models[state.tier+1]:'Maksimum'}</small></h3>
+    <div data-training>${trainingView()}</div>
+    <h3>Daya minimum <small>${state.tier<8?'Menuju '+models[state.tier+1]:'Maksimum'}</small></h3>
     ${meters(parts.map((name,i)=>[name,compute(i),releasePower[state.tier]??1152]))}
     ${state.pcs.length<limit?row('Tambah PC','+2,5% pendapatan dasar','add',money(newPcCost())):'<p>Kapasitas penuh · '+(limit===capacities.at(-1)?'Maksimal':'Slot berikutnya di Ch. '+(capacities.findIndex(n=>n>limit)+1))+'</p>'}
     ${row('Server · '+state.server,'+100 kapasitas pengguna','server',money(price('server')))}`
@@ -153,7 +187,7 @@ function requirements(key){
   if(key==='release'){
     const target=targets[state.tier]
     return [...parts.map((name,i)=>['Daya '+name,compute(i),releasePower[state.tier]]),
-      ...skills.map((name,i)=>[name,state.skills[i]+bonus(i),i===3?[1,2,4,7,10,14,19,26][state.tier]:target[i]]),['RP',state.points,target[3]]]
+      ...skills.map((name,i)=>[name,state.resources[i],target[i]]),['RP',state.points,target[4]]]
   }
   const [,tier,server,staff,total]=milestones[state.room]
   return [['Tahap AI',state.tier+1,tier],['Server',state.server,server],
@@ -174,20 +208,21 @@ async function cloud(body){
   if(!response.ok) throw Error(response.status===409?'Progres berubah di layar lain. Muat ulang.':'Koneksi gagal atau sesi habis. Buka ulang lewat .aitycoon.')
   return response.json()
 }
-function model(){return 1+state.skills.reduce((a,b)=>a+b,0)}
-function users(){return Math.min(100*state.server,25*model()+15*state.staff+5*skills.reduce((n,_,i)=>n+bonus(i),0))}
+function model(){return state.tier+1}
+function users(){
+  const legacy=state.skills.reduce((sum,value)=>sum+value,0)
+  const adoption=25+state.tier*200+25*(state.pcs.length-1)+15*state.staff+25*legacy
+  return Math.min(100*state.server,adoption)
+}
 function rate(){return multiplier()*users()*(1+state.room*.25)*(1+state.tier*.35)/25}
 function settle(){
   const now=Date.now()
-  const end=state.job?.end
-  const start=Math.max(state.time,now-7200000)
-  if(end && end<=now){
-    state.cash+=rate()*Math.max(0,end-start)/1000
-    state.skills[state.job.skill]++
-    state.job=null
-    state.cash+=rate()*(now-Math.max(start,end))/1000
-  } else state.cash+=rate()*Math.max(0,now-start)/1000
-  state.time=now
+  const ticks=Math.floor((now-state.time)/1000)
+  if(ticks<=0) return
+  const seconds=Math.min(ticks,7200)
+  state.cash+=rate()*seconds
+  for(let i=0;i<skills.length;i++) state.resources[i]+=seconds*production(i)
+  state.time+=ticks*1000
 }
 function notify(text){
   if(dialog.open) $('#notice').textContent=text
@@ -209,16 +244,18 @@ function paint(){
   $('#users').textContent=users()+' pengguna'
   const remaining=Math.ceil((state.ready-Date.now())/1000)
   $('#bonus').textContent=remaining>0?remaining+'s':'+'+(5+state.staff)
-  const job=state.job
-  $('#status').textContent=job?skills[job.skill]+' · '+Math.ceil((job.end-Date.now())/1000)+' dtk':users()===100*state.server?'Server penuh':'Kapasitas server'
-  $('.console progress').value=job?1-(job.end-Date.now())/job.duration:users()/(100*state.server)
-  $('#train').textContent=job?'Progres':'Training'
+  const {seconds,progress}=trainingProgress()
+  $('#status').textContent=targets[state.tier]?'Training · '+eta(seconds):'Model maksimal'
+  $('.console progress').value=progress
+  $('#train').textContent=seconds?'Training':'My AI'
+  const live=$(page===1?'article [data-training]':'#workbench [data-training]')
+  if(live && (page===1 || page===2)) live.innerHTML=trainingView()
   for(const key of ['pc','server','staff']){
     const value=key==='pc'?state.rig+1:state[key]
     $('.'+key).dataset.rank=value>(key==='staff'?0:1)?'Lv.'+value:''
   }
   if(page!==2) displayRoom(state)
-  $('.scene').classList.toggle('training',Boolean(job))
+  $('.scene').classList.toggle('training',seconds>0)
   document.querySelectorAll('nav button').forEach((el,i)=>el.toggleAttribute('aria-current',i===page))
 }
 const upgrades={
@@ -248,10 +285,10 @@ function panel(){
   if(page===1){
     const next=state.tier+1
     article.innerHTML='<b>AI '+next+'/9 · '+models[state.tier]+'</b>'+
-      (next<models.length?checklist('release')+row('Rilis '+models[next],'+35% pengali dasar','release',targets[state.tier][3]+' RP'):'<p>Model tertinggi tercapai.</p>')+
-      '<p>'+state.points+' RP · Ketuk robot di karpet untuk riset.</p>'+skills.map((name,i)=>
-      row(name+' · '+(state.skills[i]+bonus(i)),'Rig +'+bonus(i)+' · '+duration()+' detik','train'+i,state.job?'Sedang dilatih':trainingCost()+' RP')
-    ).join('')
+      '<div data-training>'+trainingView()+'</div>'+
+      (next<models.length?'<h3>Syarat rilis '+models[next]+'</h3>'+meters(requirements('release').filter((_,i)=>i<4 || i===8))+
+      row('Rilis '+models[next],'Memakai stat sesuai target dan RP','release',targets[state.tier][4]+' RP')+
+      '<p>Ambil RP dari robot di kantor. Sisa stat dibawa ke tahap berikutnya.</p>':'<p>Model tertinggi tercapai.</p>')
   }
   if(page===3) article.innerHTML=`<div class="team"><i class="face"></i><div><b>${state.staff} peneliti</b><small>Tim riset · ${rooms[state.room]}</small></div></div>
     <div class="team-stats"><b>+${state.staff*15} pengguna</b><b>${5+state.staff} RP / riset</b></div>`+upgrade('staff')
@@ -264,12 +301,6 @@ function panel(){
   }
   if(!dialog.open) dialog.show()
 }
-function trainingCost(){return 5+state.tier*3+Math.floor((model()-1)/12)}
-function duration(){
-  const workload=24+state.tier*15+model()*2
-  const speed=1+Math.log2(1+parts.reduce((n,_,i)=>n+compute(i),0))*.22
-  return Math.max(10,Math.ceil(workload/speed))
-}
 function act(key){
   if(key==='install' || key==='add') return purchase(key)
   if(key==='research'){
@@ -279,13 +310,6 @@ function act(key){
   } else if(key==='name'){
     state.name=$('#lab').value.trim() || state.name
     state.ai=$('#ai').value.trim() || state.ai
-  } else if(key.startsWith('train')){
-    if(state.job) return notify('Selesaikan training aktif dulu.')
-    if(state.points<trainingCost()) return notify('Butuh '+trainingCost()+' RP. Ketuk robot di karpet.')
-    state.points-=trainingCost()
-    const ms=duration()*1000
-    state.job={skill:Number(key.at(-1)),duration:ms,end:Date.now()+ms}
-    page=0
   } else if(key==='release' || Object.hasOwn(upgrades,key)){
     if((key==='release' && state.tier>=8) || (key==='room' && state.room>=13)) return false
     if(['release','room'].includes(key)){
@@ -293,7 +317,9 @@ function act(key){
       if(missing) return notify(missing[0]+' perlu mencapai '+missing[2]+'.')
     }
     if(key==='release'){
-      state.points-=targets[state.tier][3]
+      const target=targets[state.tier]
+      state.points-=target[4]
+      for(let i=0;i<skills.length;i++) state.resources[i]-=target[i]
       state.tier++
       return true
     }
@@ -311,11 +337,20 @@ async function start(){
   state.tier ??= 0
   state.skills[3] ??= 0
   state.pcs ??= [Array(4).fill(state.rig)]
-  if(!saved.state){
+  const migrating=!state.resources
+  if(migrating){
+    if(state.job) state.skills[state.job.skill]++
+    state.job=null
+    state.resources=state.skills.map(value=>value*60)
+  }
+  let lastSave=state.time
+  async function persist(){
     if(token) version=(await cloud({state,version})).version
     else localStorage.setItem('tycoon-guest',JSON.stringify({state}))
+    lastSave=state.time
   }
   settle()
+  if(!saved.state || migrating || state.time-lastSave>=300000) await persist()
   paint()
   $('#close').onclick=()=>{page=0;panel()}
   document.addEventListener('click',async event=>{
@@ -346,8 +381,7 @@ async function start(){
     if(!button.dataset.action || !act(button.dataset.action)) return
     busy=true
     try {
-      if(token) version=(await cloud({state,version})).version
-      else localStorage.setItem('tycoon-guest',JSON.stringify({state}))
+      await persist()
       panel()
       if(button.dataset.action==='install') document.querySelector('.part'+component).classList.add('installed')
       busy=false
@@ -357,15 +391,21 @@ async function start(){
       $('aside').textContent=error.message+' Muat ulang untuk melanjutkan.'
     }
   })
-  setInterval(()=>{
-    if(busy) return
-    const training=state.job
+  async function tick(){
+    if(busy || document.hidden) return
     settle()
     paint()
-    if(training && !state.job){
-      if(page===1) panel()
-      notify('Training selesai · '+skills[training.skill]+' naik level')
+    if(state.time-lastSave<300000) return
+    busy=true
+    try {
+      await persist()
+      busy=false
+    } catch(error){
+      $('aside').hidden=false
+      $('aside').textContent=error.message+' Muat ulang untuk melanjutkan.'
     }
-  },1000)
+  }
+  document.addEventListener('visibilitychange',tick)
+  setInterval(tick,1000)
 }
 start().catch(error=>{$('#status').textContent=error.message})
