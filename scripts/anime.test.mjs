@@ -66,7 +66,7 @@ test('Animekompi episode routes, genre choices, safety and mirror deduplication'
   const list=api.sources({mirrors:[{url},{url:'javascript:alert(1)'},{url:'https://example.org/admin'}],default_iframe:url})
   assert.equal(list.length,1)
   assert.equal(list[0].url,url)
-  const synced=api.sources({mirrors:[{url},{url:'https://pixeldrain.com/u/abcd1234'}]},true)
+  const synced=api.sources({mirrors:[{url},{url:'https://pixeldrain.com/u/abcd1234'}]})
   assert.equal(synced[0].url,'https://pixeldrain.com/api/file/abcd1234')
   assert.equal(synced[0].native,true)
 })
@@ -159,7 +159,7 @@ test('Smart player resumes, seeks both ways, saves on pause and respects auto-ne
   const library={progress:[{id:'ep',at:45,seconds:45}]}
   const next=[]
   runInNewContext(code.slice(code.indexOf('function mark('),code.indexOf('function flush('))+'\nsmartPlayer()',{
-    library,episode:{id:'ep',next:'ep2',genres:[]},party:null,
+    library,resumeKey:'',clock:String,episode:{id:'ep',next:'ep2',genres:[]},party:null,
     $:s=>s==='#screen video'?video:{},save(){},toast(){},sendPlayback(){},goEpisode:id=>next.push(id)
   })
   video.onloadedmetadata()
@@ -278,4 +278,29 @@ test('Party guests follow play, seek, pause, muted autoplay and tap fallback',as
   policy='allowed'
   unlock.onclick()
   assert.ok(!v.paused&&!v.muted&&unlock.hidden)
+})
+
+test('Closing the player at 11:00 restores the same episode before the profile upload completes',()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const store=new Map()
+  const open=key=>{
+    const video={currentTime:0,duration:1440,paused:true,dataset:{}}
+    const library={progress:[],recent:[]}
+    const ctx={library,resumeKey:key,episode:{id:'ep11',genres:[]},party:null,clock:String,slug:String,
+      localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
+      $:s=>s==='#screen video'?video:{},save(){},toast(){},sendPlayback(){}}
+    const api=runInNewContext(code.slice(code.indexOf('function restoreCheckpoint'),code.indexOf('async function loadProfile'))+
+      code.slice(code.indexOf('function mark('),code.indexOf("document.addEventListener('visibilitychange'"))+
+      '\nrestoreCheckpoint();smartPlayer();({flush})',ctx)
+    video.onloadedmetadata()
+    return {library,video,...api}
+  }
+  const first=open('account1')
+  first.library.recent.push({slug:'series',resume:'ep11'})
+  first.video.currentTime=660
+  first.flush()
+  assert.equal(open('account2').video.currentTime,0)
+  const reopened=open('account1')
+  assert.equal(reopened.video.currentTime,660)
+  assert.equal(reopened.library.recent[0].resume,'ep11')
 })

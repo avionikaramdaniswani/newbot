@@ -39,7 +39,10 @@ export async function registerAnimeSocial(app,db){
       return {publicId:result.publicId}
     }
     const {data,version}=req.body??{}
-    if(!data)return await profiles.findOne({_id},{projection:{_id:0}})??{version:0}
+    if(!data){
+      const profile=await profiles.findOne({_id},{projection:{_id:0}})
+      return {...(profile??{version:0}),resumeKey:hash('anime-resume:'+_id)}
+    }
     if(!Number.isSafeInteger(version)||version<0||!Array.isArray(data.saved)||!Array.isArray(data.recent)||
       !Array.isArray(data.progress)||data.progress.length>600||data.saved.length>150||data.recent.length>150)
       return reply.code(400).send({})

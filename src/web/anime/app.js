@@ -168,17 +168,15 @@ async function detail(id){
     ${episodes(a.episodes,recent?.resume)}`
 }
 const direct=url=>/\.(mp4|webm|m4v)(?:[?#]|$)/i.test(url)
-function sources(a,shared=false){
+function sources(a){
   const urls=new Map()
-  if(shared){
-    const choices=arr(a.downloads).filter(d=>d.format==='MP4').flatMap(d=>
-      arr(d.links).map(l=>({...l,name:'Pixel '+d.resolution})))
-    for(const item of [...arr(a.mirrors),...arr(a.sources),...choices]){
-      const id=secure(item.url).match(/^https:\/\/pixeldrain\.com\/u\/([A-Za-z0-9_-]+)(?:[?#/]|$)/)?.[1]
-      if(!id)continue
-      const url='https://pixeldrain.com/api/file/'+id
-      if(!urls.has(url))urls.set(url,{url,native:true,label:item.name||'Pixel HD'})
-    }
+  const choices=arr(a.downloads).filter(d=>d.format==='MP4').flatMap(d=>
+    arr(d.links).map(l=>({...l,name:'Pixel '+d.resolution})))
+  for(const item of [...arr(a.mirrors),...arr(a.sources),...choices,{url:a.default_iframe}]){
+    const id=secure(item.url).match(/^https:\/\/pixeldrain\.com\/u\/([A-Za-z0-9_-]+)(?:[?#/]|$)/)?.[1]
+    if(!id)continue
+    const url='https://pixeldrain.com/api/file/'+id
+    if(!urls.has(url))urls.set(url,{url,native:true,label:item.name||'Pixel HD'})
   }
   for(const s of [...arr(a.mirrors),...arr(a.sources),{url:a.default_iframe}]){
     const url=secure(s.url)
@@ -204,7 +202,7 @@ async function watch(id){
   const {data:a}=await api('episode/'+id)
   const series=slug(a.anime_slug||a.detail_slug||a.anime?.slug)
   if(!series||a.anime?.uncensored||!clean([{...a.anime,slug:series}]).length)throw Error()
-  servers=sources(a,!!party)
+  servers=sources(a)
   const prev=slug(a.prev_episode||a.prev?.slug),next=slug(a.next_episode||a.next?.slug)
   if(signal.aborted)return ''
   episode={id,next,series,title:String(a.anime_title||a.anime?.title||a.title).slice(0,100),genres:arr(a.anime?.genres).map(g=>String(g.name||g).slice(0,30)).slice(0,6)}
@@ -221,7 +219,7 @@ async function watch(id){
     ${party.host?episodes(a.episode_list,id):''}</details></div>${partyBox()}</div>`
   return `<a class="back" href="${link('detail',{id:series})}">${icon('back')} Detail anime</a>
     <div id="screen"></div><div id="tools"></div><h1>${esc(a.title)}</h1>
-    ${servers.length?`<div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${esc(s.label)}</button>`).join('')}</div>
+    ${servers.length?`<div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${s.native?'Simpan posisi · ':''}${esc(s.label)}</button>`).join('')}</div>
       <p class="hint">Ganti server atau <a id="external" target="_blank" rel="noopener noreferrer">buka pemutar ↗</a></p>`:'<p>Belum ada server yang tersedia.</p>'}
     <div class="pages">${prev?`<a href="${link('watch',{id:prev})}">← Sebelumnya</a>`:''}
     ${next?`<a class="primary" href="${link('watch',{id:next})}">Selanjutnya →</a>`:''}</div>
@@ -235,19 +233,26 @@ function play(i){
   $('#screen').innerHTML=s.native?`<video src="${esc(s.url)}" controls playsinline></video>`:
     `<iframe title="Pemutar video" src="${esc(s.url)}" allow="fullscreen; picture-in-picture; autoplay" allowfullscreen referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>`
   smartPlayer()
+  const v=$('#screen video')
+  if(v){
+    v.onerror=()=>{
+      if(v!==$('#screen video'))return
+      const next=servers.findIndex((item,k)=>k>i&&item.native)
+      if(next>=0)return play(next)
+      if(!party){
+        const fallback=servers.findIndex(item=>!item.native)
+        if(fallback>=0){
+          toast('Beralih ke server eksternal. Posisi tidak bisa disimpan.')
+          return play(fallback)
+        }
+      }
+      $(party?'#roomStatus':'#tools').textContent='Video gagal dimuat. Pilih server lain.'
+      if(party)$('.cinema details').open=true
+    }
+    v.onloadeddata=()=>{if(party&&!party.host)followHost(v,party)}
+  }
   if(party){
     $('#unlock').hidden=true
-    const v=$('#screen video')
-    if(v){
-      v.onerror=()=>{
-        if(v!==$('#screen video'))return
-        const next=servers.findIndex((item,k)=>k>i&&item.native)
-        if(next>=0)return play(next)
-        $('#roomStatus').textContent='Video gagal dimuat. Pilih server lain di Pemutar.'
-        $('.cinema details').open=true
-      }
-      v.onloadeddata=()=>{if(party&&!party.host)followHost(v,party)}
-    }
     sendPlayback()
   }
 }
@@ -273,6 +278,19 @@ async function post(path,body){
   if(!r.ok)throw Error(String(r.status))
   return r.json()
 }
+let resumeKey=''
+function restoreCheckpoint(){
+  if(!resumeKey)return
+  try{
+    const {record,recent}=JSON.parse(localStorage.getItem(resumeKey)||'{}')
+    if(!record||!slug(record.id)||!Number.isFinite(record.at))return
+    const previous=library.progress.find(p=>p.id===record.id)
+    if(!(record.updated>(previous?.updated||0)))return
+    library.progress=[record,...library.progress.filter(p=>p.id!==record.id)].slice(0,600)
+    if(recent?.resume===record.id)library.recent=[recent,...library.recent.filter(a=>a.slug!==recent.slug)].slice(0,150)
+    save()
+  }catch{}
+}
 async function loadProfile(){
   const login=location.hash.match(/^#login=([a-f0-9]{64})$/)?.[1]
   if(login)history.replaceState(null,'',location.pathname)
@@ -281,6 +299,7 @@ async function loadProfile(){
     try{
       const result=await post('profile',{})
       version=result.version
+      if(result.resumeKey)resumeKey='sea-resume-'+result.resumeKey
       publicId=result.publicId||''
       library=result.data||{saved:[],recent:[]}
       try{sessionStorage.setItem('anime-profile',auth)}catch{}
@@ -291,6 +310,7 @@ async function loadProfile(){
   }
   library.progress=arr(library.progress)
   library.queries=arr(library.queries)
+  restoreCheckpoint()
 }
 async function sync(){
   dirty=true
@@ -299,7 +319,13 @@ async function sync(){
   try{
     while(dirty){
       dirty=false
+      const sent=library.progress?.[0]
       version=(await post('profile',{version,data:library})).version
+      if(resumeKey&&sent?.updated){
+        try{
+          if(JSON.parse(localStorage.getItem(resumeKey)||'{}').record?.updated===sent.updated)localStorage.removeItem(resumeKey)
+        }catch{}
+      }
     }
   }catch(e){
     broken=true
@@ -375,11 +401,16 @@ function mark(seconds,done=false){
   if(!episode||!Number.isFinite(seconds))return
   const {id,genres}=episode
   const prev=library.progress.find(p=>p.id===id)
+  if(!done&&seconds===0&&prev?.at&&!$('#screen video')?.readyState)return
   const record={id,genres,done:done||!!prev?.done,seconds:Math.max(prev?.seconds||0,Math.floor(seconds)),at:done?0:Math.floor(seconds)}
   const duration=$('#screen video')?.duration
   record.duration=Number.isFinite(duration)?duration:prev?.duration
   record.month=prev?.month||(done&&!prev?.done?new Date(Date.now()+7*3600000).toISOString().slice(0,7):undefined)
   if(record.month)record.show=episode.title
+  record.updated=Date.now()
+  if(resumeKey){
+    try{localStorage.setItem(resumeKey,JSON.stringify({record,recent:library.recent.find(a=>a.resume===id)}))}catch{}
+  }
   library.progress=[record,...library.progress.filter(p=>p.id!==id)].slice(0,600)
   save()
 }
@@ -400,7 +431,10 @@ function smartPlayer(){
   if(!v)return
   let last=0,tap=0,side=0
   v.onloadedmetadata=()=>{
-    if((!party||party.host)&&pos<v.duration-1)v.currentTime=pos
+    if((!party||party.host)&&pos>0&&pos<v.duration){
+      v.currentTime=pos
+      toast('Lanjut dari '+clock(pos))
+    }
     if(autoplay===episode.id&&(!party||party.host)){autoplay='';v.play().catch(()=>toast('Tekan Play untuk mulai'))}
   }
   v.onpointerup=e=>{
@@ -426,7 +460,7 @@ function flush(){
   const v=$('#screen video')
   if(v){
     if(!v.ended&&v.currentTime&&!v.dataset.finished)mark(v.currentTime)
-    v.onseeked=v.onpause=v.onended=v.ontimeupdate=v.onplay=v.onseeked=v.onloadedmetadata=null
+    v.onerror=v.onloadeddata=v.onpause=v.onended=v.ontimeupdate=v.onplay=v.onseeked=v.onloadedmetadata=null
   }
 }
 document.addEventListener('visibilitychange',()=>{
@@ -640,6 +674,7 @@ async function render(){
   let id=slug(p.get('id'))
   const room=route==='party'&&/^[A-Z0-9]{4}$/.test(p.get('room'))?p.get('room'):''
   document.body.classList.toggle('inRoom',!!room)
+  $('header').hidden=!!route&&!Object.hasOwn(menu,route)
   if(previous && previous.room!==room)post('party',{device:deviceKey,action:'leave',room:previous.room}).catch(()=>{})
   const tab=route==='viewer'?'profile':Object.hasOwn(menu,route)?route:'home'
   $('input').value=(p.get('q')||'').slice(0,100)
@@ -727,7 +762,7 @@ main.onclick=e=>{
     }).catch(()=>{b.disabled=false;toast('Gagal memperbarui tautan')})
     return
   }
-  if('logout'in d){try{sessionStorage.removeItem('anime-profile')}catch{};location.reload();return}
+  if('logout'in d){try{sessionStorage.removeItem('anime-profile');if(resumeKey)localStorage.removeItem(resumeKey)}catch{};location.reload();return}
   if('finish'in d){
     const v=$('#screen video')
     if(v){v.pause();v.dataset.finished="1"}
@@ -740,6 +775,7 @@ main.onclick=e=>{
     if(b.textContent==='Hapus riwayat'){b.textContent='Hapus riwayat dan statistik? Ketuk lagi';return}
     library.recent=[]
     library.progress=[]
+    if(resumeKey)try{localStorage.removeItem(resumeKey)}catch{}
     save()
     render()
   }

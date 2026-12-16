@@ -89,3 +89,5 @@ main form{width:100%;margin:12px 0;padding:2px}main form button{color:var(--pop)
 @media(min-width:650px){.skeleton{grid-template-columns:repeat(6,1fr)}.wrapped{padding:28px}.wrapped>b{font-size:84px}}
 #chat .joined{font-size:12px;color:#c7dc91;text-align:center;padding:10px 0}
 #unlock{padding:10px 14px;background:var(--pop);color:var(--ink);border-radius:12px;margin:10px 0}
+header[hidden]{display:none}
+body:not(.inRoom) header[hidden]+main{padding-top:max(10px,env(safe-area-inset-top))}
