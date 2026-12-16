@@ -1,4 +1,4 @@
-import {drawRoom} from './room.js?v=studio2'
+import {displayRoom} from './room.js?v=chapter3'
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
 const tabs = ['Office','My AI','Rig PC','Staff','Company']
@@ -16,7 +16,7 @@ if(location.hash){
   history.replaceState(null,'',location.pathname)
 }
 const skills=['Intelligence','Kreativitas','Coding']
-const rooms=['Kamar kos','Garasi','Studio indie','Ruko digital','Kantor startup','Lab produk','Menara kota','Kampus riset','Pusat data','Cloud regional','Jaringan global','Kota digital','Stasiun orbit','Koloni bintang']
+const rooms=['Gudang Bekas','Garasi Rumah','Kamar Developer','Studio Indie','Kantor Startup','Software House','AI Research Lab','Corporate Office','Data Center','Tech Campus','AI Headquarters','Smart City','Orbital Station','Interstellar AI']
 // Harga ekspansi, tahap AI, level server, peneliti, pengguna
 const milestones=[
   [450,1,1,0,50],[1800,2,1,1,100],[5000,2,2,2,160],
@@ -110,7 +110,7 @@ function paint(){
     const value=key==='pc'?state.rig+1:state[key]
     $('.'+key).dataset.rank=value>(key==='staff'?0:1)?'Lv.'+value:''
   }
-  drawRoom(state)
+  displayRoom(state)
   $('.scene').classList.toggle('training',Boolean(job))
   document.querySelectorAll('nav button').forEach((el,i)=>el.toggleAttribute('aria-current',i===page))
 }
@@ -151,7 +151,7 @@ function panel(){
   if(page===3) article.innerHTML=upgrade('staff')
   if(page===4){
     article.innerHTML='<b>Chapter '+(state.room+1)+'/14 · '+rooms[state.room]+'</b>'+
-      (state.room<13?checklist('room')+row(rooms[state.room+1],'+25% pengali dasar','room',money(price('room'))):'<p>Koloni bintang tercapai.</p>')+
+      (state.room<13?checklist('room')+row(rooms[state.room+1],'+25% pengali dasar','room',money(price('room'))):'<p>Interstellar AI tercapai.</p>')+
       '<label>Nama perusahaan<input maxlength="18" id="lab"></label><label>Nama model<input maxlength="14" id="ai"></label><button class="action" data-action="name">Simpan nama</button>'
     $('#lab').value=state.name
     $('#ai').value=state.ai
