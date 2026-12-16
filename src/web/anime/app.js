@@ -42,11 +42,19 @@ const cover=a=>a.poster||a.image||a.cover
 const info=a=>[a.anime_type||a.type,a.year,a.rating>0?'★ '+a.rating:'',a.anime_status||a.status].filter(Boolean).map(esc).join('  ·  ')
 const clean=items=>arr(items).filter(a=>a&&showId(a)&&!a.uncensored&&!arr(a.genres).some(g=>/^(hentai|adult|erotica)$/i.test(g.name||g)))
 const routeOf=a=>a.resume?link('watch',{id:a.resume}):link('detail',{id:showId(a)})
+function playbackBadge(id){
+  const p=id&&library.progress?.find(x=>x.id===id)
+  if(!p)return ''
+  if(p.done&&!p.at)return '<span class="watched">✓ Selesai</span>'
+  if(!p.at)return ''
+  const bar=p.duration>0?`<progress aria-label="Progres episode" max="${Number(p.duration)}" value="${Number(p.at)}"></progress>`:''
+  return `<span class="watched">▶ ${clock(p.at)}</span>${bar}`
+}
 function cards(items,grid=false){
   const list=clean(items)
   if(!list.length)return '<p class="empty">Belum ada judul di sini.</p>'
   return `<div class="${grid?'grid':'rail'}">${list.map(a=>`<a class="card" href="${routeOf(a)}"><div class="poster">${img(cover(a))}
-    ${a.episode?`<b>Ep. ${esc(a.episode)}</b>`:a.rating>0?`<b>★ ${esc(a.rating)}</b>`:''}</div>
+    ${a.episode?`<b>Ep. ${esc(a.episode)}</b>`:a.rating>0?`<b>★ ${esc(a.rating)}</b>`:''}${playbackBadge(a.resume)}</div>
     <strong>${esc(title(a))}</strong><small>${esc([a.anime_type||a.type,a.year,a.clock].filter(Boolean).join(' · '))}</small></a>`).join('')}</div>`
 }
 function shelf(name,items,to){
@@ -99,7 +107,7 @@ async function home(){
   if(!featured.length)throw Error()
   const popular=arr(data.popularWeekly||data.popular||data.popularAnime)
   return hero(featured.slice(0,6))+joinPanel()+
-    shelf('Lanjut nonton',library.recent,link('library',{tab:'recent'}))+
+    shelf('Lanjut nonton',library.recent.filter(a=>!library.progress.some(p=>p.id===a.resume&&p.done&&!p.at)),link('library',{tab:'recent'}))+
     shelf('Baru rilis',latest,'#explore')+
     shelf('Populer minggu ini',popular.length?popular:data.trendingToday,link('explore',{cat:'order/popular'}))+
     shelf('Film pilihan',data.movies,link('explore',{cat:'movie'}))+
@@ -140,7 +148,7 @@ function episodes(list,active){
   const valid=arr(list).filter(e=>slug(e.slug))
   if(!valid.length)return '<p>Episode belum tersedia.</p>'
   return `<div class="heading"><h2>Episode <small>${valid.length}</small></h2><button data-sort>Balik urutan</button></div>
-    <div class="episodes">${valid.map(e=>`<a ${active===e.slug?'aria-current="true"':''} href="${link('watch',{id:e.slug})}">${esc(e.num??e.number??e.episode??e.title?.match(/Episode\s+([\d.]+)/i)?.[1]??e.title)}</a>`).join('')}</div>`
+    <div class="episodes">${valid.map(e=>`<a ${library.progress?.some(p=>p.id===e.slug&&p.done)?'class="finished" title="Selesai"':''} ${active===e.slug?'aria-current="true"':''} href="${link('watch',{id:e.slug})}">${esc(e.num??e.number??e.episode??e.title?.match(/Episode\s+([\d.]+)/i)?.[1]??e.title)}</a>`).join('')}</div>`
 }
 async function detail(id){
   const signal=controller.signal
@@ -189,7 +197,7 @@ async function watch(id){
   servers=sources(a)
   const prev=slug(a.prev_episode||a.prev?.slug),next=slug(a.next_episode||a.next?.slug)
   if(signal.aborted)return ''
-  episode={id,next,genres:arr(a.anime?.genres).map(g=>String(g.name||g).slice(0,30)).slice(0,6)}
+  episode={id,next,series,title:String(a.anime_title||a.anime?.title||a.title).slice(0,100),genres:arr(a.anime?.genres).map(g=>String(g.name||g).slice(0,30)).slice(0,6)}
   if(servers.length)remember('recent',{title:a.anime_title||a.anime?.title||a.title,slug:series,poster:cover(a.anime||a),resume:id,episode:a.episode})
   if(party&&!servers.length)throw Error()
   if(party)return `<div class="roomHead"><a href="#home" aria-label="Beranda">${icon('back')}</a><strong>Watch Party</strong>
@@ -227,7 +235,7 @@ function collection(p){
 }
 $('form button').innerHTML=icon('search')
 
-let auth='',version=0,syncing=false,dirty=false,broken=false,episode,party=null
+let auth='',publicId='',version=0,syncing=false,dirty=false,broken=false,episode,party=null
 const clock=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`
 const device=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
 let deviceKey=device
@@ -248,6 +256,7 @@ async function loadProfile(){
     try{
       const result=await post('profile',{})
       version=result.version
+      publicId=result.publicId||''
       library=result.data||{saved:[],recent:[]}
       try{sessionStorage.setItem('anime-profile',auth)}catch{}
     }catch{
@@ -272,6 +281,51 @@ async function sync(){
     toast(e.message==='409'?'Profil terbuka di tempat lain. Muat ulang.':'Gagal sinkron. Buka ulang .anime.')
   }finally{syncing=false}
 }
+function publicPanel(){
+  return `<section class="sharing"><h2>Profil publik</h2>
+    <p>Siapa pun dengan tautan bisa melihat nama, daftar favorit, dan jumlah episode selesai.</p>
+    <div class="actions">${publicId?`<a href="${link('viewer',{id:publicId})}">Pratinjau</a>
+    <button class="primary" data-public-share>Bagikan</button><button data-publish="off">Nonaktifkan</button>`:
+    '<button class="primary" data-publish="on">Aktifkan tautan</button>'}</div></section>`
+}
+async function viewer(id){
+  const res=await fetch('/anime/public/'+id,{signal:controller.signal})
+  if(res.status===404)return back+'<p class="empty">Tautan profil tidak aktif.</p>'
+  if(!res.ok)throw Error()
+  const {name,saved,done}=await res.json()
+  return `${back}<div class="identity"><b>${esc(name[0])}</b><div><small>PROFIL PUBLIK</small><h1>${esc(name)}</h1></div></div>
+    <div class="stats"><div><b>${done}</b>Episode selesai</div><div><b>${saved.length}</b>Favorit</div></div>
+    <h2>Koleksi favorit</h2>${saved.map(a=>`<a class="favoriteRow" href="${routeOf(a)}">${esc(a.title||a.slug)} ${icon('play')}</a>`).join('')||'<p class="hint">Belum ada favorit.</p>'}`
+}
+async function shareText(text){
+  try{
+    if(navigator.share)await navigator.share({text})
+    else{await navigator.clipboard.writeText(text);toast('Disalin')}
+  }catch(e){if(e.name!=='AbortError')prompt('Salin untuk dibagikan',text)}
+}
+function monthly(month){
+  const rows=library.progress.filter(p=>p.done&&p.month===month)
+  function favorite(values){
+    const counts=new Map()
+    for(const value of values.filter(Boolean))counts.set(value,(counts.get(value)||0)+1)
+    return [...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]
+  }
+  const date=new Date(month+'-01T12:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric'})
+  const show=favorite(rows.map(p=>p.show)),genre=favorite(rows.flatMap(p=>arr(p.genres)))
+  const text=[`SeaAnime Wrapped · ${date}`,`${rows.length} episode selesai`,show&&'Paling sering ditonton · '+show,genre&&'Genre favorit · '+genre].filter(Boolean).join('\n')
+  return {date,count:rows.length,show,genre,text}
+}
+function wrappedCard(selected){
+  const now=new Date(Date.now()+7*3600000).toISOString().slice(0,7)
+  const months=[...new Set([now,...library.progress.map(p=>p.month).filter(m=>/^\d{4}-(0[1-9]|1[012])$/.test(m))])].sort().reverse()
+  const month=months.includes(selected)?selected:now
+  const {count,show,genre,date}=monthly(month)
+  return `<section class="wrapped"><div class="heading"><strong>SeaAnime Wrapped</strong>
+    ${months.length===1?esc(date):`<select id="month" aria-label="Bulan">${months.map(m=>`<option value="${m}" ${m===month?'selected':''}>${monthly(m).date}</option>`).join('')}</select>`}</div>
+    <b>${count}</b> episode selesai
+    ${count?`<h2>${esc(show||'')}</h2><p>${genre?'Genre favorit · '+esc(genre):'Paling sering ditonton'}</p>
+    <button data-wrapped="${month}">Bagikan Wrapped ↗</button>`:'<p>Selesaikan satu episode untuk memulai rekap bulan ini.</p>'}</section>`
+}
 function profile(){
   const counts=new Map()
   let time=0,done=0
@@ -286,6 +340,8 @@ function profile(){
     <form id="nickname"><input aria-label="Nama profil" maxlength="20" required placeholder="Nama panggilan" value="${esc(library.name)}"><button>Simpan</button></form>
     ${auth?'<button data-logout>Keluar dari akun</button>':'<p>Kirim .anime ke chat pribadi bot untuk sinkronisasi WhatsApp. Koleksi tamu tetap di perangkat ini.</p>'}
     <div class="stats"><div><b>${done}</b>Episode selesai</div><div><b>${Math.floor(time/3600)}j ${Math.floor(time%3600/60)}m</b>Estimasi ditonton</div></div>
+    ${wrappedCard()}
+    ${auth?publicPanel():''}
     <h2>Genre favorit</h2><p class="tags">${top.join(' · ')||'Belum ada episode tercatat'}</p>
     <p class="hint">Estimasi dari progres terakhir dan episode yang ditandai selesai. Durasi yang tidak tersedia dihitung 24 menit.</p>
     ${shelf('Favorit',library.saved,'#library')}${shelf('Terakhir dibuka',library.recent,link('library',{tab:'recent'}))}`
@@ -295,11 +351,17 @@ function mark(seconds,done=false){
   const {id,genres}=episode
   const prev=library.progress.find(p=>p.id===id)
   const record={id,genres,done:done||!!prev?.done,seconds:Math.max(prev?.seconds||0,Math.floor(seconds)),at:done?0:Math.floor(seconds)}
+  const duration=$('#screen video')?.duration
+  record.duration=Number.isFinite(duration)?duration:prev?.duration
+  record.month=prev?.month||(done&&!prev?.done?new Date(Date.now()+7*3600000).toISOString().slice(0,7):undefined)
+  if(record.month)record.show=episode.title
   library.progress=[record,...library.progress.filter(p=>p.id!==id)].slice(0,600)
   save()
 }
 function complete(duration){
   mark(Number.isFinite(duration)&&duration>0?duration:1440,true)
+  const active=$('.episodes [aria-current]')
+  active?.classList?.add('finished')
   if(episode.next&&(!$('#screen video')||library.auto!==false)&&(!party||party.host))goEpisode(episode.next)
   else toast('Episode selesai')
 }
@@ -515,12 +577,13 @@ async function render(){
   const room=route==='party'&&/^[A-F0-9]{8}$/.test(p.get('room'))?p.get('room'):''
   document.body.classList.toggle('inRoom',!!room)
   if(previous && previous.room!==room)post('party',{device:deviceKey,action:'leave',room:previous.room}).catch(()=>{})
-  const tab=Object.hasOwn(menu,route)?route:'home'
+  const tab=route==='viewer'?'profile':Object.hasOwn(menu,route)?route:'home'
   $('input').value=(p.get('q')||'').slice(0,100)
   rememberQuery($('input').value)
   $('nav').innerHTML=Object.entries(menu).map(([key,name])=>`<a ${key===tab?'aria-current="page"':''} href="#${key}">${icon(key)}${name}</a>`).join('')
   document.title=(menu[tab]||'Anime')+' · SeaAnime'
-  main.innerHTML='<div class="skeleton" role="status" aria-label="Memuat"><i></i><i></i><i></i><i></i></div>'
+  const shape=room||route==='watch'?'video':route==='detail'?'detail':tab
+  main.innerHTML=`<div class="skeleton sk-${shape}" role="status" aria-label="Memuat">${'<i></i>'.repeat(7)}</div>`
   window.scrollTo(0,0)
   try{
     if(room){
@@ -529,7 +592,7 @@ async function render(){
       party={...data,room}
       id=data.episode
     }
-    const body=await (tab==='profile'?profile():(room||route==='watch')&&id?watch(id):route==='detail'&&id?detail(id):
+    const body=await (route==='viewer'?viewer(id):tab==='profile'?profile():(room||route==='watch')&&id?watch(id):route==='detail'&&id?detail(id):
       tab==='explore'?explore(p):tab==='schedule'?schedule(p):tab==='library'?collection(p):home())
     if(active.signal.aborted)return
     main.innerHTML=body
@@ -551,7 +614,10 @@ async function render(){
       save()
       render()
     }
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)main.animate([{opacity:.45,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:200})
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      main.animate([{opacity:.6,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'})
+      main.querySelectorAll('.grid .card:nth-child(-n+9)').forEach((el,i)=>el.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:240,delay:i*22,fill:'backwards',easing:'ease-out'}))
+    }
     const hero=$('.hero')
     if(hero){
       const sync=()=>document.querySelectorAll('[data-slide]').forEach((el,i)=>el.toggleAttribute('aria-current',i===Math.round(hero.scrollLeft/hero.clientWidth)))
@@ -571,6 +637,7 @@ async function render(){
   }
 }
 main.onchange=e=>{
+  if(e.target.id==='month'){$('.wrapped').outerHTML=wrappedCard(e.target.value);return}
   if(e.target.id==='auto'){library.auto=e.target.checked;save()}
   if(e.target.matches('select'))location.hash=link('explore',{genre:e.target.value})
 }
@@ -585,6 +652,17 @@ main.onclick=e=>{
   const b=e.target.closest('button')
   if(!b)return
   const d=b.dataset
+  if(d.wrapped)return shareText(monthly(d.wrapped).text)
+  if('publicShare'in d)return shareText(location.origin+location.pathname+link('viewer',{id:publicId}))
+  if(d.publish){
+    b.disabled=true
+    post('profile',{publish:d.publish==='on'}).then(result=>{
+      publicId=result.publicId
+      if($('.sharing'))$('.sharing').outerHTML=publicPanel()
+      toast(publicId?'Tautan profil aktif':'Tautan dinonaktifkan')
+    }).catch(()=>{b.disabled=false;toast('Gagal memperbarui tautan')})
+    return
+  }
   if('logout'in d){try{sessionStorage.removeItem('anime-profile')}catch{};location.reload();return}
   if('finish'in d){
     const v=$('#screen video')

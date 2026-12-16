@@ -8,6 +8,18 @@ export async function registerAnimeSocial(app,db){
   const sessions=db.collection('anime_sessions')
   const profiles=db.collection('anime_profiles')
   const rooms=db.collection('anime_rooms')
+  await profiles.createIndex({publicId:1},{unique:true,sparse:true})
+  app.get('/anime/public/:id',async(req,reply)=>{
+    reply.header('Cache-Control','no-store')
+    const id=req.params.id
+    const profile=/^[a-f0-9]{32}$/.test(id)&&await profiles.findOne({publicId:id})
+    if(!profile)return reply.code(404).send({})
+    const data=profile.data||{}
+    const saved=(data.saved||[]).filter(item=>validId(item?.slug))
+      .map(item=>({slug:item.slug,title:short(item.title,120)}))
+    return {name:short(data.name,20)||'Penonton',saved,
+      done:(data.progress||[]).filter(p=>p?.done===true).length}
+  })
   for(const table of [sessions,rooms]) await table.createIndex({expires:1},{expireAfterSeconds:0})
 
   app.post('/anime/profile',{bodyLimit:300000},async(req,reply)=>{
@@ -16,6 +28,16 @@ export async function registerAnimeSocial(app,db){
     const auth=token && await sessions.findOne({_id:hash(token),expires:{$gt:new Date()}})
     if(!auth)return reply.code(401).send({})
     const _id=auth.player
+    if(typeof req.body?.publish==='boolean'){
+      if(!req.body.publish){
+        await profiles.updateOne({_id},{$unset:{publicId:1}})
+        return {publicId:''}
+      }
+      const result=await profiles.findOneAndUpdate({_id},
+        {$set:{publicId:randomBytes(16).toString('hex')},$setOnInsert:{version:0}},
+        {upsert:true,returnDocument:'after'})
+      return {publicId:result.publicId}
+    }
     const {data,version}=req.body??{}
     if(!data)return await profiles.findOne({_id},{projection:{_id:0}})??{version:0}
     if(!Number.isSafeInteger(version)||version<0||!Array.isArray(data.saved)||!Array.isArray(data.recent)||

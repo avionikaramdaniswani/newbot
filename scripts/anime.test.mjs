@@ -187,3 +187,47 @@ test('Party player separates chat and host controls from solo viewing',async()=>
   context.party.host=true
   assert.match(await ui.watch('ep2'),/ep3/)
 })
+
+test('Public profile is opt-in, exposes only favorites and count, and can be revoked',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  const player='private-number'
+  const row={_id:player,version:1,data:{name:'Lily',saved:[{title:'Example',slug:'example',poster:'private-url'}],
+    recent:[{title:'private-show'}],progress:[{done:true,at:123},{done:false}],queries:['private-query']}}
+  const profiles={
+    async createIndex(){},
+    async findOne(filter){return filter.publicId===row.publicId?row:null},
+    async findOneAndUpdate(filter,update){assert.equal(filter._id,player);Object.assign(row,update.$set);return row},
+    async updateOne(filter,update){assert.equal(filter._id,player);assert.ok(update.$unset);delete row.publicId}
+  }
+  const sessions={async createIndex(){},async findOne(){return {player}}}
+  await registerAnimeSocial(app,{collection:name=>name==='anime_profiles'?profiles:sessions})
+  const publish=(value,headers={authorization:'Bearer '+'a'.repeat(64)})=>app.inject({
+    method:'POST',url:'/anime/profile',payload:{publish:value},headers})
+  assert.equal((await publish(true,{})).statusCode,401)
+  assert.equal(row.publicId,undefined)
+  const id=(await publish(true)).json().publicId
+  assert.match(id,/^[a-f0-9]{32}$/)
+  const read=()=>app.inject({url:'/anime/public/'+id})
+  assert.deepEqual((await read()).json(),{name:'Lily',saved:[{title:'Example',slug:'example'}],done:1})
+  await publish(false)
+  assert.equal((await read()).statusCode,404)
+})
+
+test('Progress uses real duration and Wrapped excludes undated and unfinished episodes',()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const library={progress:[{id:'a',at:42,duration:120},{id:'b',done:true},
+    {id:'c',done:true,month:'2026-11',show:'Old'},{id:'d',done:true,month:'2026-12',show:'New',genres:['Drama']}]}
+  const ui=runInNewContext(code.slice(code.indexOf('function playbackBadge'),code.indexOf('function cards'))+
+    code.slice(code.indexOf('function monthly'),code.indexOf('function wrappedCard'))+
+    '\n({monthly,playbackBadge})',{library,clock:String,arr:x=>x||[]})
+  assert.match(ui.playbackBadge('a'),/max="120" value="42"/)
+  assert.match(ui.playbackBadge('b'),/Selesai/)
+  delete library.progress[0].duration
+  assert.doesNotMatch(ui.playbackBadge('a'),/<progress/)
+  const summary=ui.monthly('2026-12')
+  assert.equal(summary.count,1)
+  assert.equal(summary.genre,'Drama')
+  assert.equal(summary.show,'New')
+  assert.doesNotMatch(summary.text,/Old/)
+})
