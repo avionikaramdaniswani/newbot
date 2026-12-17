@@ -98,3 +98,32 @@ test('Cinema movie search, single film playback and missing credentials',async t
   assert.equal(video.sources[0].type,'mp4')
   assert.equal(video.next_episode,undefined)
 })
+
+test('Indocast uses its MP4 proxy and Indonesian captions for real Filmbox fields',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  const url='https://example.org/movie.mp4'
+  const proxy='https://indocast.site/api/proxy?url=movie'
+  const subtitle='https://indocast.site/api/proxy?url=sub'
+  await registerCinema(app,{key:'test',request:async (path,options)=>{
+    if(path===proxy){
+      assert.deepEqual(options.headers,{Range:'bytes=5-1048580'})
+      return new Response('mp4',{status:206,headers:{'content-type':'video/mp4','content-range':'bytes 5-7/8'}})
+    }
+    return Response.json({data:path.includes('/details?')?
+    {title:'Serial',subjectType:2,subjectId:'123',seasons_list:[{season:1,total_episodes:2,episodes:[1,3]}]}:
+    {format:'MP4',vid_url:url,vid_url_proxy:proxy,quality:720,hls:[{url,url_proxy:proxy,resolutions:'720'}],
+      subtitles:[{lang:'ar',url:'https://example.org/ar.srt'},{lang:'in_id',url_proxy:subtitle}]}})
+  }})
+  const {data}= (await app.inject('/cinema/api?path=episode/test-s1e1')).json()
+  const video=data.sources[0]
+  assert.match(video.url,/^\/cinema\/media\/[a-f0-9]{40}$/)
+  assert.equal(video.backup,proxy)
+  assert.equal(data.sources.length,1)
+  const response=await app.inject({url:video.url,headers:{range:'bytes=5-'}})
+  assert.equal(response.statusCode,206)
+  assert.equal(response.body,'mp4')
+  assert.equal((await app.inject({url:video.url,headers:{range:'bytes=5-2'}})).statusCode,416)
+  assert.equal(data.tracks[0].url,subtitle)
+  assert.equal(data.next_episode,'test-s1e3')
+})

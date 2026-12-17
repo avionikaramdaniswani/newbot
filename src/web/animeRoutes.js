@@ -13,7 +13,7 @@ export function registerAnime(app,request=fetch){
   function serve(path,type,body,immutable=false){
     app.get(path,async (_,reply)=>reply.type(type+'; charset=utf-8')
       .header('Cache-Control',immutable?'public, max-age=31536000, immutable':'no-store').header('Referrer-Policy','no-referrer')
-      .header('Content-Security-Policy',path==='/cinema'?policy.replace('media-src ','media-src blob: ').replace('connect-src \'self\'','connect-src \'self\' blob:'):policy)
+      .header('Content-Security-Policy',path==='/cinema'?policy.replace('media-src ','media-src blob: ').replace('connect-src \'self\'','connect-src \'self\' blob: https://indocast.site https://*.hakunaymatata.com'):policy)
       .send(body))
   }
   for(const [file,type] of [['app.js','text/javascript'],['style.css','text/css']]){

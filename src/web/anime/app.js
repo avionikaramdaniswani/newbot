@@ -336,10 +336,10 @@ function sources(a){
     if(!urls.has(url))urls.set(url,{url,backup:'/anime/media/'+id,native:true,label:item.name||'Pixel HD'})
   }
   for(const s of [...arr(a.mirrors),...arr(a.sources),{url:a.default_iframe}]){
-    const url=/^\/drama\/media\/[a-f0-9]{40}$/.test(s.url)?s.url:secure(s.url)
+    const url=/^\/(?:drama|cinema)\/media\/[a-f0-9]{40}$/.test(s.url)?s.url:secure(s.url)
     if(!url||url.startsWith('https:')&&new URL(url).hostname==='pixeldrain.com')continue
     const native=s.type==='hls'||direct(url)||[s.type,s.kind].some(t=>/^(?:video\/)?(?:mp4|webm|m4v)$/i.test(t))
-    if(native||!urls.has(url))urls.set(url,{url,native,...(s.type==='hls'?{hls:true}:{}),...(a.tracks?{tracks:a.tracks}:{}),label:[s.name||s.label||s.server||'Utama',s.quality].filter(Boolean).join(' ')})
+    if(native||!urls.has(url))urls.set(url,{url,native,...(s.backup&&secure(s.backup)?{backup:secure(s.backup)}:{}),...(s.type==='hls'?{hls:true}:{}),...(a.tracks?{tracks:a.tracks}:{}),label:[s.name||s.label||s.server||'Utama',s.quality].filter(Boolean).join(' ')})
   }
   return [...urls.values()].sort((a,b)=>Number(b.native)-Number(a.native))
 }
@@ -516,13 +516,23 @@ function play(i,backup=false){
   smartPlayer()
   const v=$('#screen video')
   if(v){
+    if(s.url.startsWith('/cinema/media/')){
+      const status=document.createElement('span')
+      status.className='cinemaLoading'
+      status.setAttribute('role','status')
+      status.textContent=backup?'Mencoba jalur cadangan…':'Memuat video '+s.label+'…'
+      v.after(status)
+      for(const event of ['loadeddata','error'])v.addEventListener(event,()=>status.remove(),{once:true})
+    }
     if(s.hls||s.tracks?.length)setupCinema(v,s)
     if(s.refreshable)dramaControls(v)
     v.stopViewing=trackViewing(v,(ms,active)=>reportViewing(ms,active?{series:episode.series,title:episode.title}:null))
-    if(backup)$('#tools small').textContent='Jalur cadangan · Posisi tersimpan otomatis'
-    if(s.backup&&!backup)setTimeout(()=>{
-      if(v===$('#screen video')&&!v.readyState&&v.networkState===2)play(i,true)
-    },10000)
+    if(backup&&$('#tools small'))$('#tools small').textContent='Jalur cadangan · Posisi tersimpan otomatis'
+    if(s.backup&&(!backup||s.tracks))setTimeout(()=>{
+      if(v!==$('#screen video')||v.readyState||v.networkState!==2)return
+      if(!backup)play(i,true)
+      else v.dispatchEvent(new Event('error'))
+    },s.tracks?30000:10000)
     v.onerror=()=>{
       if(v!==$('#screen video'))return
       if(s.refreshable){
@@ -534,7 +544,7 @@ function play(i,backup=false){
         if(s.retried&&i===0&&servers.length>1&&!servers.at(-1).retried)return play(servers.length-1)
         return refreshDrama(v,s)
       }
-      if(!backup&&s.backup&&v.error?.code!==3)return play(i,true)
+      if(!backup&&s.backup&&v.error?.code!==3&&(!s.tracks||s.url.startsWith('/cinema/')||!servers[i+1]))return play(i,true)
       const next=servers.findIndex((item,k)=>k>i&&item.native)
       if(next>=0)return play(next)
       if(!party){

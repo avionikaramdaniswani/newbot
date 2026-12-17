@@ -305,3 +305,6 @@ body:not(.inRoom) header[hidden]+main{padding-top:max(10px,env(safe-area-inset-t
 html[data-app="cinema"] .dots button{padding-inline:clamp(1px,.8vw,4px)}
 html[data-app="cinema"] .heading h2{min-width:0;overflow-wrap:anywhere}
 html[data-app="cinema"] .heading a{flex:none}
+
+html[data-app="cinema"] #screen{position:relative}
+.cinemaLoading{position:absolute;top:12px;left:12px;pointer-events:none;background:#101115e6;color:#fff;border-radius:12px;font-size:13px;padding:7px 12px}

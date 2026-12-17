@@ -1,4 +1,5 @@
-import {createHash} from 'node:crypto'
+import {createHash,randomBytes} from 'node:crypto'
+import {Readable} from 'node:stream'
 
 const base='https://indocast.site/api/filmbox/'
 const fail=(status,message)=>Object.assign(new Error(message),{status})
@@ -47,18 +48,43 @@ function details(data,slug){
   const add=(se,ep,num)=>episodes.push({slug:slug+'-s'+se+'e'+ep,num,se,ep})
   if(item.type==='Film')add(0,0,'Film')
   else{
-    const seasons=list(data.resource?.seasons||data.seasons||x.seasons)
+    const seasons=list(x.seasons_list||data.resource?.seasons||data.seasons||x.seasons)
     for(const season of seasons.length?seasons:[data.resource||data]){
       const se=Number(season.se??season.season??1)
-      const count=Number(season.maxEp??season.totalEpisodes??season.episodeCount??x.totalEpisodes??x.totalEpisode??list(season.episodes).length)
+      const count=Number(season.total_episodes??season.maxEp??season.totalEpisodes??season.episodeCount??x.totalEpisodes??x.totalEpisode??list(season.episodes).length)
       if(!Number.isInteger(se)||se<0||se>999||!Number.isInteger(count)||count<1||episodes.length+count>3000)continue
-      for(let ep=1;ep<=count;ep++)add(se,ep,seasons.length>1?'S'+se+' E'+ep:ep)
+      const numbers=list(season.episodes).map(Number).filter(n=>Number.isInteger(n)&&n>0&&n<=9999)
+      const available=numbers.length?new Set(numbers):Array.from({length:count},(_,i)=>i+1)
+      for(const ep of available)add(se,ep,seasons.length>1?'S'+se+' E'+ep:ep)
     }
   }
   return {...item,subjectId:String(x.subjectId),synopsis:x.description||x.synopsis||'',episodes}
 }
 function media(data){
   const sources=[],tracks=[],seen=new Set()
+  const proxy=url=>/^https:\/\/indocast\.site\/api\/proxy\?/.test(url)?url:''
+  if(data.vid_url||data.vid_url_proxy){
+    const variants=[...list(data.hls),{url:data.vid_url,url_proxy:data.vid_url_proxy,resolutions:data.quality}]
+    for(const variant of variants){
+      const direct=https(variant.url)
+      const url=proxy(variant.url_proxy)||(direct===data.vid_url&&proxy(data.vid_url_proxy))||direct
+      if(!url||seen.has(url)||direct&&seen.has(direct))continue
+      const quality=String(variant.resolutions||data.quality||'Otomatis')
+      const type=/m3u8/i.test(direct)||/^hls$/i.test(data.format)?'hls':'mp4'
+      sources.push({url,label:/^\d+$/.test(quality)?quality+'p':quality,type,
+        ...(direct&&url!==direct&&type==='mp4'?{backup:direct}:{})})
+      seen.add(url)
+      if(direct)seen.add(direct)
+    }
+    const sub=list(data.subtitles).find(t=>['in_id','id','id_id'].includes(t.lang||t.id))
+    const url=proxy(sub?.url_proxy)||proxy(data.sub_url_proxy)||https(sub?.url)||https(data.sub_url)
+    if(url)tracks.push({url,label:'Indonesia',id:true})
+    if(sources.length){
+      const order=['480p','360p','720p']
+      sources.sort((a,b)=>order.indexOf(a.label)-order.indexOf(b.label))
+      return {sources,tracks}
+    }
+  }
   function visit(x,sub=false){
     if(!x||typeof x!=='object')return
     const url=https(x.url||x.playUrl||x.streamUrl||x.videoUrl||x.subtitleUrl||x.file||x.src)
@@ -80,12 +106,41 @@ function media(data){
   return {sources,tracks}
 }
 export async function registerCinema(app,{db,request=fetch,key=process.env.INDOCAST_API_KEY}={}){
+  // Indocast may buffer an open-ended range. Request a bounded chunk for fast startup and seeking.
+  const tickets=new Map()
+  function playback(source){
+    if(source.type!=='mp4'||!source.url.startsWith('https://indocast.site/api/proxy?'))return source
+    const id=randomBytes(20).toString('hex')
+    if(tickets.size>=3000)tickets.delete(tickets.keys().next().value)
+    tickets.set(id,{url:source.url,until:Date.now()+4*3600000})
+    return {...source,url:'/cinema/media/'+id,backup:source.url}
+  }
+  app.get('/cinema/media/:id',async(req,reply)=>{
+    const ticket=tickets.get(req.params.id)
+    if(!ticket||ticket.until<Date.now())return reply.code(404).send()
+    if(req.headers['sec-fetch-site']==='cross-site')return reply.code(403).send()
+    const match=/^bytes=(\d{1,14})-(\d{0,14})$/.exec(req.headers.range||'bytes=0-')
+    if(!match)return reply.code(416).send()
+    const start=Number(match[1]),end=Math.min(start+1048575,Number(match[2]||Infinity))
+    if(end<start)return reply.code(416).send()
+    try{
+      const res=await request(ticket.url,{headers:{Range:'bytes='+start+'-'+end},redirect:'error',signal:AbortSignal.timeout(25000)})
+      const range=res.headers.get('content-range')||''
+      const parts=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(range)
+      if(res.status!==206||!parts||Number(parts[1])!==start||Number(parts[2])>end||!res.headers.get('content-type')?.startsWith('video/')){
+        await res.body?.cancel()
+        return reply.code(502).send()
+      }
+      return reply.code(206).type('video/mp4').header('Accept-Ranges','bytes').header('Content-Range',range)
+        .header('Content-Length',Number(parts[2])-start+1).header('Cache-Control','private, no-store').send(Readable.fromWeb(res.body))
+    }catch{return reply.code(502).send()}
+  })
   const store=db?.collection('cinema_catalog')
   if(store)await store.createIndex({expires:1},{expireAfterSeconds:0})
   const cache=new Map(),pending=new Map()
   let blockedUntil=0
   async function load(endpoint,params,normalize,ttl){
-    const id=createHash('sha256').update(JSON.stringify(['v2',endpoint,params])).digest('hex')
+    const id=createHash('sha256').update(JSON.stringify([endpoint==='details'?'v3':'v2',endpoint,params])).digest('hex')
     if(pending.has(id))return pending.get(id)
     async function run(){
       const persist=store&&endpoint!=='getplay'
@@ -147,7 +202,7 @@ export async function registerCinema(app,{db,request=fetch,key=process.env.INDOC
       if(i<0)throw fail(404,'Episode belum tersedia.')
       const {se,ep,num}=episodes[i]
       const streams=await load('getplay',{subjectId:show.subjectId,detailPath:show.slug,se,ep,lang:'in_id'},media,90000)
-      return {data:{...streams,anime:show,anime_slug:show.slug,anime_title:show.title,episode:num,
+      return {data:{...streams,sources:streams.sources.map(playback),anime:show,anime_slug:show.slug,anime_title:show.title,episode:num,
         title:show.title+(ep?' · Episode '+num:''),episode_list:episodes,prev_episode:episodes[i-1]?.slug,next_episode:episodes[i+1]?.slug}}
     }catch(err){
       const known=[400,404,429,502,503].includes(err.status)
