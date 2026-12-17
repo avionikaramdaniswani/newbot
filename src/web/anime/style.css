@@ -301,3 +301,7 @@ body:not(.inRoom) header[hidden]+main{padding-top:max(10px,env(safe-area-inset-t
 @keyframes nomiExit{from{opacity:1}to{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.nomiIntro{display:none}}
 .brand img{width:27px;height:27px;flex:none}.nomiIntro img{width:64px;height:64px}
+
+html[data-app="cinema"] .dots button{padding-inline:clamp(1px,.8vw,4px)}
+html[data-app="cinema"] .heading h2{min-width:0;overflow-wrap:anywhere}
+html[data-app="cinema"] .heading a{flex:none}

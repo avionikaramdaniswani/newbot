@@ -33,6 +33,11 @@ test('Filmbox catalog, episode navigation, subtitles, cache and daily quota',asy
     const u=new URL(url),name=u.pathname.split('/').pop()
     calls.push(name)
     let data={items:[subject]}
+    if(name==='home'){
+      const group={section_id:'123',section_title:'K-Drama',items:[subject]}
+      data={hero_banners:[{...subject,cover_url:'https://example.org/banner.webp',rating:'6.8'}],
+        content_sections:[group,group,{section_id:'9',section_title:'Promo',items:[{title:'Join'}]}]}
+    }
     if(name==='search'){
       assert.equal(init.method,'POST')
       assert.equal(JSON.parse(init.body).keyword,'Series')
@@ -48,7 +53,12 @@ test('Filmbox catalog, episode navigation, subtitles, cache and daily quota',asy
     return Response.json({data})
   }})
   const get=p=>app.inject('/cinema/api?path='+p)
-  await Promise.all([get('home'),get('all')])
+  const [home]=await Promise.all([get('home'),get('all'),get('home')])
+  const {featured,sections}=home.json().data
+  assert.equal(featured[0].poster,'https://example.org/banner.webp')
+  assert.equal(featured[0].rating,6.8)
+  assert.equal(sections.length,1)
+  assert.equal(sections[0].items.length,1)
   assert.equal((await get('search&q=Series')).json().data[0].slug,'series-test')
   assert.equal((await get('detail/series-test')).json().data.episodes.length,3)
   assert.equal((await get('episode/series-test-s1e5')).statusCode,404)
@@ -60,7 +70,7 @@ test('Filmbox catalog, episode navigation, subtitles, cache and daily quota',asy
   assert.equal((await get('all&page=2')).statusCode,429)
   assert.equal((await get('movie')).statusCode,429)
   assert.equal((await get('home')).statusCode,200)
-  assert.deepEqual(calls,['trending','search','details','getplay','trending'])
+  assert.deepEqual(calls,['home','trending','search','details','getplay','trending'])
 })
 
 test('Cinema movie search, single film playback and missing credentials',async t=>{

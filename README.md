@@ -24,7 +24,7 @@ Untuk mencoba lokal, gunakan Node.js 24, simpan konfigurasi yang sama dalam `.en
 ### NomiCinema
 
 Use `.cinema` in a group or private chat, or open `/cinema`. Set `INDOCAST_API_KEY` on the server for Filmbox.
-Nomi ID is shared across all three apps. Trending and search results are cached for six hours and details for a day in MongoDB. Previously loaded data may be served for seven days on provider failure. Video links stay in memory for 90 seconds. Playback requires an accessible HTTPS source, with CORS support for HLS and subtitle requests.
+Nomi ID is shared across all three apps. Home is cached for one hour. Trending and search results are cached for six hours and details for a day in MongoDB. Previously loaded data may be served for seven days on provider failure. Video links stay in memory for 90 seconds. Playback requires an accessible HTTPS source, with CORS support for HLS and subtitle requests.
 
 ### NomiDrama
 

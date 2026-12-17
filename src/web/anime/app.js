@@ -131,7 +131,7 @@ async function api(path,{q='',page=1}={}){
 }
 function hero(items){
   return `<div class="hero">${items.map((a,i)=>`<a href="${routeOf(a)}" class="slide">
-    ${img(a.banner||cover(a),true).replace('<img ','<img class="wash" ')}${img(a.banner||cover(a),i>0)}<div><span class="eyebrow">PILIHAN HARI INI　 /　0${i+1}</span>
+    ${img(a.banner||cover(a),true).replace('<img ','<img class="wash" ')}${img(a.banner||cover(a),i>0)}<div><span class="eyebrow">PILIHAN HARI INI　 /　${String(i+1).padStart(2,'0')}</span>
     <h1>${esc(title(a))}</h1><p>${info(a)}</p><span class="primary">${icon('play')} Lihat detail</span></div></a>`).join('')}</div>
     <div class="dots">${items.map((_,i)=>`<button data-slide="${i}" aria-label="Pilihan ${i+1}"></button>`).join('')}</div>`
 }
@@ -175,10 +175,12 @@ async function home(){
   const signal=controller.signal
   if(cinema){
     const {data}=await api('home')
-    const picks=clean(data)
-    return (picks.length?hero(picks.slice(0,5)):'')+shortcuts()+joinPanel()+
-      shelf('Lanjut nonton',library.recent,link('library',{tab:'recent'}))+
-      (picks.length?shelf('Sedang populer',picks,'#explore'):'<p class="empty">Katalog kosong. Coba cari judul.</p>')
+    const picks=clean(data.featured)
+    const rows=arr(data.sections).map(g=>shelf(esc(g.name),g.items,link('explore',{section:g.id}))).filter(Boolean)
+    const recent=arr(library.recent).filter(a=>!arr(library.progress).some(p=>p.id===a.resume&&p.done&&!p.at))
+    return (picks.length?hero(picks):'')+shortcuts()+
+      shelf('Lanjut nonton',recent,link('library',{tab:'recent'}))+
+      (rows.shift()||'')+joinPanel()+rows.join('')
   }
   if(drama){
     const {data}=await api('home').catch(error=>{if(signal.aborted||error.retryIn)throw error;return api('all')})
@@ -212,6 +214,11 @@ function animeHome(data){
 }
 const chips=(options,current,href)=>`<div class="chips">${Object.entries(options).map(([key,label])=>`<a href="${href(key)}" ${key===current?'aria-current="true"':''}>${esc(label)}</a>`).join('')}</div>`
 async function explore(p){
+  if(cinema&&p.has('section')){
+    const {data}=await api('home')
+    const group=data.sections.find(g=>g.id===p.get('section'))
+    return back+(group?'<h1>'+esc(group.name)+'</h1>'+cards(group.items,true):'<p class="empty">Kategori sudah berubah.</p>')
+  }
   const q=(p.get('q')||'').trim().slice(0,100)
   const cat=Object.hasOwn(categories,p.get('cat'))?p.get('cat'):drama||cinema?'all':'terbaru'
   const page=Math.min(9999,Math.max(1,parseInt(p.get('page'))||1))

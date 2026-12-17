@@ -7,9 +7,26 @@ const list=x=>Array.isArray(x)?x:[]
 const https=x=>typeof x==='string'&&/^https:\/\//i.test(x)?x:''
 function card(x){
   if(!x?.title||!pathPattern.test(x.detailPath||'')||x.isAdult===true||x.adult===true)return
-  return {slug:x.detailPath,title:String(x.title),poster:https(x.cover?.url||x.cover||x.poster),
+  return {slug:x.detailPath,title:String(x.title),poster:https(x.cover_url||x.cover?.url||x.cover||x.poster),
     year:String(x.releaseDate||'').slice(0,4),type:Number(x.subjectType)===1?'Film':'Serial',
-    rating:Number(x.imdbRatingValue)||0,genres:String(x.genre||'').split(',').map(s=>s.trim()).filter(Boolean)}
+    rating:Number(x.rating||x.imdbRatingValue)||0,genres:String(x.genre||'').split(',').map(s=>s.trim()).filter(Boolean)}
+}
+function landing(data){
+  const groups=new Map()
+  for(const row of list(data.content_sections)){
+    const id=String(row?.section_id||'')
+    if(!pathPattern.test(id)||!row.section_title)continue
+    const group=groups.get(id)||{id,name:String(row.section_title),items:new Map()}
+    for(const x of list(row.items)){
+      const item=card(x)
+      if(item&&!x.is_live_sport)group.items.set(item.slug,item)
+    }
+    if(group.items.size)groups.set(id,group)
+  }
+  const sections=Array.from(groups.values(),g=>({...g,items:[...g.items.values()]}))
+  const featured=catalog(list(data.hero_banners))
+  if(!featured.length&&!sections.length)throw fail(502,'Beranda Filmbox belum tersedia.')
+  return {data:{featured,sections}}
 }
 function catalog(data){
   const found=new Map()
@@ -33,7 +50,7 @@ function details(data,slug){
     const seasons=list(data.resource?.seasons||data.seasons||x.seasons)
     for(const season of seasons.length?seasons:[data.resource||data]){
       const se=Number(season.se??season.season??1)
-      const count=Number(season.maxEp??season.totalEpisodes??season.episodeCount??x.totalEpisodes??list(season.episodes).length)
+      const count=Number(season.maxEp??season.totalEpisodes??season.episodeCount??x.totalEpisodes??x.totalEpisode??list(season.episodes).length)
       if(!Number.isInteger(se)||se<0||se>999||!Number.isInteger(count)||count<1||episodes.length+count>3000)continue
       for(let ep=1;ep<=count;ep++)add(se,ep,seasons.length>1?'S'+se+' E'+ep:ep)
     }
@@ -68,7 +85,7 @@ export async function registerCinema(app,{db,request=fetch,key=process.env.INDOC
   const cache=new Map(),pending=new Map()
   let blockedUntil=0
   async function load(endpoint,params,normalize,ttl){
-    const id=createHash('sha256').update(JSON.stringify([endpoint,params])).digest('hex')
+    const id=createHash('sha256').update(JSON.stringify(['v2',endpoint,params])).digest('hex')
     if(pending.has(id))return pending.get(id)
     async function run(){
       const persist=store&&endpoint!=='getplay'
@@ -78,9 +95,9 @@ export async function registerCinema(app,{db,request=fetch,key=process.env.INDOC
         if(!key?.trim())throw fail(503,'Kunci Indocast belum diatur di server.')
         if(Date.now()<blockedUntil)throw fail(429,'Kuota Filmbox habis. Coba lagi nanti.')
         const search=endpoint==='search'
-        const url=base+endpoint+(search?'':'?'+new URLSearchParams(params))
-        const res=await request(url,{redirect:'error',signal:AbortSignal.timeout(9500),
-          headers:{'x-api-key':key.trim(),'Content-Type':'application/json'},
+        const url=base+endpoint+(search||!Object.keys(params).length?'':'?'+new URLSearchParams(params))
+        const res=await request(url,{redirect:'error',signal:AbortSignal.timeout(endpoint==='home'?18000:9500),
+          headers:{'x-api-key':key.trim(),'Content-Type':'application/json',Accept:'application/json'},
           ...(search?{method:'POST',body:JSON.stringify(params)}:{})})
         if(res.status===429){
           blockedUntil=Date.now()+Math.min(3600,Number(res.headers.get('retry-after'))||300)*1000
@@ -110,7 +127,8 @@ export async function registerCinema(app,{db,request=fetch,key=process.env.INDOC
     try{
       if(typeof path!=='string'||typeof page!=='string'||!(/^[1-9]\d{0,2}$/).test(page)||typeof q!=='string'||q.length>100)throw fail(400,'Permintaan tidak valid.')
       if(path==='genres')return {data:[]}
-      if(['home','all','movie','search','search-movie'].includes(path)){
+      if(path==='home')return await load('home',{},landing,3600000)
+      if(['all','movie','search','search-movie'].includes(path)){
         const search=path.startsWith('search')
         if(search&&!q.trim())throw fail(400,'Masukkan judul.')
         const endpoint=search?'search':path==='movie'?'movie/trending':'trending'
