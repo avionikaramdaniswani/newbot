@@ -213,3 +213,44 @@ test('Missing APIShort credentials never reactivate DramaBox',async t=>{
   assert.equal((await app.inject('/drama/api?path=episode/123-4')).statusCode,410)
   assert.equal(calls,0)
 })
+
+test('SeaDrama group visitors rank anonymously per device and cannot access account data',async t=>{
+  const {registerAnimeSocial}=await import('../src/web/animeSocial.js')
+  const app=Fastify()
+  t.after(()=>app.close())
+  let player
+  const table={
+    async createIndex(){},
+    async findOneAndUpdate({_id}){
+      player=_id
+      return {watchMs:1500}
+    },
+    find(){return {sort(){return this},limit(){return this},async toArray(){return [{_id:player,watchMs:1500}]}}}
+  }
+  await registerAnimeSocial(app,{collection:()=>table},'drama')
+  const post=(path,key,payload={})=>app.inject({method:'POST',url:'/drama/'+path,headers:{'x-drama-viewer':key},payload})
+  const one='a'.repeat(64),two='b'.repeat(64)
+  assert.equal((await post('time','invalid',{ms:1500})).statusCode,401)
+  assert.equal((await post('time',one,{ms:1500})).statusCode,200)
+  assert.match(player,/^guest:[a-f0-9]{64}$/)
+  assert.ok(!player.includes(one))
+  assert.deepEqual((await post('leaderboard',one)).json(),[{name:'Penonton tamu',seconds:1,mine:true}])
+  assert.equal((await post('leaderboard',two)).json()[0].mine,false)
+  assert.equal((await post('profile',one)).statusCode,401)
+})
+
+test('Group player sends only new viewing time and no private title or local history',async()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const calls=[],library={guestWatchMs:900000}
+  const run=vm.runInNewContext(code.slice(code.indexOf('let accountWatchMs'),code.indexOf('function trackViewing'))+
+    '\nasync ms=>{reportViewing(ms,{series:"ml-123",title:"Hidden"});await timeSync}',{
+    library,guestViewer:'a'.repeat(64),auth:'',save(){},post:async(path,body)=>{
+      calls.push([path,body.ms,body.viewing])
+      return {watchMs:body.ms}
+    }
+  })
+  await run(0)
+  await run(1500)
+  assert.deepEqual(calls,[['time',0,null],['time',1500,null]])
+  assert.equal(library.guestWatchMs,901500)
+})

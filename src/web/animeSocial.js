@@ -23,27 +23,35 @@ export async function registerAnimeSocial(app,db,scope='anime'){
     return token&&sessions.findOne({_id:hash(token),expires:{$gt:new Date()}})
   }
   await registerCommunity(app,db,session,scope)
+  // A device can report viewing time, but never access a WhatsApp profile.
+  async function rankingViewer(req){
+    if(req.headers.authorization)return session(req)
+    const device=req.headers['x-drama-viewer']
+    if(scope==='drama'&&typeof device==='string'&&/^[a-f0-9]{64}$/.test(device)){
+      return {player:'guest:'+hash(device),guest:true}
+    }
+  }
   app.post('/'+scope+'/leaderboard',{bodyLimit:256},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
-    const viewer=await session(req)
+    const viewer=await rankingViewer(req)
     const rows=await profiles.find({watchMs:{$gte:1000}},
       {projection:{watchMs:1,publicId:1,discover:1,'look.name':1,'data.name':1}})
       .sort({watchMs:-1,_id:1}).limit(50).toArray()
     return rows.map(row=>({
-      name:row.publicId?short(row.look?.name||row.data?.name,20)||'Penonton':'Penonton privat',
+      name:String(row._id).startsWith('guest:')?'Penonton tamu':row.publicId?short(row.look?.name||row.data?.name,20)||'Penonton':'Penonton privat',
       seconds:Math.floor(row.watchMs/1000),mine:row._id===viewer?.player,profile:row.discover?row.publicId:undefined
     }))
   })
   app.post('/'+scope+'/time',{bodyLimit:2048},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
-    const user=await session(req)
+    const user=await rankingViewer(req)
     if(!user)return reply.code(401).send({})
     const ms=req.body?.ms
     if(!Number.isInteger(ms)||ms<0||ms>15000)return reply.code(400).send({})
     // Concurrent players share one wall-clock budget per account.
     const now=Date.now()
     const viewing=req.body.viewing
-    const activity=titleAllowed(viewing?.series)&&short(viewing.title,100)?
+    const activity=!user.guest&&titleAllowed(viewing?.series)&&short(viewing.title,100)?
       {series:viewing.series,title:short(viewing.title,100),at:now}:null
     const elapsed={$max:[0,{$subtract:[now,{$ifNull:['$watchAt',now]}]}]}
     const result=await profiles.findOneAndUpdate({_id:user.player},[{$set:{

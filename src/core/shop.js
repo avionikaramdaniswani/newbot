@@ -28,7 +28,7 @@ export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama }
       if (!active()) return
       const url = link.href
       const caption = '*'+appName+'*\n'+(link.hash?'Profil tersinkron. Tautan pribadi berlaku 24 jam, jangan dibagikan.':
-        `Cari ${drama?'drama pendek':'anime'} dan nonton bareng. Untuk sinkron profil, kirim ${command} lewat chat pribadi.`)
+        (drama?'Peringkat tamu anonim per perangkat.':'Cari anime dan nonton bareng.')+` Untuk sinkron profil, kirim ${command} lewat chat pribadi.`)
       try {
         await send({text:caption, nativeFlow:[
           {text:'Buka '+appName,url,useWebview:true}

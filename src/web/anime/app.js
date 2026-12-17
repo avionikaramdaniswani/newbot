@@ -181,15 +181,22 @@ function durationLabel(seconds){
 async function leaderboard(){
   await timeSync
   const rows=await post('leaderboard',{})
+  const mine=rows.findIndex(r=>r.mine)
+  const deviceMode=!auth&&typeof guestViewer==='string'&&guestViewer
+  const status=timeError?'Waktu belum tersinkron. Coba putar lagi setelah koneksi pulih.':
+    mine>=0?'Peringkatmu #'+(mine+1)+' · '+durationLabel(rows[mine].seconds):
+    deviceMode?'Tamu · Waktu baru dihitung per perangkat.':
+    !auth?'Mode tamu · Buka .'+subject+' dari chat pribadi untuk masuk peringkat.':
+    accountWatchMs<1000?'Akun terhubung · Belum ada 1 detik tercatat di server.':'Di luar 50 besar · '+watchLabel()
   return `${back}<section class="ranking"><div class="rankTitle">${icon('trophy')}
     <div><small>GLOBAL · SEPANJANG WAKTU</small><h1>Leaderboard</h1></div></div>
     <p>Top 50 · Minimal 1 detik aktif di pemutar internal.</p>
-    <div class="rankNote">${!auth?'Mode tamu · Buka .'+subject+' dari chat pribadi untuk masuk peringkat.':timeError?'Waktu belum tersinkron. Buka ulang .'+subject+' dari chat pribadi.':accountWatchMs<1000?'Akun terhubung · Belum ada 1 detik tercatat di server.':'Akun terhubung · '+watchLabel()}<button data-retry>Perbarui</button></div>
+    <div class="rankNote">${status}<button data-retry>Perbarui</button></div>
     <ol>${rows.map((r,i)=>`<li class="${r.mine?'mine':''}"><b>${i+1}</b>
     <div><strong>${profileLink(r.profile,r.name)}${r.mine?' · Kamu':''}</strong><small>Lv. ${levelOf(Math.floor(r.seconds/60))} · ${durationLabel(r.seconds)}</small></div>
     ${i<3?icon('trophy'):''}</li>`).join('')}</ol>
     ${rows.length?'':'<p class="empty">Belum ada waktu tonton tercatat.</p>'}
-    <p class="hint">Nama disamarkan untuk profil privat. Pemutar eksternal tidak dihitung.</p></section>`
+    <p class="hint">${deviceMode?'Peringkat tamu terpisah dari akun WhatsApp. Waktu lokal sebelum pembaruan tidak masuk peringkat.':'Nama disamarkan untuk profil privat. Pemutar eksternal tidak dihitung.'}</p></section>`
 }
 async function schedule(p){
   if(drama){
@@ -317,12 +324,13 @@ function reportViewing(ms,viewing){
       library.guestWatchMs=(Number(library.guestWatchMs)||0)+ms
       save()
     }
-    return
+    if(typeof guestViewer!=='string'||!guestViewer)return
   }
-  const send=()=>post('time',{ms,viewing:shareActivity?viewing:null})
+  const send=()=>post('time',{ms,viewing:auth&&shareActivity?viewing:null})
   timeSync=timeSync.then(send,send).then(({watchMs})=>{
     if(!Number.isFinite(watchMs))return
     timeError=false
+    if(!auth)return
     accountWatchMs=Math.max(accountWatchMs,watchMs)
     const counter=$('#watchTime')
     if(counter)counter.textContent=watchLabel()
@@ -458,12 +466,24 @@ let auth='',publicId='',version=0,syncing=false,dirty=false,broken=false,episode
 const clock=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`
 const device=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
 let deviceKey=device
+let guestViewer=''
+if(drama){
+  guestViewer=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
+  try{
+    const saved=localStorage.getItem('sea-drama-viewer')
+    if(/^[a-f0-9]{64}$/.test(saved))guestViewer=saved
+    else localStorage.setItem('sea-drama-viewer',guestViewer)
+  }catch{}
+}
 try{
   deviceKey=sessionStorage.getItem(subject+'-device')||device
   sessionStorage.setItem(subject+'-device',deviceKey)
 }catch{}
 async function post(path,body){
-  const r=await fetch(root+'/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(auth&&path!=='party'?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body),keepalive:path==='time'||(path==='profile'&&document.hidden&&new Blob([JSON.stringify(body)]).size<60000),signal:AbortSignal.timeout(10000)})
+  const headers={'Content-Type':'application/json'}
+  if(auth&&path!=='party')headers.Authorization='Bearer '+auth
+  else if(!auth&&guestViewer&&['time','leaderboard'].includes(path))headers['X-Drama-Viewer']=guestViewer
+  const r=await fetch(root+'/'+path,{method:'POST',headers,body:JSON.stringify(body),keepalive:path==='time'||(path==='profile'&&document.hidden&&new Blob([JSON.stringify(body)]).size<60000),signal:AbortSignal.timeout(10000)})
   if(!r.ok)throw Error(String(r.status))
   return r.json()
 }
@@ -668,7 +688,7 @@ function profile(){
   }
   const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>esc(x[0]))
   return `<section class="socialProfile">${portrait(appearance(),true)}
-    <small>${auth&&!broken?'WhatsApp terhubung':broken?'Sinkronisasi terhenti':'Profil perangkat · Buka .'+subject+' dari chat pribadi untuk bergabung.'}</small>
+    <small>${auth&&!broken?'WhatsApp terhubung':broken?'Sinkronisasi terhenti':drama?'Profil perangkat · Peringkat tamu anonim':'Profil perangkat · Buka .'+subject+' dari chat pribadi untuk bergabung.'}</small>
     <div class="socialCounts"><span><b>${done}</b>Episode</span><span><b id="followers">—</b>Pengikut</span><a href="#friends"><b id="following">—</b>Mengikuti</a></div>
     ${levelBox(Math.floor((auth?accountWatchMs:library.guestWatchMs||0)/60000))}
     <div class="timeRow">Waktu tonton aktif <strong id="watchTime">${watchLabel()}</strong></div>
