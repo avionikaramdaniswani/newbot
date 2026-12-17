@@ -47,7 +47,9 @@ const showId=a=>slug(a.anime_slug||a.slug)
 const title=a=>a.anime_title||a.title||'Tanpa judul'
 const cover=a=>a.poster||a.image||a.cover
 const info=a=>[a.anime_type||a.type,a.year,a.rating>0?'★ '+a.rating:'',a.anime_status||a.status].filter(Boolean).map(esc).join('  ·  ')
-const clean=items=>arr(items).filter(a=>a&&showId(a)&&!a.uncensored&&!arr(a.genres).some(g=>/^(hentai|adult|erotica)$/i.test(g.name||g)))
+const activeTitle=a=>!drama||/^ml-\d+$/.test(showId(a))
+const activeProgress=p=>!drama||/^ml-\d+-\d+$/.test(p?.id)
+const clean=items=>arr(items).filter(a=>a&&showId(a)&&activeTitle(a)&&!a.uncensored&&!arr(a.genres).some(g=>/^(hentai|adult|erotica)$/i.test(g.name||g)))
 const routeOf=a=>link('detail',{id:showId(a)})
 function playbackBadge(id){
   const p=id&&library.progress?.find(x=>x.id===id)
@@ -72,6 +74,23 @@ let library={saved:[],recent:[]}
 try{
   const old=JSON.parse(localStorage.getItem(storageKey))
   if(old) library={...old,saved:arr(old.saved),recent:arr(old.recent)}
+  if(drama&&old){
+    for(const field of ['saved','recent','liked']){
+      if(Array.isArray(library[field]))library[field]=library[field].filter(item=>!/^[0-9]{1,20}$/.test(item?.slug))
+    }
+    library.progress=arr(library.progress).filter(p=>!/^[0-9]{1,20}-[0-9]{1,20}$/.test(p?.id))
+    if(JSON.stringify(old)!==JSON.stringify(library))localStorage.setItem(storageKey,JSON.stringify(library))
+  }
+  if(drama){
+    for(let i=localStorage.length-1;i>=0;i--){
+      const key=localStorage.key(i)
+      if(!key?.startsWith('sea-drama-resume-'))continue
+      try{
+        const checkpoint=JSON.parse(localStorage.getItem(key))
+        if(/^[0-9]{1,20}-[0-9]{1,20}$/.test(checkpoint?.record?.id))localStorage.removeItem(key)
+      }catch{}
+    }
+  }
 }catch{}
 let timer
 function toast(text){
@@ -226,7 +245,6 @@ async function detail(id){
     ${a.synopsis?`<p class="synopsis">${esc(a.synopsis)}</p><button data-more>Baca selengkapnya</button>`:''}
     ${recent?`<p class="lastEpisode">Terakhir dibuka · Episode ${esc(recent.episode||'—')}${progress?.at?' · '+clock(progress.at):progress?.done?' · Selesai':''}</p>`:''}
     ${episodes(a.episodes,recent?.resume)}
-    ${drama&&secure(a.official)?`<a class="official" href="${esc(secure(a.official))}" target="_blank" rel="noopener noreferrer">Lihat di DramaBox ↗</a>`:''}
     ${drama?shelf('Drama serupa',a.related,'#explore'):''}`
 }
 const direct=url=>/\.(mp4|webm|m4v)(?:[?#]|$)/i.test(url)
@@ -427,11 +445,12 @@ function play(i,backup=false){
 }
 function collection(p){
   const key=['recent','liked'].includes(p.get('tab'))?p.get('tab'):'saved'
+  const visible=clean(library[key])
   const empty={saved:'Tekan Koleksi di halaman '+subject+' untuk menyimpan judul.',liked:'Belum ada '+subject+' yang kamu sukai.',recent:'Episode yang kamu buka akan muncul di sini.'}
   return '<h1>Koleksi</h1>'+chips({saved:'Disimpan',liked:'Disukai',recent:'Riwayat'},key,tab=>link('library',{tab}))+
-    (arr(library[key]).length?cards(library[key],true):`<p class="empty">${empty[key]}</p>`)+
+    (visible.length?cards(visible,true):`<p class="empty">${empty[key]}</p>`)+
     (auth?'':'<p class="hint">Tersimpan di perangkat ini.</p>')+
-    (key==='recent'&&library.recent.length?'<button data-clear>Hapus riwayat</button>':'')
+    (key==='recent'&&visible.length?'<button data-clear>Hapus riwayat</button>':'')
 }
 $('form button').innerHTML=icon('search')
 
@@ -453,7 +472,7 @@ function restoreCheckpoint(){
   if(!resumeKey)return
   try{
     const {record,recent}=JSON.parse(localStorage.getItem(resumeKey)||'{}')
-    if(!record||!slug(record.id)||!Number.isFinite(record.at))return
+    if(!record||!activeProgress(record)||!slug(record.id)||!Number.isFinite(record.at))return
     const previous=library.progress.find(p=>p.id===record.id)
     if(!(record.updated>(previous?.updated||0)))return
     library.progress=[record,...library.progress.filter(p=>p.id!==record.id)].slice(0,600)
@@ -531,7 +550,7 @@ async function shareText(text){
   }catch(e){if(e.name!=='AbortError')prompt('Salin untuk dibagikan',text)}
 }
 function monthly(month){
-  const rows=library.progress.filter(p=>p.done&&p.month===month)
+  const rows=library.progress.filter(activeProgress).filter(p=>p.done&&p.month===month)
   function favorite(values){
     const counts=new Map()
     for(const value of values.filter(Boolean))counts.set(value,(counts.get(value)||0)+1)
@@ -544,7 +563,7 @@ function monthly(month){
 }
 function wrappedCard(selected){
   const now=new Date(Date.now()+7*3600000).toISOString().slice(0,7)
-  const months=[...new Set([now,...library.progress.map(p=>p.month).filter(m=>/^\d{4}-(0[1-9]|1[012])$/.test(m))])].sort().reverse()
+  const months=[...new Set([now,...library.progress.filter(activeProgress).map(p=>p.month).filter(m=>/^\d{4}-(0[1-9]|1[012])$/.test(m))])].sort().reverse()
   const month=months.includes(selected)?selected:now
   const {count,show,genre,date}=monthly(month)
   return `<section class="wrapped"><div class="heading"><strong>${brand} Wrapped</strong>
@@ -643,7 +662,7 @@ function editProfile(){
 function profile(){
   const counts=new Map()
   let done=0
-  for(const p of library.progress){
+  for(const p of library.progress.filter(activeProgress)){
     if(p.done)done++
     for(const genre of arr(p.genres))counts.set(genre,(counts.get(genre)||0)+1)
   }
@@ -939,6 +958,10 @@ async function render(){
   const [route,query]=location.hash.slice(1).split('?')
   const p=new URLSearchParams(query)
   let id=slug(p.get('id'))
+  if(drama&&['detail','watch'].includes(route)&&/^\d+(-\d+)?$/.test(id)){
+    location.replace('#home')
+    return
+  }
   const room=route==='party'&&/^[A-Z0-9]{4}$/.test(p.get('room'))?p.get('room'):''
   document.body.classList.toggle('inRoom',!!room)
   $('header').hidden=!!route&&!Object.hasOwn(menu,route)
@@ -1045,8 +1068,8 @@ main.onclick=e=>{
   if('retry'in d)render()
   if('clear'in d){
     if(b.textContent==='Hapus riwayat'){b.textContent='Hapus riwayat dan rekap? Waktu tonton tetap tersimpan. Ketuk lagi';return}
-    library.recent=[]
-    library.progress=[]
+    library.recent=library.recent.filter(a=>!activeTitle(a))
+    library.progress=library.progress.filter(p=>!activeProgress(p))
     if(resumeKey)try{localStorage.removeItem(resumeKey)}catch{}
     save()
     render()

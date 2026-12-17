@@ -1,3 +1,4 @@
+import {cleanDramaData} from './dramaCleanup.js'
 import {createHash,randomBytes,randomInt} from 'node:crypto'
 import {registerCommunity} from './animeCommunity.js'
 
@@ -10,6 +11,8 @@ function validPhoto(value,max){
 }
 
 export async function registerAnimeSocial(app,db,scope='anime'){
+  const titleAllowed=id=>validId(id)&&(scope!=='drama'||/^ml-\d+$/.test(id))
+  const episodeAllowed=id=>validId(id)&&(scope!=='drama'||/^ml-\d+-\d+$/.test(id))
   const sessions=db.collection(scope+'_sessions')
   const profiles=db.collection(scope+'_profiles')
   const rooms=db.collection(scope+'_rooms')
@@ -40,7 +43,7 @@ export async function registerAnimeSocial(app,db,scope='anime'){
     // Concurrent players share one wall-clock budget per account.
     const now=Date.now()
     const viewing=req.body.viewing
-    const activity=validId(viewing?.series)&&short(viewing.title,100)?
+    const activity=titleAllowed(viewing?.series)&&short(viewing.title,100)?
       {series:viewing.series,title:short(viewing.title,100),at:now}:null
     const elapsed={$max:[0,{$subtract:[now,{$ifNull:['$watchAt',now]}]}]}
     const result=await profiles.findOneAndUpdate({_id:user.player},[{$set:{
@@ -57,11 +60,11 @@ export async function registerAnimeSocial(app,db,scope='anime'){
     const profile=/^[a-f0-9]{32}$/.test(id)&&await profiles.findOne({publicId:id})
     if(!profile)return reply.code(404).send({})
     const data=profile.data||{}
-    const saved=(data.saved||[]).filter(item=>validId(item?.slug))
+    const saved=(data.saved||[]).filter(item=>titleAllowed(item?.slug))
       .map(item=>({slug:item.slug,title:short(item.title,120)}))
     return {name:profile.look?.name||short(data.name,20)||'Penonton',look:profile.look,saved,
       xp:profile.watchMs?Math.floor(profile.watchMs/60000):undefined,
-      done:(data.progress||[]).filter(p=>p?.done===true).length}
+      done:(data.progress||[]).filter(p=>p?.done===true&&(scope!=='drama'||episodeAllowed(p.id))).length}
   })
   for(const table of [sessions,rooms]) await table.createIndex({expires:1},{expireAfterSeconds:0})
 
@@ -97,6 +100,7 @@ export async function registerAnimeSocial(app,db,scope='anime'){
     if(!Number.isSafeInteger(version)||version<0||!Array.isArray(data.saved)||!Array.isArray(data.recent)||
       !Array.isArray(data.progress)||data.progress.length>600||data.saved.length>150||data.recent.length>150)
       return reply.code(400).send({})
+    if(scope==='drama')cleanDramaData(data)
     try{
       const r=await profiles.updateOne({_id,version},{$set:{data},$inc:{version:1}},{upsert:version===0})
       if(r.matchedCount||r.upsertedCount)return {version:version+1}
@@ -109,7 +113,7 @@ export async function registerAnimeSocial(app,db,scope='anime'){
     const now=Date.now()
     const list=await rooms.find({listed:true,updated:{$gt:now-20000},expires:{$gt:new Date(now)}},
       {projection:{members:1,title:1,episode:1,host:1}}).sort({updated:-1}).limit(40).toArray()
-    return list.filter(r=>r.members[r.host]?.seen>now-20000).map(r=>({
+    return list.filter(r=>episodeAllowed(r.episode)&&r.members[r.host]?.seen>now-20000).map(r=>({
       room:r._id,title:r.title||r.episode,host:r.members[r.host].name,
       count:Object.values(r.members).filter(m=>m.seen>now-20000).length
     }))
@@ -121,7 +125,7 @@ export async function registerAnimeSocial(app,db,scope='anime'){
     if(typeof device!=='string'||!/^[a-f0-9]{48}$/.test(device))return bad()
     const now=Date.now()
     if(action==='create'){
-      if(!validId(episode))return bad()
+      if(!episodeAllowed(episode))return bad()
       for(let attempt=0;attempt<5;attempt++){
         const _id=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')
         try{
@@ -148,7 +152,7 @@ export async function registerAnimeSocial(app,db,scope='anime'){
     const fields={}
     const update={$set:fields}
     if(action==='sync'){
-      if(!validId(episode)||!(position===null||Number.isFinite(position)&&position>=0&&position<86400))return bad()
+      if(!episodeAllowed(episode)||!(position===null||Number.isFinite(position)&&position>=0&&position<86400))return bad()
       filter.host=user
       fields[member+'.seen']=now
       fields[member+'.name']=nick

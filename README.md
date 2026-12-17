@@ -29,8 +29,8 @@ With explicit provider approval, set optional `APISHORT_API_KEY_2` and
 `APISHORT_API_KEY_3` for a maximum of three distinct keys. Only HTTP 429
 triggers fallback. Each process skips limited keys until Retry-After or,
 if unspecified, midnight UTC (07:00 WIB). Restarting clears that state.
-Without the key the catalog uses DramaBox. Existing numeric DramaBox bookmarks
-remain available. Melolo titles use a separate `ml-` prefix. Topic filters use
+SeaDrama only serves Melolo. Legacy DramaBox entries are removed on server startup and browser load. Numeric
+bookmarks are retired. Melolo titles use the `ml-` prefix. Topic filters use
 Indonesian keyword searches.
 
 Run one web process or enable sticky sessions. Temporary media tickets and a

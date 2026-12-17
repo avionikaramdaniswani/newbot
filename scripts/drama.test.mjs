@@ -24,33 +24,38 @@ test('Drama catalog, detail and player stop at locked episodes',async t=>{
   let streams=0
   const book={id:'123',title:'Kisah Baru',episodes:3}
   registerDrama(app,async url=>{
-    assert.equal(url.searchParams.get('locale'),'in')
-    if(url.pathname.endsWith('/home'))return Response.json({success:true,featured:[book],sections:[{items:[book]}]})
-    if(url.pathname.endsWith('/stream')){
+    if(url.pathname.endsWith('/home'))return Response.json({code:0,data:[book]})
+    if(url.pathname.endsWith('/video')){
       streams++
-      return Response.json({success:true,bookId:'123',chapterId:url.searchParams.get('chapter'),video_url:'https://cdn.dramaboxdb.com/v.mp4'})
+      return Response.json({code:200,locked:false,episodeNumber:Number(url.searchParams.get('ep')),videoUrl:'https://v1.melolostatic.com/v.mp4'})
     }
-    return Response.json({success:true,book,episodes:[0,1,2].map(index=>({id:String(index+4),index,unlock:index<2,price:0}))})
-  },'')
+    return Response.json({code:0,...book,videos:[1,2,3].map(episode=>({episode,locked:episode===3}))})
+  },'test-only')
   assert.match((await app.inject('/drama')).body,/data-app="drama"/)
   assert.doesNotMatch((await app.inject('/anime')).body,/SeaDrama/)
-  const get=path=>app.inject('/drama/api?path=episode/123-'+path)
-  assert.equal((await get(6)).statusCode,403)
+  const get=path=>app.inject('/drama/api?path=episode/ml-123-'+path)
+  assert.equal((await get(3)).statusCode,403)
   assert.equal(streams,0)
-  assert.equal((await get(4)).json().data.next_episode,'123-5')
-  assert.equal((await get(5)).json().data.next_episode,null)
+  assert.equal((await get(1)).json().data.next_episode,'ml-123-2')
+  assert.equal((await get(2)).json().data.next_episode,null)
   const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
   const ui=vm.runInNewContext(code.split("$('form button').innerHTML")[0]+code.slice(code.indexOf("function partyBox"),code.indexOf("function drawParty"))+
-    '\nlibrary.progress=[];controller=new AbortController();({home,detail,watch})',{
+    '\nlibrary.progress=[];controller=new AbortController();({home,detail,watch,collection,library})',{
     URL,URLSearchParams,AbortController,location:{hostname:'example.org'},
     document:{documentElement:{dataset:{app:'drama'}},querySelector:()=>({addEventListener(){}})},
     fetch:async path=>{const res=await app.inject(path);return {ok:res.statusCode===200,json:async()=>res.json()}},
     party:null,episode:null,auth:'',localStorage:{setItem(){}}
   })
+  ui.library.recent=[{slug:'123',title:'Arsip Lama',resume:'123-5'}]
+  assert.doesNotMatch(await ui.home(),/Arsip Lama/)
+  assert.doesNotMatch(ui.collection(new URLSearchParams('tab=recent')),/Arsip Lama|Hapus riwayat/)
+  assert.equal(ui.library.recent.length,1)
   assert.match(await ui.home(),/Kisah Baru/)
-  assert.match(await ui.detail('123'),/1 terkunci/)
-  assert.match(await ui.watch('123-5'),/id="screen"/)
-  assert.equal(streams,3)
+  assert.match(await ui.detail('ml-123'),/1 terkunci/)
+  assert.match(await ui.watch('ml-123-2'),/id="screen"/)
+  assert.match(ui.collection(new URLSearchParams('tab=recent')),/Kisah Baru/)
+  assert.doesNotMatch(ui.collection(new URLSearchParams('tab=recent')),/Arsip Lama/)
+  assert.equal(streams,2)
 })
 
 test('Melolo isolates numeric bookmarks, preserves long IDs and restricts playback',async t=>{
@@ -60,10 +65,7 @@ test('Melolo isolates numeric bookmarks, preserves long IDs and restricts playba
   const calls=[]
   registerDrama(app,async(url,opts)=>{
     calls.push(url.href)
-    if(url.hostname!=='apishort.com'){
-      assert.equal(opts.headers['X-API-Key'],undefined)
-      return Response.json({success:true,book:{id:'123',title:'Arsip'},episodes:[]})
-    }
+    assert.equal(url.hostname,'apishort.com')
     assert.equal(opts.headers['X-API-Key'],'test-only')
     assert.equal(opts.redirect,'error')
     const book={id,name:'Cinta',episodes:4}
@@ -79,7 +81,9 @@ test('Melolo isolates numeric bookmarks, preserves long IDs and restricts playba
   const get=p=>app.inject('/drama/api?path='+p)
   assert.equal((await get('home')).json().data.featured[0].slug,'ml-'+id)
   assert.equal((await get('search&q=cinta')).json().data[0].title,'Cinta')
-  assert.equal((await get('detail/123')).json().data.title,'Arsip')
+  assert.equal((await get('detail/123')).statusCode,410)
+  assert.equal((await get('episode/123-5')).statusCode,410)
+  assert.equal(calls.length,2)
   assert.equal((await get('detail/ml-'+id)).json().data.episodes.length,4)
   const watch='episode/ml-'+id+'-'
   const ep=await get(watch+'2')
@@ -173,4 +177,39 @@ test('SeaDrama keeps the same key on server and connection errors',async t=>{
   },['a','b'])
   for(let i=0;i<2;i++)assert.equal((await app.inject('/drama/api?path=home')).statusCode,502)
   assert.deepEqual(calls,['a','a'])
+})
+
+test('DramaBox cleanup removes only legacy records in local and synced profiles',async()=>{
+  const {cleanDramaData}=await import('../src/web/dramaCleanup.js')
+  const rows=[{slug:'123'},{slug:'ml-123'}]
+  const old={saved:rows,liked:rows,recent:rows,progress:[{id:'123-4'},{id:'ml-123-4'}],guestWatchMs:70000}
+  const storage=new Map([['sea-drama-v1',JSON.stringify(old)],['sea-anime-v1',JSON.stringify(old)],
+    ['sea-drama-resume-old',JSON.stringify({record:old.progress[0]})],
+    ['sea-drama-resume-new',JSON.stringify({record:old.progress[1]})]])
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const run=()=>vm.runInNewContext(code.slice(code.indexOf('const storageKey='),code.indexOf('let timer')),{
+    drama:true,subject:'drama',arr:x=>x||[],
+    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),length:storage.size,
+      key:i=>[...storage.keys()][i],removeItem:k=>storage.delete(k)}
+  })
+  run()
+  run()
+  assert.equal(storage.has('sea-drama-resume-old'),false)
+  assert.equal(storage.has('sea-drama-resume-new'),true)
+  assert.deepEqual(JSON.parse(storage.get('sea-anime-v1')),old)
+  cleanDramaData(old)
+  assert.deepEqual(old.recent,[{slug:'ml-123'}])
+  assert.deepEqual(old.progress,[{id:'ml-123-4'}])
+  assert.equal(old.guestWatchMs,70000)
+  assert.deepEqual(JSON.parse(storage.get('sea-drama-v1')),old)
+})
+
+test('Missing APIShort credentials never reactivate DramaBox',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  let calls=0
+  registerDrama(app,async()=>{calls++},[])
+  assert.equal((await app.inject('/drama/api?path=home')).statusCode,503)
+  assert.equal((await app.inject('/drama/api?path=episode/123-4')).statusCode,410)
+  assert.equal(calls,0)
 })

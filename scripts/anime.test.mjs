@@ -289,7 +289,7 @@ test('Progress uses real duration and Wrapped excludes undated and unfinished ep
     {id:'c',done:true,month:'2026-11',show:'Old'},{id:'d',done:true,month:'2026-12',show:'New',genres:['Drama']}]}
   const ui=runInNewContext(code.slice(code.indexOf('function playbackBadge'),code.indexOf('function cards'))+
     code.slice(code.indexOf('function monthly'),code.indexOf('function wrappedCard'))+
-    '\n({monthly,playbackBadge})',{brand:'SeaAnime',library,clock:String,arr:x=>x||[]})
+    '\n({monthly,playbackBadge})',{activeProgress:()=>true,brand:'SeaAnime',library,clock:String,arr:x=>x||[]})
   assert.match(ui.playbackBadge('a'),/max="120" value="42"/)
   assert.match(ui.playbackBadge('b'),/Selesai/)
   delete library.progress[0].duration
@@ -342,7 +342,7 @@ test('Closing the player at 11:00 restores the same episode before the profile u
   const open=key=>{
     const video={currentTime:0,duration:1440,paused:true,dataset:{}}
     const library={progress:[],recent:[]}
-    const ctx={library,resumeKey:key,episode:{id:'ep11',genres:[]},party:null,clock:String,slug:String,
+    const ctx={activeProgress:()=>true,library,resumeKey:key,episode:{id:'ep11',genres:[]},party:null,clock:String,slug:String,
       localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
       $:s=>s==='#screen video'?video:{},save(){},toast(){},sendPlayback(){}}
     const api=runInNewContext(code.slice(code.indexOf('function restoreCheckpoint'),code.indexOf('async function loadProfile'))+

@@ -52,6 +52,7 @@ export async function registerCommunity(app,db,session,scope){
     const {action,episode,id,text,parent,spoiler,on}=req.body||{}
     const me=(await session(req))?.player
     const bad=()=>reply.code(400).send({})
+    if(scope==='drama'&&!/^ml-[0-9]+-[0-9]+$/.test(episode))return bad()
     if(typeof episode!=='string'||!/^[-\w]{1,240}$/.test(episode))return bad()
     if(action==='list'){
       const rows=await comments.find({episode}).sort({at:-1}).limit(100).toArray()

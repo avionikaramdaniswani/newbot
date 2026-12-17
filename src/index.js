@@ -1,3 +1,4 @@
+import { purgeDramaBox } from './web/dramaCleanup.js'
 import { registerAnimeSocial } from './web/animeSocial.js'
 import { registerAnime } from './web/animeRoutes.js'
 import { registerDrama } from './web/dramaRoutes.js'
@@ -70,6 +71,7 @@ let writes = Promise.resolve()
 const catalog = db.collection('shop_catalog')
 const issueTycoon = await registerTycoon(app, db)
 const issueAnime = await registerAnimeSocial(app, db)
+await purgeDramaBox(db)
 const issueDrama = await registerAnimeSocial(app, db, 'drama')
 const shop = createShop({ issueAnime, issueDrama, issueTycoon, getPublicUrl: () => publicUrl })
 const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : null)
