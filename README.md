@@ -36,3 +36,17 @@ Indonesian keyword searches.
 Run one web process or enable sticky sessions. Temporary media tickets and a
 64 MiB playback cache are local to each process. The server prepares up to two
 unlocked tracks concurrently using FFmpeg, with a 32 MiB limit per track.
+
+### SeaAnime and SeaDrama accounts
+
+Both apps share a secure, HTTP-only session on the same HTTPS host. Private
+WhatsApp links use their remaining 24-hour lifetime. Verification by WhatsApp
+code creates a seven-day session isolated from the shop. The group links are
+public and carry no account credentials. No new environment variable is needed.
+
+Watch time and leaderboard totals use `watch_accounts`. The initial import
+credits stored viewing time once per source. Claiming guest time uses a MongoDB
+transaction and requires a replica set or sharded cluster (including Atlas).
+Only server-recorded time counts. Guest library import requires confirmation
+and keeps the two catalogs separate. Profile edits apply to both apps. Public
+profile links and visibility settings remain specific to each app.

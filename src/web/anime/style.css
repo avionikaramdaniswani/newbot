@@ -238,3 +238,10 @@ html[data-app=drama]{--ink:#120f16;--soft:#241d2a;--pop:#ff9ab7;--mute:#b7aebb;-
 .dramaGenres a:nth-child(4n+2),.dramaGenres a:nth-child(4n+3){background:linear-gradient(125deg,#35294b,var(--soft))}
 .dramaGenres a:is(:hover,:focus-visible){outline:1px solid var(--pop)}
 @media(max-width:800px){[data-app=drama] .theater #screen video:not(:fullscreen){height:42dvh}}
+.waPanel{display:grid;gap:5px;margin:12px 0 18px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--soft)}
+.waPanel small,.waEditor form>p:first-of-type{font-size:14px;color:var(--mute)}
+.waPanel button,.waEditor [data-change]{margin-top:10px;min-height:42px}
+.waPanel [data-import-guest],.waEditor [data-change]{color:var(--pop)}
+.waEditor form>label[hidden]{display:none}
+.waEditor input{display:block;width:100%;margin-top:8px;padding:13px;background:var(--soft);color:inherit;border:1px solid var(--line);border-radius:12px;font-size:16px}
+.waEditor input[name=code]{text-align:center;font-size:22px;letter-spacing:.35em}

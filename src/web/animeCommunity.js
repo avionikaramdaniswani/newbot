@@ -5,7 +5,7 @@ const name=p=>String(p?.look?.name||p?.data?.name||'Penonton').slice(0,20)
 const fields={publicId:1,'look.name':1,'data.name':1,watchMs:1,discover:1}
 const person=p=>({id:p.publicId,name:name(p),xp:Math.floor((p.watchMs||0)/60000)})
 
-export async function registerCommunity(app,db,session,scope){
+export async function registerCommunity(app,db,session,scope,accounts){
   const follows=db.collection(scope+'_follows'),comments=db.collection(scope+'_comments')
   const profiles=db.collection(scope+'_profiles')
   await follows.createIndex({from:1,to:1},{unique:true})
@@ -30,10 +30,16 @@ export async function registerCommunity(app,db,session,scope){
       const ids=edges.map(e=>e.to)
       const people=await profiles.find({publicId:{$in:ids}},
         {projection:{...fields,activity:1,nowPlaying:1}}).toArray()
-      const following=people.map(p=>({...person(p),watch:p.activity&&p.nowPlaying?.at>Date.now()-20000?p.nowPlaying:null}))
       const followers=mine?.publicId?await follows.countDocuments({to:mine.publicId}):0
       const suggestions=await profiles.find({discover:true,publicId:{$exists:true,$nin:ids},_id:{$ne:me}},
         {projection:fields}).limit(20).toArray()
+      if(accounts&&(people.length||suggestions.length)){
+        const all=[...people,...suggestions]
+        const times=await accounts.find({_id:{$in:all.map(p=>p._id)}},{projection:{watchMs:1}}).toArray()
+        const totals=new Map(times.map(r=>[r._id,r.watchMs]))
+        for(const p of all)p.watchMs=totals.get(p._id)||0
+      }
+      const following=people.map(p=>({...person(p),watch:p.activity&&p.nowPlaying?.at>Date.now()-20000?p.nowPlaying:null}))
       return {following,followers,suggestions:suggestions.map(person),activity:!!mine?.activity,discover:!!mine?.discover}
     }
     if(!key(id))return bad()

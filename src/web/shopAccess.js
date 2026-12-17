@@ -7,8 +7,8 @@ export function normalizePhone(value) {
   return /^[1-9]\d{7,14}$/.test(digits) ? digits : ''
 }
 
-export function createShopAccess(db, getSocket) {
-  const records = db.collection('shop_access')
+export function createShopAccess(db, getSocket, purpose='shop') {
+  const records = db.collection(purpose+'_access')
   const orders = db.collection('shop_topup_requests')
   const init = () => records.createIndex({ expires: 1 }, { expireAfterSeconds: 0 })
   async function quota(key, limit, period) {
@@ -30,7 +30,7 @@ export function createShopAccess(db, getSocket) {
     const _id = 'otp:' + digest(challenge)
     await records.insertOne({ _id, phone, proof: digest(challenge + code), attempts: 0, expires: new Date(Date.now() + 300000) })
     try {
-      await socket.sendMessage(phone + '@s.whatsapp.net', { text: 'Kode masuk SeaBot Shop: ' + code + '\nBerlaku 5 menit. Masukkan hanya di halaman Profil SeaBot. Rahasiakan kode ini.' })
+      await socket.sendMessage(phone + '@s.whatsapp.net', { text: 'Kode masuk ' + (purpose==='watch'?'SeaAnime & SeaDrama':'SeaBot Shop') + ': ' + code + '\nBerlaku 5 menit. Masukkan hanya di halaman Profil. Rahasiakan kode ini.' })
     } catch {
       await records.deleteOne({ _id })
       return { error: 'Kode belum terkirim. Periksa nomor dan coba lagi nanti.' }

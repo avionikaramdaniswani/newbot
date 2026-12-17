@@ -10,33 +10,42 @@ function validPhoto(value,max){
     /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(value)
 }
 
-export async function registerAnimeSocial(app,db,scope='anime'){
+export async function registerAnimeSocial(app,db,scope='anime',central){
   const titleAllowed=id=>validId(id)&&(scope!=='drama'||/^ml-\d+$/.test(id))
   const episodeAllowed=id=>validId(id)&&(scope!=='drama'||/^ml-\d+-\d+$/.test(id))
   const sessions=db.collection(scope+'_sessions')
   const profiles=db.collection(scope+'_profiles')
+  const rankings=central?.accounts||profiles
+  const other=db.collection(scope==='anime'?'drama_profiles':'anime_profiles')
   const rooms=db.collection(scope+'_rooms')
   await profiles.createIndex({publicId:1},{unique:true,sparse:true})
   await profiles.createIndex({watchMs:-1,_id:1})
   async function session(req){
+    if(central&&req.headers['x-watch-session'])return central.session(req)
     const token=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
     return token&&sessions.findOne({_id:hash(token),expires:{$gt:new Date()}})
   }
-  await registerCommunity(app,db,session,scope)
+  await registerCommunity(app,db,session,scope,central?.accounts)
   // A device can report viewing time, but never access a WhatsApp profile.
   async function rankingViewer(req){
-    if(req.headers.authorization)return session(req)
-    const device=req.headers['x-drama-viewer']
-    if(scope==='drama'&&typeof device==='string'&&/^[a-f0-9]{64}$/.test(device)){
+    if(req.headers.authorization||req.headers['x-watch-session'])return session(req)
+    const device=req.headers['x-watch-viewer']||req.headers['x-drama-viewer']
+    if(typeof device==='string'&&/^[a-f0-9]{64}$/.test(device)){
       return {player:'guest:'+hash(device),guest:true}
     }
   }
   app.post('/'+scope+'/leaderboard',{bodyLimit:256},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const viewer=await rankingViewer(req)
-    const rows=await profiles.find({watchMs:{$gte:1000}},
+    const rows=await rankings.find({watchMs:{$gte:1000}},
       {projection:{watchMs:1,publicId:1,discover:1,'look.name':1,'data.name':1}})
       .sort({watchMs:-1,_id:1}).limit(50).toArray()
+    if(central&&rows.length){
+      const visible=await profiles.find({_id:{$in:rows.map(row=>row._id)},publicId:{$exists:true}},
+        {projection:{publicId:1,discover:1,'look.name':1,'data.name':1}}).toArray()
+      const byId=new Map(visible.map(p=>[p._id,p]))
+      for(const row of rows)Object.assign(row,byId.get(row._id))
+    }
     return rows.map(row=>({
       name:String(row._id).startsWith('guest:')?'Penonton tamu':row.publicId?short(row.look?.name||row.data?.name,20)||'Penonton':'Penonton privat',
       seconds:Math.floor(row.watchMs/1000),mine:row._id===viewer?.player,profile:row.discover?row.publicId:undefined
@@ -54,12 +63,15 @@ export async function registerAnimeSocial(app,db,scope='anime'){
     const activity=!user.guest&&titleAllowed(viewing?.series)&&short(viewing.title,100)?
       {series:viewing.series,title:short(viewing.title,100),at:now}:null
     const elapsed={$max:[0,{$subtract:[now,{$ifNull:['$watchAt',now]}]}]}
-    const result=await profiles.findOneAndUpdate({_id:user.player},[{$set:{
-      nowPlaying:{$cond:[{$and:['$activity','$publicId',!!activity]},{$literal:activity},'$$REMOVE']},
+    const result=await rankings.findOneAndUpdate({_id:user.player},[{$set:{
       watchMs:{$add:[{$ifNull:['$watchMs',0]},{$min:[ms,elapsed]}]},
       watchAt:{$max:[now,{$ifNull:['$watchAt',now]}]},
       version:{$ifNull:['$version',0]}
     }}],{upsert:true,returnDocument:'after',projection:{_id:0,watchMs:1}})
+    if(!user.guest){
+      await profiles.updateOne({_id:user.player,activity:true,publicId:{$exists:true}},
+        activity?{$set:{nowPlaying:activity}}:{$unset:{nowPlaying:1}})
+    }
     return {watchMs:result.watchMs}
   })
   app.get('/'+scope+'/public/:id',async(req,reply)=>{
@@ -67,6 +79,7 @@ export async function registerAnimeSocial(app,db,scope='anime'){
     const id=req.params.id
     const profile=/^[a-f0-9]{32}$/.test(id)&&await profiles.findOne({publicId:id})
     if(!profile)return reply.code(404).send({})
+    if(central)profile.watchMs=(await rankings.findOne({_id:profile._id}))?.watchMs||0
     const data=profile.data||{}
     const saved=(data.saved||[]).filter(item=>titleAllowed(item?.slug))
       .map(item=>({slug:item.slug,title:short(item.title,120)}))
@@ -87,7 +100,9 @@ export async function registerAnimeSocial(app,db,scope='anime'){
         !validPhoto(avatar,90000)||!validPhoto(banner,300000))return reply.code(400).send({})
       const look={name:short(name,20),bio:short(bio,160),frame,avatar,banner}
       // Playback updates only write data, so photos are uploaded once per profile edit.
-      await profiles.updateOne({_id},{$set:{look},$setOnInsert:{version:0}},{upsert:true})
+      for(const table of central?[profiles,other]:[profiles]){
+        await table.updateOne({_id},{$set:{look},$setOnInsert:{version:0}},{upsert:true})
+      }
       return {ok:true}
     }
     if(typeof req.body?.publish==='boolean'){
@@ -102,7 +117,12 @@ export async function registerAnimeSocial(app,db,scope='anime'){
     }
     const {data,version}=req.body??{}
     if(!data){
-      const profile=await profiles.findOne({_id},{projection:{_id:0}})
+      const profile=await profiles.findOne({_id},{projection:{_id:0}})||{version:0}
+      if(central){
+        profile.watchMs=(await rankings.findOne({_id}))?.watchMs||0
+        if(!profile.look)profile.look=(await other.findOne({_id},{projection:{look:1}}))?.look
+        if(_id.endsWith('@s.whatsapp.net'))profile.phoneTail=_id.split('@')[0].slice(-4)
+      }
       return {...(profile??{version:0}),resumeKey:hash(scope+'-resume:'+_id)}
     }
     if(!Number.isSafeInteger(version)||version<0||!Array.isArray(data.saved)||!Array.isArray(data.recent)||

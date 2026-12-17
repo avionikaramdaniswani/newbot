@@ -185,18 +185,18 @@ async function leaderboard(){
   const deviceMode=!auth&&typeof guestViewer==='string'&&guestViewer
   const status=timeError?'Waktu belum tersinkron. Coba putar lagi setelah koneksi pulih.':
     mine>=0?'Peringkatmu #'+(mine+1)+' · '+durationLabel(rows[mine].seconds):
-    deviceMode?'Tamu · Waktu baru dihitung per perangkat.':
+    deviceMode?'Peringkat tamu · Tautkan WhatsApp di Profil.':
     !auth?'Mode tamu · Buka .'+subject+' dari chat pribadi untuk masuk peringkat.':
     accountWatchMs<1000?'Akun terhubung · Belum ada 1 detik tercatat di server.':'Di luar 50 besar · '+watchLabel()
   return `${back}<section class="ranking"><div class="rankTitle">${icon('trophy')}
-    <div><small>GLOBAL · SEPANJANG WAKTU</small><h1>Leaderboard</h1></div></div>
+    <div><small>SEAANIME + SEADRAMA · GLOBAL</small><h1>Leaderboard</h1></div></div>
     <p>Top 50 · Minimal 1 detik aktif di pemutar internal.</p>
     <div class="rankNote">${status}<button data-retry>Perbarui</button></div>
     <ol>${rows.map((r,i)=>`<li class="${r.mine?'mine':''}"><b>${i+1}</b>
     <div><strong>${profileLink(r.profile,r.name)}${r.mine?' · Kamu':''}</strong><small>Lv. ${levelOf(Math.floor(r.seconds/60))} · ${durationLabel(r.seconds)}</small></div>
     ${i<3?icon('trophy'):''}</li>`).join('')}</ol>
     ${rows.length?'':'<p class="empty">Belum ada waktu tonton tercatat.</p>'}
-    <p class="hint">${deviceMode?'Peringkat tamu terpisah dari akun WhatsApp. Waktu lokal sebelum pembaruan tidak masuk peringkat.':'Nama disamarkan untuk profil privat. Pemutar eksternal tidak dihitung.'}</p></section>`
+    <p class="hint">${deviceMode?'Tautkan WhatsApp di Profil untuk menggabungkan waktu tamu.':'Nama disamarkan untuk profil privat. Pemutar eksternal tidak dihitung.'}</p></section>`
 }
 async function schedule(p){
   if(drama){
@@ -330,7 +330,7 @@ function reportViewing(ms,viewing){
   timeSync=timeSync.then(send,send).then(({watchMs})=>{
     if(!Number.isFinite(watchMs))return
     timeError=false
-    if(!auth)return
+    if(!auth){guestMs=watchMs;return}
     accountWatchMs=Math.max(accountWatchMs,watchMs)
     const counter=$('#watchTime')
     if(counter)counter.textContent=watchLabel()
@@ -467,7 +467,7 @@ const clock=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`
 const device=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
 let deviceKey=device
 let guestViewer=''
-if(drama){
+{
   guestViewer=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
   try{
     const saved=localStorage.getItem('sea-drama-viewer')
@@ -479,13 +479,30 @@ try{
   deviceKey=sessionStorage.getItem(subject+'-device')||device
   sessionStorage.setItem(subject+'-device',deviceKey)
 }catch{}
-async function post(path,body){
+async function post(path,body,base=root){
   const headers={'Content-Type':'application/json'}
-  if(auth&&path!=='party')headers.Authorization='Bearer '+auth
-  else if(!auth&&guestViewer&&['time','leaderboard'].includes(path))headers['X-Drama-Viewer']=guestViewer
-  const r=await fetch(root+'/'+path,{method:'POST',headers,body:JSON.stringify(body),keepalive:path==='time'||(path==='profile'&&document.hidden&&new Blob([JSON.stringify(body)]).size<60000),signal:AbortSignal.timeout(10000)})
+  if(auth&&path!=='party')headers['X-Watch-Session']=auth
+  else if(!auth&&guestViewer&&['time','leaderboard'].includes(path))headers['X-Watch-Viewer']=guestViewer
+  const r=await fetch(base+'/'+path,{method:'POST',headers,body:JSON.stringify(body),keepalive:path==='time'||(path==='profile'&&document.hidden&&new Blob([JSON.stringify(body)]).size<60000),signal:AbortSignal.timeout(10000)})
+  if(r.status===401&&auth&&path!=='party'){
+    toast('Sesi berubah. Muat ulang untuk masuk kembali.')
+  }
   if(!r.ok)throw Error(String(r.status))
   return r.json()
+}
+let phoneTail='',guestMs=0
+window.addEventListener('storage',event=>{
+  if(event.key==='sea-watch-change')location.reload()
+})
+async function account(action,fields={}){
+  const response=await fetch('/watch/account',{method:'POST',headers:{'Content-Type':'application/json','X-Sea-App':'watch'},
+    body:JSON.stringify({action,device:guestViewer,sessionId:auth,...fields}),signal:AbortSignal.timeout(20000)})
+  const result=await response.json()
+  if(!response.ok)throw Error(result.error||'Akun belum terhubung.')
+  if(action==='logout'||action==='verify'||action==='login'&&result.id!==auth){
+    try{localStorage.setItem('sea-watch-change',String(Date.now()))}catch{}
+  }
+  return result
 }
 let resumeKey='',accountLook
 function restoreCheckpoint(){
@@ -503,7 +520,18 @@ function restoreCheckpoint(){
 async function loadProfile(){
   const login=location.hash.match(/^#login=([a-f0-9]{64})$/)?.[1]
   if(login)history.replaceState(null,'',location.pathname)
-  try{auth=login||sessionStorage.getItem(subject+'-profile')||''}catch{auth=login||''}
+  try{
+    const state=await account('status')
+    guestMs=state.guestMs||0
+    auth=state.id||''
+    let legacy=''
+    try{
+      legacy=sessionStorage.getItem(subject+'-profile')
+      sessionStorage.removeItem(subject+'-profile')
+    }catch{}
+    const token=login||(!auth&&legacy)
+    if(token)auth=(await account('login',{login:token,scope:subject})).id
+  }catch{toast('Periksa koneksi atau tautkan WhatsApp lewat Profil.')}
   if(auth){
     try{
       const result=await post('profile',{})
@@ -514,12 +542,13 @@ async function loadProfile(){
       publicId=result.publicId||''
       shareActivity=!!result.activity
       library=result.data||{saved:[],recent:[]}
-      try{sessionStorage.setItem(subject+'-profile',auth)}catch{}
+      phoneTail=result.phoneTail||''
     }catch{
       auth=''
-      toast('Profil belum terhubung. Buka .'+subject+' dari chat pribadi.')
+      toast('Profil belum terhubung. Tautkan WhatsApp lewat Profil.')
     }
   }
+  if(!auth&&guestMs>0)library.guestWatchMs=guestMs
   library.progress=arr(library.progress)
   library.queries=arr(library.queries)
   restoreCheckpoint()
@@ -558,7 +587,7 @@ async function viewer(id){
   const {name,saved,done,look,xp}=await res.json()
   const status=auth?await post('community',{action:'status',id}).catch(()=>null):null
   return `${back}${portrait(look||{name})}
-    ${!auth?'<p>Kirim .'+subject+' lewat chat pribadi untuk mengikuti.</p>':status&&!status.mine?`<div class="heading"><span>${status.followers} pengikut</span>${followButton(id,status.following)}</div>`:''}
+    ${!auth?'<a href="#profile">Tautkan WhatsApp untuk mengikuti →</a>':status&&!status.mine?`<div class="heading"><span>${status.followers} pengikut</span>${followButton(id,status.following)}</div>`:''}
     ${levelBox(xp||0)}
     <div class="stats"><div><b>${done}</b>Episode selesai</div><div><b>${saved.length}</b>Disimpan</div></div>
     <h2>Koleksi</h2>${saved.map(a=>`<a class="favoriteRow" href="${routeOf(a)}">${esc(a.title||a.slug)} ${icon('play')}</a>`).join('')||'<p class="hint">Belum ada koleksi.</p>'}`
@@ -630,7 +659,7 @@ function editProfile(){
   const dialog=document.createElement('dialog')
   dialog.className='editor'
   dialog.innerHTML=`<form><div class="heading"><h2>Edit profil</h2><button type="button" data-close>Batal</button></div>
-    <div id="preview"></div><div class="uploads">${['avatar','banner'].map(k=>`<div><label>${k==='avatar'?'Pilih foto':'Pilih banner'}
+    ${auth?'<small>Perubahan profil berlaku di SeaAnime dan SeaDrama.</small>':''}<div id="preview"></div><div class="uploads">${['avatar','banner'].map(k=>`<div><label>${k==='avatar'?'Pilih foto':'Pilih banner'}
     <input type="file" data-image="${k}" accept="image/jpeg,image/png,image/webp"></label>
     <button type="button" data-remove="${k}">Hapus</button></div>`).join('')}</div>
     <small>JPG, PNG, WebP · Maks. 10 MB · Banner 3:1</small>
@@ -688,15 +717,15 @@ function profile(){
   }
   const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>esc(x[0]))
   return `<section class="socialProfile">${portrait(appearance(),true)}
-    <small>${auth&&!broken?'WhatsApp terhubung':broken?'Sinkronisasi terhenti':drama?'Profil perangkat · Peringkat tamu anonim':'Profil perangkat · Buka .'+subject+' dari chat pribadi untuk bergabung.'}</small>
+    ${accountPanel()}
     <div class="socialCounts"><span><b>${done}</b>Episode</span><span><b id="followers">—</b>Pengikut</span><a href="#friends"><b id="following">—</b>Mengikuti</a></div>
     ${levelBox(Math.floor((auth?accountWatchMs:library.guestWatchMs||0)/60000))}
-    <div class="timeRow">Waktu tonton aktif <strong id="watchTime">${watchLabel()}</strong></div>
+    <div class="timeRow">Waktu tonton <strong id="watchTime">${watchLabel()}</strong></div>
     ${top.length?`<div class="genreRow">${top.map(g=>`<span>${g}</span>`).join('')}</div>`:''}
     <div class="shortcuts"><a href="#friends">${icon('profile')}Teman</a><a href="#leaderboard">${icon('trophy')}Peringkat</a></div>
     ${auth?'<div id="friendPreview"></div>':''}
     ${wrappedCard()}
-    ${auth?`<details class="privacy"><summary>Profil publik & privasi</summary>${publicPanel()}<div id="socialPrefs"></div></details><button data-logout>Keluar dari akun</button>`:''}</section>`
+    ${auth?`<details class="privacy"><summary>Profil publik & privasi</summary>${publicPanel()}<div id="socialPrefs"></div></details><button data-logout>Keluar dari kedua aplikasi</button>`:''}</section>`
 }
 function mark(seconds,done=false){
   if(!episode||!Number.isFinite(seconds))return
@@ -1052,7 +1081,7 @@ main.onchange=e=>{
   if(e.target.id==='auto'){library.auto=e.target.checked;save()}
   if(e.target.matches('select'))location.hash=link('explore',{genre:e.target.value})
 }
-main.onclick=e=>{
+main.onclick=async e=>{
   const watchLink=e.target.closest('a[href^="#watch?"]')
   if(watchLink&&party){
     e.preventDefault()
@@ -1077,7 +1106,21 @@ main.onclick=e=>{
     }).catch(()=>{b.disabled=false;toast('Gagal memperbarui tautan')})
     return
   }
-  if('logout'in d){try{sessionStorage.removeItem(subject+'-profile');if(resumeKey)localStorage.removeItem(resumeKey)}catch{};location.reload();return}
+  if('linkWa'in d)return linkWhatsApp()
+  if('importGuest'in d)return importGuest(b)
+  if('logout'in d){
+    b.disabled=true
+    try{
+      await timeSync
+      await account('logout')
+      try{
+        for(const scope of ['anime','drama'])sessionStorage.removeItem(scope+'-profile')
+        if(resumeKey)localStorage.removeItem(resumeKey)
+      }catch{}
+      location.reload()
+    }catch{b.disabled=false;toast('Gagal keluar. Coba lagi.')}
+    return
+  }
   if('finish'in d){
     const v=$('#screen video')
     if(v){v.pause();v.dataset.finished="1"}
@@ -1137,7 +1180,7 @@ function personRow(p,on){
     ${p.watch?`<a class="liveTitle" href="${link('detail',{id:p.watch.series})}">● Menonton ${esc(p.watch.title)}</a>`:''}</div>${followButton(p.id,on)}</div>`
 }
 async function friends(){
-  if(!auth)return back+'<p class="empty">Buka .'+subject+' dari chat pribadi untuk mengikuti teman.</p>'
+  if(!auth)return back+'<p class="empty">Tautkan WhatsApp di Profil untuk mengikuti teman.</p>'
   const {following,suggestions}=await post('community',{action:'list'})
   const ordered=following.sort((a,b)=>Number(!!b.watch)-Number(!!a.watch))
   return `${back}<div class="heading"><h1>Teman</h1><button data-retry>Perbarui</button></div>
@@ -1183,7 +1226,7 @@ async function discussion(id){
     ${auth?`<form><button type="button" hidden data-cancel></button>
     <textarea maxlength="500" required placeholder="Tulis komentar…" aria-label="Komentar"></textarea>
     <div><label><input type="checkbox"> Spoiler</label><button class="primary">Kirim</button></div></form>`:
-    '<p>Buka .'+subject+' dari chat pribadi untuk berkomentar.</p>'}<div class="thread"></div>`
+    '<p>Tautkan WhatsApp di Profil untuk berkomentar.</p>'}<div class="thread"></div>`
   const thread=box.querySelector('.thread'),form=box.querySelector('form')
   const cancel=box.querySelector('[data-cancel]')
   let parent=null,rows=[],request=0
@@ -1222,7 +1265,7 @@ async function discussion(id){
     if(!b||b.type==='submit'&&b.form)return
     const d=b.dataset
     if('refresh'in d)return refresh()
-    if(!auth)return toast('Buka .'+subject+' dari chat pribadi')
+    if(!auth)return toast('Tautkan WhatsApp di Profil')
     if('cancel'in d){parent=null;cancel.hidden=true;return}
     if(d.reply){
       parent=d.reply
@@ -1240,4 +1283,94 @@ async function discussion(id){
     finally{b.disabled=false}
   }
   await refresh()
+}
+function localCollection(key=storageKey){
+  try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}
+}
+function accountPanel(){
+  if(!auth)return '<div class="waPanel"><strong>Profil tamu</strong><small>Satu akun untuk SeaAnime dan SeaDrama.</small><button class="primary" data-link-wa>Tautkan WhatsApp</button></div>'
+  const pending=guestMs>0||['anime','drama'].some(scope=>{
+    const local=localCollection('sea-'+scope+'-v1')
+    return ['saved','liked','recent','progress'].some(k=>arr(local[k]).length)||local.look&&!accountLook
+  })
+  return '<div class="waPanel"><strong>'+(broken?'Muat ulang untuk sinkronisasi':'WhatsApp terhubung')+(phoneTail?' · •••• '+esc(phoneTail):'')+'</strong><small>SeaAnime + SeaDrama</small>'+
+    '<button data-link-wa>'+(phoneTail?'Verifikasi ulang atau ganti akun':'Tautkan WhatsApp')+'</button>'+
+    (pending?'<button data-import-guest>Gabungkan data tamu'+(guestMs>=1000?' · '+durationLabel(Math.floor(guestMs/1000)):'')+'</button>':'')+'</div>'
+}
+function linkWhatsApp(){
+  const dialog=document.createElement('dialog')
+  dialog.className='editor waEditor'
+  dialog.innerHTML='<form><div class="heading"><h2>Tautkan WhatsApp</h2><button type="button" data-close>Batal</button></div><p>Sekali masuk untuk SeaAnime dan SeaDrama di browser ini.</p><label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" maxlength="20" placeholder="08… atau +62…" required></label><label hidden>Kode WhatsApp<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6 digit" disabled required></label><p role="alert"></p><button class="primary" type="submit">Kirim kode</button><button hidden type="button" data-change>Ubah nomor atau kirim ulang</button></form>'
+  document.body.append(dialog)
+  const form=dialog.querySelector('form'),phone=form.elements.phone,code=form.elements.code
+  const send=form.querySelector('[type=submit]'),error=form.querySelector('[role=alert]'),change=form.querySelector('[data-change]')
+  let challenge=''
+  dialog.onclose=()=>dialog.remove()
+  form.querySelector('[data-close]').onclick=()=>dialog.close()
+  function stage(value){
+    challenge=value
+    code.value=''
+    code.disabled=code.parentElement.hidden=change.hidden=!value
+    phone.readOnly=!!value
+    error.textContent=''
+    send.textContent=value?'Verifikasi & masuk':'Kirim kode'
+    form.querySelector('p').textContent=value?'Masukkan kode dari bot. Berlaku 5 menit.':'Gunakan nomor WhatsApp milikmu.'
+    if(value)code.focus()
+    else phone.focus()
+  }
+  change.onclick=()=>stage('')
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    if(send.disabled)return
+    send.disabled=change.disabled=true
+    error.textContent=''
+    try{
+      if(!challenge){
+        const result=await account('send',{phone:phone.value})
+        if(dialog.open)stage(result.challenge)
+      }else{
+        await timeSync
+        await account('verify',{challenge,code:code.value})
+        location.reload()
+      }
+    }catch(err){error.textContent=err.message||'Coba lagi nanti.'}
+    finally{send.disabled=change.disabled=false}
+  }
+  dialog.showModal()
+}
+function combineLibrary(remote,guest){
+  const result={...remote}
+  for(const key of ['progress','saved','liked','recent']){
+    const unique=new Map()
+    for(const row of [...arr(remote[key]),...arr(guest[key])]){
+      const id=slug(key==='progress'?row?.id:row?.slug)
+      if(!id)continue
+      if(!unique.has(id)||key==='progress'&&Number(row.updated||0)>Number(unique.get(id).updated||0))unique.set(id,row)
+    }
+    const limit=key==='progress'?600:150
+    if(unique.size>limit)throw Error('Koleksi melebihi kapasitas. Kurangi isi koleksi lalu coba lagi.')
+    result[key]=[...unique.values()]
+  }
+  return result
+}
+async function importGuest(button){
+  if(!confirm('Gabungkan waktu, koleksi, suka, dan riwayat tamu SeaAnime dan SeaDrama di perangkat ini ke akun aktif? Data yang dipindahkan akan dihapus dari profil tamu.'))return
+  button.disabled=true
+  try{
+    await timeSync
+    if(syncing||broken)throw Error('sync')
+    for(const scope of [subject,drama?'anime':'drama']){
+      const key='sea-'+scope+'-v1',local=localCollection(key)
+      if(!Object.keys(local).length)continue
+      const remote=await post('profile',{},'/'+scope)
+      const data=combineLibrary(remote.data||{},local)
+      const saved=await post('profile',{data,version:remote.version},'/'+scope)
+      if(scope===subject){version=saved.version;library=data}
+      if(local.look&&!remote.look)await post('profile',{look:local.look},'/'+scope)
+      for(const field of ['progress','saved','recent','liked','look','guestWatchMs'])delete local[field]
+      localStorage.setItem(key,JSON.stringify(local))
+    }
+    await account('merge')
+    location.reload()
+  }catch(err){button.disabled=false;toast(err.message.startsWith('Koleksi')?err.message:'Belum selesai. Muat ulang dan coba lagi.')}
 }

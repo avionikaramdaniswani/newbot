@@ -17,7 +17,6 @@ export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama }
         return send({text:'Alamat HTTPS SeaBot belum diatur.'})
       }
       const appName=drama?'SeaDrama':'SeaAnime'
-      const command=drama?'.drama':'.anime'
       const issue=drama?issueDrama:issueAnime
       const link = new URL(drama?'/drama':'/anime', base)
       const jid = message.key.remoteJid
@@ -28,7 +27,7 @@ export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama }
       if (!active()) return
       const url = link.href
       const caption = '*'+appName+'*\n'+(link.hash?'Profil tersinkron. Tautan pribadi berlaku 24 jam, jangan dibagikan.':
-        (drama?'Peringkat tamu anonim per perangkat.':'Cari anime dan nonton bareng.')+` Untuk sinkron profil, kirim ${command} lewat chat pribadi.`)
+        'Buka Profil → Tautkan WhatsApp untuk menyatukan akun SeaAnime dan SeaDrama.')
       try {
         await send({text:caption, nativeFlow:[
           {text:'Buka '+appName,url,useWebview:true}
