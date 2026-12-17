@@ -245,3 +245,59 @@ html[data-app=drama]{--ink:#120f16;--soft:#241d2a;--pop:#ff9ab7;--mute:#b7aebb;-
 .waEditor form>label[hidden]{display:none}
 .waEditor input{display:block;width:100%;margin-top:8px;padding:13px;background:var(--soft);color:inherit;border:1px solid var(--line);border-radius:12px;font-size:16px}
 .waEditor input[name=code]{text-align:center;font-size:22px;letter-spacing:.35em}
+
+/* Profile and its nested screens */
+.socialProfile,.profilePage{max-width:660px;margin-inline:auto;--tint:color-mix(in srgb,var(--pop) 10%,var(--ink))}
+.socialProfile .coverArt{height:clamp(112px,31vw,190px);border-radius:22px}
+.socialProfile .coverArt:empty{position:relative;isolation:isolate;background:
+  radial-gradient(circle at 74% 54%,#fff9cb 0 7%,#fff1b52e 7.5%,transparent 25%),
+  linear-gradient(165deg,#182442,#476487 43%,#d8b4a6 76%,#f3d784)}
+[data-app=drama] .socialProfile .coverArt:empty{background:
+  radial-gradient(circle at 74% 54%,#ffe2c2 0 7%,#ffc1ae3b 7.5%,transparent 25%),
+  linear-gradient(160deg,#291c46,#83446e 48%,#fc997e 86%)}
+.socialProfile .coverArt:empty:before,.socialProfile .coverArt:empty:after{content:'';position:absolute;inset:0}
+.socialProfile .coverArt:empty:before{background:
+  radial-gradient(1px 1px at 25% 20%,white,transparent),
+  radial-gradient(1.5px 1.5px at 76% 38%,#fff9df,transparent),
+  radial-gradient(1px 1px at 56% 82%,white,transparent);background-size:73px 56px,113px 86px,57px 43px}
+.socialProfile .coverArt:empty:after{background:linear-gradient(170deg,#353557,#17182d);clip-path:polygon(0 46%,11% 57%,15% 54%,28% 75%,37% 65%,45% 76%,54% 68%,62% 79%,70% 74%,75% 78%,88% 62%,93% 64%,100% 52%,100% 100%,0 100%)}
+.socialProfile .portraitRow{margin:-46px 6px 0 10px;position:relative}
+.socialProfile .portraitRow:has(.ornament){margin: -46px 6px 14px 17px}
+.socialProfile .avatarRing{height:90px;width:90px}
+.socialProfile .portrait h1{font-size:23px;letter-spacing:-.6px;line-height:1.22;overflow-wrap:anywhere}
+.socialProfile .portrait p{font-size:14px;overflow-wrap:anywhere}
+.socialProfile .portrait p:empty,#friendPreview:empty{display:none}
+.accountStatus{display:inline-flex;align-items:center;font-size:13px;min-height:32px;font-weight:600;color:var(--pop);gap:3px}
+.accountStatus svg{height:15px;width:15px}
+.socialProfile .genreRow{margin:6px 0 0}
+.socialProfile .genreRow span{color:var(--pop);background:var(--tint)}
+.socialProfile .socialCounts{margin:10px 0 16px;border-bottom:0;padding:14px 0 0;gap:0}
+.socialProfile .socialCounts b{font-size:18px;font-variant-numeric:tabular-nums}
+.watchProgress{border-radius:19px;border:1px solid var(--line);background:linear-gradient(115deg,var(--tint),var(--soft));padding:15px 17px}
+.watchProgress #levelBox{background:none;padding:0;border:0}
+.watchProgress #levelBox strong{font-size:16px}
+.watchProgress #levelBox small{color:var(--mute);font-size:12px}
+.watchProgress #levelBox progress::-webkit-progress-value{background:var(--pop)}
+.watchProgress .timeRow{margin-top:12px;padding:11px 0 0;gap:7px;border-top:1px solid #ffffff14}
+.watchProgress .timeRow svg{width:16px;height:16px}
+.watchProgress .timeRow strong{margin-left:auto;font-variant-numeric:tabular-nums}
+.profileMenu{margin:18px 0;border-radius:19px;overflow:hidden;background:var(--soft)}
+.profileMenu a{display:flex;align-items:center;gap:14px;padding:0 17px;font-weight:600;min-height:56px}
+.profileMenu a+a{border-top:1px solid var(--line)}
+.profileMenu a:is(:active,:hover),.profileMenu a:focus-visible{background:var(--tint)}
+.profileMenu svg:first-child{color:var(--pop)}
+.profileMenu svg:last-child{margin-left:auto;color:var(--mute);width:17px}
+.profilePage>h1{font-size:27px;letter-spacing:-.7px;margin:4px 0 20px}
+.profilePage .waPanel,.prefGroup{margin:0 0 16px;background:var(--soft);border:0;border-radius:19px;padding:17px}
+.profilePage .waPanel button{border-radius:12px;background:var(--ink);color:var(--pop);padding:10px 14px}
+.profilePage .waPanel .primary{background:var(--pop);color:var(--ink)}
+.prefGroup h2{font-size:17px;margin:0 0 8px}
+.prefGroup small,.prefGroup p{display:block;font-weight:400;color:var(--mute);font-size:13px;line-height:1.5;margin-top:4px}
+.prefGroup label,.prefGroup #socialPrefs label{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;font-size:15px;font-weight:600;color:inherit;cursor:pointer}
+.prefGroup label+label,.prefGroup #socialPrefs{border-top:1px solid var(--line)}
+.prefGroup input[type=checkbox],.prefGroup #socialPrefs input[type=checkbox]{width:21px;height:21px;margin:0;flex-shrink:0;accent-color:var(--pop);cursor:pointer}
+.prefGroup .actions{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+.prefGroup .actions :is(a,button){min-height:40px;display:inline-flex;align-items:center}
+.profilePage [data-logout]{display:block;width:100%;font-size:14px;padding:14px}
+[data-app=drama] .profilePage .wrapped{background:linear-gradient(120deg,#ffb3c5,#ffdcaf)}
+@media(max-width:360px){.profileMenu a{min-height:51px}.socialProfile .socialCounts>*{font-size:11px}.watchProgress .timeRow{flex-wrap:wrap}}

@@ -250,7 +250,7 @@ test('Public profile is opt-in, exposes only favorites and count, and can be rev
     recent:[{title:'private-show'}],progress:[{done:true,at:123},{done:false}],queries:['private-query']}}
   const profiles={
     async createIndex(){},
-    async findOne(filter){return filter.publicId===row.publicId?row:null},
+    async findOne(filter){return filter._id===player||filter.publicId===row.publicId?row:null},
     async findOneAndUpdate(filter,update){assert.equal(filter._id,player);Object.assign(row,update.$set);return row},
     async updateOne(filter,update){
       assert.equal(filter._id,player)
@@ -264,7 +264,10 @@ test('Public profile is opt-in, exposes only favorites and count, and can be rev
     method:'POST',url:'/anime/profile',payload:{publish:value},headers})
   assert.equal((await publish(true,{})).statusCode,401)
   assert.equal(row.publicId,undefined)
-  const id=(await publish(true)).json().publicId
+  const enabled=(await publish(true)).json()
+  assert.equal(enabled.discover,true)
+  assert.equal(enabled.activity,true)
+  const id=enabled.publicId
   assert.match(id,/^[a-f0-9]{32}$/)
   const read=()=>app.inject({url:'/anime/public/'+id})
   assert.deepEqual((await read()).json(),{name:'Lily',saved:[{title:'Example',slug:'example'}],done:1})
@@ -279,8 +282,10 @@ test('Public profile is opt-in, exposes only favorites and count, and can be rev
     assert.equal((await read()).json().look.frame,frame)
   }
   assert.equal((await edit({...look,frame:'../not-a-frame'})).statusCode,400)
+  row.activity=false
   await publish(false)
   assert.equal((await read()).statusCode,404)
+  assert.equal((await publish(true)).json().activity,false)
 })
 
 test('Progress uses real duration and Wrapped excludes undated and unfinished episodes',()=>{
@@ -641,4 +646,25 @@ test('SeaAnime serves cached lists while refreshing and backs off after upstream
   assert.equal(calls,2)
   now+=86400000
   assert.equal((await read()).statusCode,502)
+})
+
+test('Profile links open separate Wrapped and Settings pages and honor saved choices',()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8')
+  const library={progress:[]},preferences={activity:true,discover:true}
+  const ui=runInNewContext(code.slice(code.indexOf('function profile()'),code.indexOf('function mark('))+
+    '\n({profile,settingsPage,profilePage})',{
+      library,preferences,auth:'test',accountWatchMs:0,activeProgress:()=>true,portrait:()=>'',appearance:()=>({}),
+      levelBox:()=>'',watchLabel:()=>'',accountPanel:()=>'',publicPanel:()=>'',icon:()=>'',publicId:''
+    })
+  const profile=ui.profile()
+  assert.match(profile,/href="#wrapped"/)
+  assert.match(profile,/href="#settings"/)
+  assert.doesNotMatch(profile,/class="wrapped"|data-pref|<details/)
+  assert.equal(ui.settingsPage().match(/ checked/g).length,3)
+  library.auto=false
+  preferences.activity=false
+  const settings=ui.settingsPage()
+  assert.match(settings,/href="#profile"/)
+  assert.equal(settings.match(/ checked/g).length,1)
+  assert.match(settings,/data-pref="discover" checked/)
 })

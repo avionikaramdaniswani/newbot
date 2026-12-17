@@ -5,6 +5,11 @@ const root=drama?'/drama':'/anime'
 const brand=drama?'SeaDrama':'SeaAnime'
 const subject=drama?'drama':'anime'
 const icons={
+  arrow:'M9 5l7 7-7 7',
+  wrapped:'M4 19V9m5 10V4m5 15v-7m5 7V6',
+  settings:'M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  friends:'M2 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2M5 7a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0m11-3a3.5 3.5 0 0 1 0 7m1 3a5 5 0 0 1 5 5v1',
+  clock:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18m0 5v5l3 2',
   lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
   trophy:'M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 2v6m-5 1h10',
   heart:'M20.8 5.7a5.5 5.5 0 0 0-7.8 0L12 6.8l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.5a5.5 5.5 0 0 0 0-7.8Z',
@@ -539,6 +544,7 @@ async function post(path,body,base=root){
   return r.json()
 }
 let phoneTail='',guestMs=0
+const preferences={discover:true,activity:true}
 window.addEventListener('storage',event=>{
   if(event.key==='sea-watch-change')location.reload()
 })
@@ -588,7 +594,9 @@ async function loadProfile(){
       accountLook=result.look
       if(result.resumeKey)resumeKey='sea-'+subject+'-resume-'+result.resumeKey
       publicId=result.publicId||''
-      shareActivity=!!result.activity
+      preferences.discover=result.discover??!publicId
+      preferences.activity=result.activity??!publicId
+      shareActivity=!!publicId&&preferences.activity
       library=result.data||{saved:[],recent:[]}
       phoneTail=result.phoneTail||''
     }catch{
@@ -623,7 +631,7 @@ async function sync(){
 }
 function publicPanel(){
   return `<section class="sharing"><h2>Profil publik</h2>
-    <p>Tautan menampilkan foto, banner, nama, bio, koleksi tersimpan, dan jumlah episode selesai. Nama juga tampil di leaderboard. Like dan riwayat tetap privat.</p>
+    <p>Pemilik tautan bisa melihat profil, koleksi, dan jumlah episode selesai. Nama tampil di peringkat. Riwayat dan suka tetap privat.</p>
     <div class="actions">${publicId?`<a href="${link('viewer',{id:publicId})}">Pratinjau</a>
     <button class="primary" data-public-share>Bagikan</button><button data-publish="off">Nonaktifkan</button>`:
     '<button class="primary" data-publish="on">Aktifkan tautan</button>'}</div></section>`
@@ -764,16 +772,30 @@ function profile(){
     for(const genre of arr(p.genres))counts.set(genre,(counts.get(genre)||0)+1)
   }
   const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>esc(x[0]))
+
+  const rows=[['friends','Teman','friends'],['leaderboard','Peringkat','trophy'],['wrapped','Wrapped','wrapped'],['settings','Pengaturan','settings']]
   return `<section class="socialProfile">${portrait(appearance(),true)}
-    ${accountPanel()}
-    <div class="socialCounts"><span><b>${done}</b>Episode</span><span><b id="followers">—</b>Pengikut</span><a href="#friends"><b id="following">—</b>Mengikuti</a></div>
-    ${levelBox(Math.floor((auth?accountWatchMs:library.guestWatchMs||0)/60000))}
-    <div class="timeRow">Waktu tonton <strong id="watchTime">${watchLabel()}</strong></div>
+    ${auth?'<a class="accountStatus" href="#settings">NoMercy Account Center '+icon('arrow')+'</a>':'<button class="accountStatus" data-link-wa>Tautkan WhatsApp '+icon('arrow')+'</button>'}
     ${top.length?`<div class="genreRow">${top.map(g=>`<span>${g}</span>`).join('')}</div>`:''}
-    <div class="shortcuts"><a href="#friends">${icon('profile')}Teman</a><a href="#leaderboard">${icon('trophy')}Peringkat</a></div>
-    ${auth?'<div id="friendPreview"></div>':''}
-    ${wrappedCard()}
-    ${auth?`<details class="privacy"><summary>Profil publik & privasi</summary>${publicPanel()}<div id="socialPrefs"></div></details><button data-logout>Keluar dari kedua aplikasi</button>`:''}</section>`
+    <div class="socialCounts"><span><b>${done}</b>Episode selesai</span><span><b id="followers">${auth?'—':0}</b>Pengikut</span><a href="#friends"><b id="following">${auth?'—':0}</b>Mengikuti</a></div>
+    <div class="watchProgress">${levelBox(Math.floor((auth?accountWatchMs:library.guestWatchMs||0)/60000))}
+    <div class="timeRow">${icon('clock')} Waktu tonton <strong id="watchTime">${watchLabel()}</strong></div></div>
+    <div class="profileMenu">${rows.map(([route,name,symbol])=>`<a href="#${route}">${icon(symbol)}<span>${name}</span>${icon('arrow')}</a>`).join('')}</div>
+    ${auth?'<div id="friendPreview"></div>':''}</section>`
+}
+function profilePage(title,body){
+  return `<section class="profilePage"><a class="back" href="#profile">${icon('back')} Profil</a><h1>${title}</h1>${body}</section>`
+}
+function settingsPage(){
+  const options=[['discover','Tampilkan profil','Di komunitas, komentar, dan peringkat'],['activity','Bagikan aktivitas','Pengikut bisa melihat judul yang sedang kamu tonton']]
+  return profilePage('Pengaturan',`${accountPanel()}
+    <section class="prefGroup"><h2>Pemutar</h2>
+      <label><span>Lanjut otomatis<small>Putar episode berikutnya setelah video selesai</small></span><input type="checkbox" id="auto" ${library.auto!==false?'checked':''}></label>
+    </section>
+    ${auth?`<section class="prefGroup">${publicPanel()}
+      <div id="socialPrefs">${options.map(([id,name,description])=>`<label><span>${name}<small>${description}</small></span><input type="checkbox" data-pref="${id}" ${preferences[id]?'checked':''}></label>`).join('')}</div>
+      ${publicId?'':'<small>Pilihan berbagi berlaku setelah tautan profil diaktifkan.</small>'}
+    </section><button data-logout>Keluar dari kedua aplikasi</button>`:''}`)
 }
 function mark(seconds,done=false){
   if(!episode||!Number.isFinite(seconds))return
@@ -1063,11 +1085,11 @@ async function render(){
   document.body.classList.toggle('inRoom',!!room)
   $('header').hidden=!!route&&!Object.hasOwn(menu,route)
   if(previous && previous.room!==room)post('party',{device:deviceKey,action:'leave',room:previous.room}).catch(()=>{})
-  const tab=route==='viewer'?'profile':Object.hasOwn(menu,route)?route:'home'
+  const tab=['viewer','wrapped','settings','friends'].includes(route)?'profile':Object.hasOwn(menu,route)?route:'home'
   $('input').value=(p.get('q')||'').slice(0,100)
   rememberQuery($('input').value)
   $('nav').innerHTML=Object.entries(menu).map(([key,name])=>`<a ${key===tab?'aria-current="page"':''} href="#${key}">${icon(key)}${name}</a>`).join('')
-  document.title=(menu[tab]||brand)+' · '+brand
+  document.title=(route==='wrapped'?'Wrapped':route==='settings'?'Pengaturan':menu[tab]||brand)+' · '+brand
   const shape=room||route==='watch'?'video':route==='detail'?'detail':tab
   main.innerHTML=`<div class="skeleton sk-${shape}" role="status" aria-label="Memuat">${'<i></i>'.repeat(7)}</div>`
   const animeStart=!drama&&(!route||route==='home')
@@ -1080,7 +1102,7 @@ async function render(){
       party={...data,room}
       id=data.episode
     }
-    const body=await (route==='rooms'?roomList():route==='friends'?friends():route==='viewer'?viewer(id):tab==='profile'?profile():(room||route==='watch')&&id?watch(id):route==='detail'&&id?detail(id):
+    const body=await (route==='wrapped'?profilePage('Wrapped',wrappedCard()):route==='settings'?settingsPage():route==='rooms'?roomList():route==='friends'?friends():route==='viewer'?viewer(id):tab==='profile'?profile():(room||route==='watch')&&id?watch(id):route==='detail'&&id?detail(id):
       tab==='explore'?explore(p):(route==='schedule'||route==='categories')?schedule(p):route==='leaderboard'?leaderboard():tab==='library'?collection(p):home())
     if(active.signal.aborted)return
     if(animeStart&&($('#join input')?.value||document.activeElement===$('#join input'))){
@@ -1137,6 +1159,17 @@ async function render(){
   }
 }
 main.onchange=e=>{
+  const pref=e.target.dataset.pref
+  if(pref&&Object.hasOwn(preferences,pref)){
+    const input=e.target
+    input.disabled=true
+    post('community',{action:'settings',id:pref,on:input.checked}).then(()=>{
+      preferences[pref]=input.checked
+      shareActivity=!!publicId&&preferences.activity
+    }).catch(()=>{input.checked=!input.checked;toast('Pengaturan gagal disimpan')})
+      .finally(()=>{input.disabled=false})
+    return
+  }
   if(e.target.id==='month'){$('.wrapped').outerHTML=wrappedCard(e.target.value);return}
   if(e.target.id==='auto'){library.auto=e.target.checked;save()}
   if(e.target.matches('select'))location.hash=link('explore',{genre:e.target.value})
@@ -1160,8 +1193,12 @@ main.onclick=async e=>{
     b.disabled=true
     post('profile',{publish:d.publish==='on'}).then(result=>{
       publicId=result.publicId
-      if(!publicId)shareActivity=false
-      if($('.sharing')){$('.sharing').outerHTML=publicPanel();socialPreview()}
+      if(publicId){
+        preferences.discover=result.discover
+        preferences.activity=result.activity
+      }
+      shareActivity=!!publicId&&preferences.activity
+      if($('.sharing'))render()
       toast(publicId?'Tautan profil aktif':'Tautan dinonaktifkan')
     }).catch(()=>{b.disabled=false;toast('Gagal memperbarui tautan')})
     return
@@ -1248,7 +1285,7 @@ async function friends(){
     <h2>Temukan teman</h2>${suggestions.map(p=>personRow(p,false)).join('')||'<p class="hint">Belum ada saran baru.</p>'}`
 }
 async function socialPreview(){
-  const box=$('#friendPreview'),prefs=$('#socialPrefs')
+  const box=$('#friendPreview')
   if(!box)return
   try{
     const data=await post('community',{action:'list'})
@@ -1257,18 +1294,6 @@ async function socialPreview(){
     $('#following').textContent=data.following.length
     const active=data.following.filter(p=>p.watch)
     box.innerHTML=active.length?'<h2>Sedang menonton</h2>'+active.slice(0,3).map(p=>personRow(p,true)).join(''):''
-    prefs.innerHTML=publicId?Object.entries({discover:'Tampilkan profil di komunitas, komentar, dan peringkat',activity:'Bagikan judul yang sedang ditonton ke pengikut'}).map(([id,text])=>
-      `<label><input type="checkbox" data-pref="${id}" ${data[id]?'checked':''}>${text}</label>`).join(''):''
-    prefs.onchange=async e=>{
-      const input=e.target
-      input.disabled=true
-      try{
-        await post('community',{action:'settings',id:input.dataset.pref,on:input.checked})
-        if(input.dataset.pref==='activity')shareActivity=input.checked
-      }
-      catch{input.checked=!input.checked;toast('Pengaturan gagal disimpan')}
-      finally{input.disabled=false}
-    }
   }catch{box.textContent='Data teman belum tersedia.'}
 }
 async function roomList(){
@@ -1354,7 +1379,7 @@ function accountPanel(){
     return ['saved','liked','recent','progress'].some(k=>arr(local[k]).length)||local.look&&!accountLook
   })
   return '<div class="waPanel"><strong>NoMercy Account Center</strong><small>'+(broken?'Muat ulang untuk sinkronisasi':'WhatsApp terhubung')+(phoneTail?' · •••• '+esc(phoneTail):'')+'</small>'+
-    '<button data-link-wa>'+(phoneTail?'Verifikasi ulang atau ganti akun':'Tautkan WhatsApp')+'</button>'+
+    '<button data-link-wa>Verifikasi ulang atau ganti akun</button>'+
     (pending?'<button data-import-guest>Gabungkan data tamu'+(guestMs>=1000?' · '+durationLabel(Math.floor(guestMs/1000)):'')+'</button>':'')+'</div>'
 }
 function linkWhatsApp(){

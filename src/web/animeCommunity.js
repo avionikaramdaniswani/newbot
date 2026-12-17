@@ -19,10 +19,10 @@ export async function registerCommunity(app,db,session,scope,accounts){
     const bad=()=>reply.code(400).send({})
     if(action==='settings'){
       if(typeof on!=='boolean'||!['activity','discover'].includes(id))return bad()
-      const change={$set:{[id]:on}}
+      const change={$set:{[id]:on},$setOnInsert:{version:0}}
       if(id==='activity'&&!on)change.$unset={nowPlaying:1}
-      const result=await profiles.updateOne({_id:me,publicId:{$exists:true}},change)
-      return result.matchedCount?{ok:true}:bad()
+      const result=await profiles.updateOne({_id:me},change,{upsert:true})
+      return result.matchedCount||result.upsertedCount?{ok:true}:bad()
     }
     if(action==='list'){
       const mine=await profiles.findOne({_id:me},{projection:{publicId:1,activity:1,discover:1}})
@@ -40,7 +40,7 @@ export async function registerCommunity(app,db,session,scope,accounts){
         for(const p of all)p.watchMs=totals.get(p._id)||0
       }
       const following=people.map(p=>({...person(p),watch:p.activity&&p.nowPlaying?.at>Date.now()-20000?p.nowPlaying:null}))
-      return {following,followers,suggestions:suggestions.map(person),activity:!!mine?.activity,discover:!!mine?.discover}
+      return {following,followers,suggestions:suggestions.map(person),activity:mine?.activity??true,discover:mine?.discover??true}
     }
     if(!key(id))return bad()
     const target=await profiles.findOne({publicId:id},{projection:fields})

@@ -107,13 +107,15 @@ export async function registerAnimeSocial(app,db,scope='anime',central){
     }
     if(typeof req.body?.publish==='boolean'){
       if(!req.body.publish){
-        await profiles.updateOne({_id},{$unset:{publicId:1,activity:1,discover:1,nowPlaying:1}})
+        await profiles.updateOne({_id},{$unset:{publicId:1,nowPlaying:1}})
         return {publicId:''}
       }
+      const prior=await profiles.findOne({_id},{projection:{discover:1,activity:1}})
+      const defaults={discover:prior?.discover??true,activity:prior?.activity??true}
       const result=await profiles.findOneAndUpdate({_id},
-        {$set:{publicId:randomBytes(16).toString('hex')},$setOnInsert:{version:0}},
+        {$set:{publicId:randomBytes(16).toString('hex'),...defaults},$setOnInsert:{version:0}},
         {upsert:true,returnDocument:'after'})
-      return {publicId:result.publicId}
+      return {publicId:result.publicId,...defaults}
     }
     const {data,version}=req.body??{}
     if(!data){
