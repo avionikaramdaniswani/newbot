@@ -20,3 +20,15 @@ Deploy repo ke aplikasi Heroku, aktifkan satu proses `web`, lalu buka alamat HTT
 
 Untuk mencoba lokal, gunakan Node.js 24, simpan konfigurasi yang sama dalam `.env`, jalankan `npm install` lalu `node --env-file=.env src/index.js`. Buka http://127.0.0.1:3000. Setelah terhubung, kirim pesan dari nomor lain dan lihat log proses. Restart proses untuk memeriksa bahwa sesi terbaca kembali.
 
+
+### SeaDrama
+
+Set `APISHORT_API_KEY` in the server environment and restart to use Melolo for
+`.drama`. Never include this value in a browser bundle or a public URL.
+Without the key the catalog uses DramaBox. Existing numeric DramaBox bookmarks
+remain available. Melolo titles use a separate `ml-` prefix. Topic filters use
+Indonesian keyword searches.
+
+Run one web process or enable sticky sessions. Temporary media tickets and a
+64 MiB playback cache are local to each process. The server prepares up to two
+unlocked tracks concurrently using FFmpeg, with a 32 MiB limit per track.

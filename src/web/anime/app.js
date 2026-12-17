@@ -115,7 +115,7 @@ async function home(){
     if(!picks.length)throw Error()
     return hero(picks.slice(0,5))+shortcuts()+joinPanel()+
       shelf('Lanjut nonton',library.recent.filter(a=>!library.progress.some(p=>p.id===a.resume&&p.done&&!p.at)),link('library',{tab:'recent'}))+
-      (sections.length?sections:[data]).map((items,i)=>shelf(['Wajib ditonton','Sedang populer','Drama pilihan'][i]||'Rekomendasi',items,'#explore')).join('')
+      (sections.length?sections:[data]).map((items,i)=>shelf(['Wajib ditonton','Drama pilihan','Rekomendasi'][i]||'Rekomendasi',items,'#explore')).join('')
   }
   const latest=arr(data.latestEpisodes||data.latest_episodes||data)
   const featured=clean(data.featured).length?clean(data.featured):clean(latest)
@@ -206,7 +206,7 @@ function episodes(list,active){
   if(!valid.length)return '<p>Episode belum tersedia.</p>'
   const locked=valid.filter(e=>e.locked).length
   return `<div class="heading"><h2>Episode <small>${valid.length}</small></h2><button data-sort>Balik urutan</button></div>
-    ${locked?`<p class="lockNote">${valid.length-locked} episode tersedia · ${locked} terkunci di DramaBox</p>`:''}
+    ${locked?`<p class="lockNote">${valid.length-locked} episode tersedia · ${locked} terkunci</p>`:''}
     <div class="episodes">${valid.map(e=>e.locked?`<span class="locked" aria-label="Episode ${esc(e.num)} terkunci">${esc(e.num)} ${icon('lock')}</span>`:
     `<a ${library.progress?.some(p=>p.id===e.slug&&p.done)?'class="finished" title="Selesai"':''} ${active===e.slug?'aria-current="true"':''} href="${link('watch',{id:e.slug})}">${esc(e.num??e.number??e.episode??e.title?.match(/Episode\s+([\d.]+)/i)?.[1]??e.title)}</a>`).join('')}</div>`
 }
@@ -240,8 +240,8 @@ function sources(a){
     if(!urls.has(url))urls.set(url,{url,backup:'/anime/media/'+id,native:true,label:item.name||'Pixel HD'})
   }
   for(const s of [...arr(a.mirrors),...arr(a.sources),{url:a.default_iframe}]){
-    const url=secure(s.url)
-    if(!url||new URL(url).hostname==='pixeldrain.com')continue
+    const url=/^\/drama\/media\/[a-f0-9]{40}$/.test(s.url)?s.url:secure(s.url)
+    if(!url||url.startsWith('https:')&&new URL(url).hostname==='pixeldrain.com')continue
     const native=direct(url)||[s.type,s.kind].some(t=>/^(?:video\/)?(?:mp4|webm|m4v)$/i.test(t))
     if(native||!urls.has(url))urls.set(url,{url,native,label:[s.name||s.label||s.server||'Utama',s.quality].filter(Boolean).join(' ')})
   }
@@ -283,7 +283,7 @@ async function watch(id){
   return `<a class="back" href="${link('detail',{id:series})}">${icon('back')} Detail ${subject}</a>
     <div id="screen"></div><div id="tools"></div><h1>${esc(a.title)}</h1>
     <div class="reactions">${animeActions()}</div>
-    ${drama?'':servers.length?`<details class="serverOptions"><summary>Server pemutar</summary><div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${s.native?'Simpan posisi · ':''}${esc(s.label)}</button>`).join('')}</div></details>`:'<p>Belum ada server yang tersedia.</p>'}
+    ${drama&&servers.length<2?'':servers.length?`<details class="serverOptions"><summary>${drama?'Kualitas video':'Server pemutar'}</summary><div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${!drama&&s.native?'Simpan posisi · ':''}${esc(s.label)}</button>`).join('')}</div></details>`:'<p>Belum ada server yang tersedia.</p>'}
     <div class="pages">${prev?`<a href="${link('watch',{id:prev})}">← Sebelumnya</a>`:''}
     ${next?`<a class="primary" href="${link('watch',{id:next})}">Selanjutnya →</a>`:''}</div>
     ${partyBox()}${episodes(a.episode_list,id)}<section id="discussion"></section>`
@@ -363,10 +363,10 @@ async function refreshDrama(video,server){
     server.retried=true
     try{
       const res=await fetch(root+'/api?path=episode/'+episode.id+'&refresh=1',{signal})
-      const next=sources((await res.json()).data)[0]
+      const next=sources((await res.json()).data).find(item=>item.label===server.label)
       if(signal.aborted||video!==$('#screen video'))return
       if(next?.native){
-        server.url=next.url
+        Object.assign(server,next)
         return play(servers.indexOf(server))
       }
     }catch{}
@@ -391,7 +391,15 @@ function play(i,backup=false){
     },10000)
     v.onerror=()=>{
       if(v!==$('#screen video'))return
-      if(s.refreshable)return refreshDrama(v,s)
+      if(s.refreshable){
+        if(s.url.startsWith('/drama/media/')&&[3,4].includes(v.error?.code)&&v.readyState){
+          if(i!==servers.length-1)return play(servers.length-1)
+          $(party?'#roomStatus':'#tools').textContent='Perangkat ini gagal mendekode video. Coba kualitas lain.'
+          return
+        }
+        if(s.retried&&i===0&&servers.length>1&&!servers.at(-1).retried)return play(servers.length-1)
+        return refreshDrama(v,s)
+      }
       if(!backup&&s.backup&&v.error?.code!==3)return play(i,true)
       const next=servers.findIndex((item,k)=>k>i&&item.native)
       if(next>=0)return play(next)
@@ -981,7 +989,7 @@ async function render(){
     if($('[data-more]')&&$('.synopsis').scrollHeight<=$('.synopsis').clientHeight)$('[data-more]').remove()
   }catch(error){
     if(active.signal.aborted)return
-    if(drama&&route==='watch'){main.innerHTML=back+'<p class="empty">Episode tidak tersedia. Coba lagi atau buka judulnya di DramaBox.</p><button class="primary" data-retry>Coba lagi</button>';return}
+    if(drama&&route==='watch'){main.innerHTML=back+'<p class="empty">Episode tidak tersedia. Coba lagi nanti.</p><button class="primary" data-retry>Coba lagi</button>';return}
     if(room && error.message==='404'){
       main.innerHTML='<div class="empty"><h2>Ruangan tidak tersedia</h2><p>Kode salah, ruangan penuh, atau sudah berakhir.</p><a href="#home">Ke beranda</a></div>'
       return

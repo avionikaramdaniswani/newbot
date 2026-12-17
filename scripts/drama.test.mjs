@@ -31,7 +31,7 @@ test('Drama catalog, detail and player stop at locked episodes',async t=>{
       return Response.json({success:true,bookId:'123',chapterId:url.searchParams.get('chapter'),video_url:'https://cdn.dramaboxdb.com/v.mp4'})
     }
     return Response.json({success:true,book,episodes:[0,1,2].map(index=>({id:String(index+4),index,unlock:index<2,price:0}))})
-  })
+  },'')
   assert.match((await app.inject('/drama')).body,/data-app="drama"/)
   assert.doesNotMatch((await app.inject('/anime')).body,/SeaDrama/)
   const get=path=>app.inject('/drama/api?path=episode/123-'+path)
@@ -51,4 +51,70 @@ test('Drama catalog, detail and player stop at locked episodes',async t=>{
   assert.match(await ui.detail('123'),/1 terkunci/)
   assert.match(await ui.watch('123-5'),/id="screen"/)
   assert.equal(streams,3)
+})
+
+test('Melolo isolates numeric bookmarks, preserves long IDs and restricts playback',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  const id='7715313434430016565'
+  const calls=[]
+  registerDrama(app,async(url,opts)=>{
+    calls.push(url.href)
+    if(url.hostname!=='apishort.com'){
+      assert.equal(opts.headers['X-API-Key'],undefined)
+      return Response.json({success:true,book:{id:'123',title:'Arsip'},episodes:[]})
+    }
+    assert.equal(opts.headers['X-API-Key'],'test-only')
+    assert.equal(opts.redirect,'error')
+    const book={id,name:'Cinta',episodes:4}
+    if(url.pathname.endsWith('/home')||url.pathname.endsWith('/search'))return Response.json({code:0,data:[book]})
+    if(url.pathname.endsWith('/detail/'+id))return Response.json({code:0,...book,videos:[1,2,3,4].map(episode=>({episode}))})
+    assert.equal(url.searchParams.get('id'),id)
+    const ep=Number(url.searchParams.get('ep'))
+    return Response.json({code:200,episodeNumber:ep,locked:ep===3,qualityList:[
+      {url:'https://example.org/video.mp4'},
+      {url:'https://v19-ml.melolostatic.com/file.mp4',label:'720p',kid:'ab'.repeat(16),key:'cd'.repeat(16)}
+    ]})
+  },'test-only')
+  const get=p=>app.inject('/drama/api?path='+p)
+  assert.equal((await get('home')).json().data.featured[0].slug,'ml-'+id)
+  assert.equal((await get('search&q=cinta')).json().data[0].title,'Cinta')
+  assert.equal((await get('detail/123')).json().data.title,'Arsip')
+  assert.equal((await get('detail/ml-'+id)).json().data.episodes.length,4)
+  const watch='episode/ml-'+id+'-'
+  const ep=await get(watch+'2')
+  assert.ok(!ep.body.includes('test-only'))
+  const {sources,next_episode}=ep.json().data
+  assert.equal(sources.length,1)
+  assert.equal(sources[0].quality,'720p')
+  assert.match(sources[0].url,/^\/drama\/media\/[a-f0-9]{40}$/)
+  assert.ok(!ep.body.includes('melolostatic')&&!ep.body.includes('cd'.repeat(16)))
+  assert.equal((await app.inject({url:sources[0].url,headers:{'sec-fetch-site':'cross-site'}})).statusCode,403)
+  assert.equal(next_episode,'ml-'+id+'-3')
+  assert.equal((await get(watch+'3')).statusCode,403)
+  assert.equal((await get(watch+'4')).json().data.next_episode,null)
+  assert.equal((await get(watch+'5')).statusCode,404)
+  assert.equal(calls.filter(x=>x.includes('/detail/'+id)).length,1)
+})
+
+test('Melolo temporary player accepts seeks and rejects unknown media',async t=>{
+  const {registerMeloloMedia}=await import('../src/web/meloloMedia.js')
+  const {execFileSync}=await import('node:child_process')
+  const {default:ffmpeg}=await import('@ffmpeg-installer/ffmpeg')
+  const sample=execFileSync(ffmpeg.path,['-loglevel','error','-f','lavfi','-i','color=red:s=96x96:d=1',
+    '-c:v','mpeg4','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1'],{windowsHide:true})
+  const app=Fastify()
+  t.after(()=>app.close())
+  let requests=0
+  const issue=registerMeloloMedia(app,async()=>{requests++;return new Response(sample)})
+  assert.equal((await app.inject('/drama/media/unknown')).statusCode,404)
+  const url=issue({url:'https://v19-ml.melolostatic.com/test.mp4'})
+  const seek=range=>app.inject({url,headers:{range}})
+  const first=await seek('bytes=0-63')
+  assert.equal(first.statusCode,206)
+  assert.equal(first.rawPayload.length,64)
+  assert.equal(first.rawPayload.toString('ascii',4,8),'ftyp')
+  assert.equal((await seek('bytes=-32')).rawPayload.length,32)
+  assert.equal((await seek('bytes=999999-')).statusCode,416)
+  assert.equal(requests,1)
 })
