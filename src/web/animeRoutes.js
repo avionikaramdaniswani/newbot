@@ -24,12 +24,12 @@ export function registerAnime(app,request=fetch){
     serve('/anime/'+file,type,body)
     serve(path,type,body,true)
   }
-  serve('/anime/nomi.svg','image/svg+xml',read('nomi.svg'))
+  serve('/anime/mution.svg','image/svg+xml',read('mution.svg'))
   serve('/anime','text/html',html)
   serve('/drama','text/html',html.replace('<html lang="id">','<html lang="id" data-app="drama">')
-    .replace('NomiAnime','NomiDrama').replace('>Anime</em>','>Drama</em>').replace('Cari anime','Cari drama').replace('Cari judul anime','Cari judul drama'))
+    .replace('Mutionime','MuDrama').replace('</em>tionime','</em>Drama').replace('Cari anime','Cari drama').replace('Cari judul anime','Cari judul drama'))
   serve('/cinema','text/html',html.replace('<html lang="id">','<html lang="id" data-app="cinema">')
-    .replace('NomiAnime','NomiCinema').replace('>Anime</em>','>Cinema</em>').replace('Cari anime','Cari film dan serial').replace('Cari judul anime','Cari film atau serial'))
+    .replace('Mutionime','Mutionema').replace('</em>tionime','</em>tionema').replace('Cari anime','Cari film dan serial').replace('Cari judul anime','Cari film atau serial'))
   serve('/cinema/hls.mjs','text/javascript',readFileSync(new URL(import.meta.resolve('hls.js')),'utf8'))
   for(const frame of ['luna','koi','bloom']){
     const svg=read(frame+'.svg')

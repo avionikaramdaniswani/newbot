@@ -5,20 +5,20 @@ import {registerAnime} from '../src/web/animeRoutes.js'
 import {registerCinema} from '../src/web/cinemaRoutes.js'
 import {createShop} from '../src/core/shop.js'
 
-test('NomiCinema opens public group links and private signed links',async t=>{
+test('Mutionema opens public group links and private signed links',async t=>{
   const app=Fastify()
   t.after(()=>app.close())
   registerAnime(app)
   const html=await app.inject('/cinema')
   assert.match(html.body,/data-app="cinema"/)
-  assert.match(html.body,/NomiCinema/)
+  assert.match(html.body,/Mutionema/)
   assert.match(html.body,/Cari film atau serial/)
   assert.equal((await app.inject('/cinema/hls.mjs')).statusCode,200)
   const shop=createShop({getPublicUrl:()=> 'https://example.org',issueCinema:async()=> 'private'})
   for(const remoteJid of ['1@g.us','2@s.whatsapp.net']){
     let btn
     await shop.openAnime({sendMessage:async(_,body)=>{btn=body.nativeFlow[0]}},{key:{remoteJid}},()=>true,false,true)
-    assert.equal(btn.text,'Buka NomiCinema')
+    assert.equal(btn.text,'Buka Mutionema')
     assert.equal(btn.url,'https://example.org/cinema'+(remoteJid.endsWith('@g.us')?'':'#login=private'))
   }
 })

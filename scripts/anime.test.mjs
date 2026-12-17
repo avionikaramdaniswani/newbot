@@ -294,7 +294,7 @@ test('Progress uses real duration and Wrapped excludes undated and unfinished ep
     {id:'c',done:true,month:'2026-11',show:'Old'},{id:'d',done:true,month:'2026-12',show:'New',genres:['Drama']}]}
   const ui=runInNewContext(code.slice(code.indexOf('function playbackBadge'),code.indexOf('function cards'))+
     code.slice(code.indexOf('function monthly'),code.indexOf('function wrappedCard'))+
-    '\n({monthly,playbackBadge})',{activeProgress:()=>true,brand:'NomiAnime',library,clock:String,arr:x=>x||[]})
+    '\n({monthly,playbackBadge})',{activeProgress:()=>true,brand:'Mutionime',library,clock:String,arr:x=>x||[]})
   assert.match(ui.playbackBadge('a'),/max="120" value="42"/)
   assert.match(ui.playbackBadge('b'),/Selesai/)
   delete library.progress[0].duration
@@ -606,7 +606,7 @@ test('Follow, activity privacy, comments, replies and likes across two sessions'
   assert.equal(comments.length,1)
 })
 
-test('NomiAnime shows history while loading and keeps a snapshot when the catalog fails',async()=>{
+test('Mutionime shows history while loading and keeps a snapshot when the catalog fails',async()=>{
   const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8').split("$('form button').innerHTML")[0]
   const storage=new Map()
   const calls=[]
@@ -621,7 +621,7 @@ test('NomiAnime shows history while loading and keeps a snapshot when the catalo
     }
   })
   assert.match(ui.animeShell(),/Riwayat lokal/)
-  assert.match(ui.animeShell(),/Watch Party/)
+  assert.match(ui.animeShell(),/Mution Party/)
   assert.match(await ui.home(),/Katalog cadangan/)
   assert.deepEqual(calls,['home','terbaru'])
   await assert.rejects(ui.home())
@@ -629,7 +629,7 @@ test('NomiAnime shows history while loading and keeps a snapshot when the catalo
   assert.match(ui.animeShell(),/Riwayat lokal/)
 })
 
-test('NomiAnime serves cached lists while refreshing and backs off after upstream failure',async t=>{
+test('Mutionime serves cached lists while refreshing and backs off after upstream failure',async t=>{
   let now=Date.now(),calls=0
   t.mock.method(Date,'now',()=>now)
   const app=Fastify()
