@@ -13,7 +13,7 @@ export function registerAnime(app,request=fetch){
   function serve(path,type,body,immutable=false){
     app.get(path,async (_,reply)=>reply.type(type+'; charset=utf-8')
       .header('Cache-Control',immutable?'public, max-age=31536000, immutable':'no-store').header('Referrer-Policy','no-referrer')
-      .header('Content-Security-Policy',policy)
+      .header('Content-Security-Policy',path==='/cinema'?policy.replace('media-src ','media-src blob: ').replace('connect-src \'self\'','connect-src \'self\' blob:'):policy)
       .send(body))
   }
   for(const [file,type] of [['app.js','text/javascript'],['style.css','text/css']]){
@@ -28,6 +28,9 @@ export function registerAnime(app,request=fetch){
   serve('/anime','text/html',html)
   serve('/drama','text/html',html.replace('<html lang="id">','<html lang="id" data-app="drama">')
     .replace('NomiAnime','NomiDrama').replace('>Anime</em>','>Drama</em>').replace('Cari anime','Cari drama').replace('Cari judul anime','Cari judul drama'))
+  serve('/cinema','text/html',html.replace('<html lang="id">','<html lang="id" data-app="cinema">')
+    .replace('NomiAnime','NomiCinema').replace('>Anime</em>','>Cinema</em>').replace('Cari anime','Cari film dan serial').replace('Cari judul anime','Cari film atau serial'))
+  serve('/cinema/hls.mjs','text/javascript',readFileSync(new URL(import.meta.resolve('hls.js')),'utf8'))
   for(const frame of ['luna','koi','bloom']){
     const svg=read(frame+'.svg')
     app.get('/anime/frames/'+frame+'.svg',async(_,reply)=>reply.type('image/svg+xml')

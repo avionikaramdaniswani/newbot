@@ -75,6 +75,7 @@ test('WhatsApp OTP, shared session, guest claim, combined rank, DM and logout',a
   const central=await registerWatchAccounts(app,db,{withSession:fn=>fn({withTransaction:work=>work()})},()=>socket)
   const issue=await registerAnimeSocial(app,db,'anime',central)
   await registerAnimeSocial(app,db,'drama',central)
+  await registerAnimeSocial(app,db,'cinema',central)
   let cookie='',id=''
   const post=(url,payload={},headers={})=>app.inject({url,method:'POST',payload,headers:{cookie,'x-watch-session':id,...headers}})
   const account=(action,extra={})=>post('/watch/account',{action,device:viewer,sessionId:id,...extra},{'x-sea-app':'watch'})
@@ -96,10 +97,11 @@ test('WhatsApp OTP, shared session, guest claim, combined rank, DM and logout',a
   assert.equal((await post('/anime/profile',{look})).statusCode,200)
   const profile=(await post('/drama/profile')).json()
   assert.deepEqual(profile.look,look)
+  assert.deepEqual((await post('/cinema/profile')).json().look,look)
   assert.equal(profile.phoneTail,'6789')
   assert.equal(profile.watchMs,6500)
   assert.equal((await post('/drama/profile',{}, {'x-watch-session':'c'.repeat(64)})).statusCode,401)
-  for(const scope of ['anime','drama']){
+  for(const scope of ['anime','drama','cinema']){
     const rows=(await post('/'+scope+'/leaderboard')).json()
     assert.deepEqual(rows,[{name:'Penonton privat',seconds:6,mine:true}])
   }

@@ -1,9 +1,10 @@
 const $=q=>document.querySelector(q)
 const main=$('main')
 const drama=document.documentElement?.dataset?.app==='drama'
-const root=drama?'/drama':'/anime'
-const brand=drama?'NomiDrama':'NomiAnime'
-const subject=drama?'drama':'anime'
+const cinema=document.documentElement?.dataset?.app==='cinema'
+const root=cinema?'/cinema':drama?'/drama':'/anime'
+const brand=cinema?'NomiCinema':drama?'NomiDrama':'NomiAnime'
+const subject=cinema?'cinema':drama?'drama':'anime'
 const icons={
   arrow:'M9 5l7 7-7 7',
   wrapped:'M4 19V9m5 10V4m5 15v-7m5 7V6',
@@ -23,7 +24,7 @@ const icons={
 }
 const icon=k=>`<svg viewBox="0 0 24 24" fill="${k==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`
 const menu={home:'Beranda',explore:'Jelajahi',library:'Koleksi',profile:'Profil'}
-const categories=drama?{all:'Semua'}:{terbaru:'Terbaru','order/popular':'Populer',movie:'Film',donghua:'Donghua','live-action':'Live action',tokusatsu:'Tokusatsu',upcoming:'Segera tayang'}
+const categories=cinema?{all:'Trending',movie:'Film'}:drama?{all:'Semua'}:{terbaru:'Terbaru','order/popular':'Populer',movie:'Film',donghua:'Donghua','live-action':'Live action',tokusatsu:'Tokusatsu',upcoming:'Segera tayang'}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const link=(route,params={})=>'#'+route+'?'+new URLSearchParams(params)
 const arr=x=>Array.isArray(x)?x:[]
@@ -119,9 +120,10 @@ async function api(path,{q='',page=1}={}){
   const signal=controller.signal
   const params=new URLSearchParams({path,page,q})
   const bounded=typeof AbortSignal!=='undefined'&&AbortSignal.any?
-    AbortSignal.any([signal,AbortSignal.timeout(drama?23000:11000)]):signal
+    AbortSignal.any([signal,AbortSignal.timeout(drama||cinema?23000:11000)]):signal
   const res=await fetch(root+'/api?'+params,{signal:bounded})
   if(drama&&res.status===429)throw Object.assign(Error('quota'),{retryIn:Number(res.headers.get('Retry-After'))||60})
+  if(cinema&&!res.ok)throw Object.assign(Error((await res.json()).error),{filmbox:true})
   if(!res.ok)throw Error('Sumber sedang tidak tersedia.')
   const result=await res.json()
   if(result.stale)toast('Menampilkan katalog tersimpan.')
@@ -171,6 +173,13 @@ async function animeFeed(signal){
 }
 async function home(){
   const signal=controller.signal
+  if(cinema){
+    const {data}=await api('home')
+    const picks=clean(data)
+    return (picks.length?hero(picks.slice(0,5)):'')+shortcuts()+joinPanel()+
+      shelf('Lanjut nonton',library.recent,link('library',{tab:'recent'}))+
+      (picks.length?shelf('Sedang populer',picks,'#explore'):'<p class="empty">Katalog kosong. Coba cari judul.</p>')
+  }
   if(drama){
     const {data}=await api('home').catch(error=>{if(signal.aborted||error.retryIn)throw error;return api('all')})
     const sections=arr(data.sections)
@@ -204,24 +213,25 @@ function animeHome(data){
 const chips=(options,current,href)=>`<div class="chips">${Object.entries(options).map(([key,label])=>`<a href="${href(key)}" ${key===current?'aria-current="true"':''}>${esc(label)}</a>`).join('')}</div>`
 async function explore(p){
   const q=(p.get('q')||'').trim().slice(0,100)
-  const cat=Object.hasOwn(categories,p.get('cat'))?p.get('cat'):drama?'all':'terbaru'
+  const cat=Object.hasOwn(categories,p.get('cat'))?p.get('cat'):drama||cinema?'all':'terbaru'
   const page=Math.min(9999,Math.max(1,parseInt(p.get('page'))||1))
   const genre=slug(p.get('genre'))
   const [{data,pagination},genres]=await Promise.all([
-    api(q?'search':genre?'genre/'+genre:cat,{q,page}),
-    q?null:api('genres').catch(()=>null)
+    api(q?(cinema&&cat==='movie'?'search-movie':'search'):genre?'genre/'+genre:cat,{q,page}),
+    q||cinema?null:api('genres').catch(()=>null)
   ])
   const options=arr(genres?.data).map(g=>({...g,slug:g.slug||g.value})).filter(g=>slug(g.slug)&&!/^(adult|hentai|erotica)$/i.test(g.slug))
   const filter=options.length?`<select aria-label="Genre"><option value="">Semua genre</option>${options.map(g=>`<option value="${g.slug}" ${genre===g.slug?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:''
 
   const more=pagination?.has_next??pagination?.hasNext??(page<Number(pagination?.last_page||pagination?.total_pages||pagination?.totalPages||0)||arr(data).length>=18)
   return (q?`<h1>Hasil “${esc(q)}”</h1>`:`<div class="heading"><h1>Jelajahi</h1>${filter}</div>`+chips(categories,genre?'':cat,k=>link('explore',{cat:k})))+
+    (cinema&&q?chips({all:'Serial',movie:'Film'},cat,k=>link('explore',{q,cat:k})):'')+
     (arr(data).length?cards(data,true):'<p class="empty">Tidak ada hasil. Coba judul lain.</p>')+
     `<div class="pages">${page>1?`<a href="${link('explore',{cat,q,genre,page:page-1})}">← Kembali</a>`:''}
     <small>Halaman ${page}</small>${more?`<a href="${link('explore',{cat,q,genre,page:page+1})}">Berikutnya →</a>`:''}</div>`
 }
 function shortcuts(){
-  return `<div class="shortcuts">${drama?`<a href="#categories">${icon('explore')}Kategori</a>`:`<a href="#schedule">${icon('schedule')}Jadwal</a>`}
+  return `<div class="shortcuts">${cinema?`<a href="#explore">${icon('explore')}Jelajahi</a>`:drama?`<a href="#categories">${icon('explore')}Kategori</a>`:`<a href="#schedule">${icon('schedule')}Jadwal</a>`}
     <a href="#leaderboard">${icon('trophy')}Leaderboard</a></div>`
 }
 function durationLabel(seconds){
@@ -321,8 +331,8 @@ function sources(a){
   for(const s of [...arr(a.mirrors),...arr(a.sources),{url:a.default_iframe}]){
     const url=/^\/drama\/media\/[a-f0-9]{40}$/.test(s.url)?s.url:secure(s.url)
     if(!url||url.startsWith('https:')&&new URL(url).hostname==='pixeldrain.com')continue
-    const native=direct(url)||[s.type,s.kind].some(t=>/^(?:video\/)?(?:mp4|webm|m4v)$/i.test(t))
-    if(native||!urls.has(url))urls.set(url,{url,native,label:[s.name||s.label||s.server||'Utama',s.quality].filter(Boolean).join(' ')})
+    const native=s.type==='hls'||direct(url)||[s.type,s.kind].some(t=>/^(?:video\/)?(?:mp4|webm|m4v)$/i.test(t))
+    if(native||!urls.has(url))urls.set(url,{url,native,...(s.type==='hls'?{hls:true}:{}),...(a.tracks?{tracks:a.tracks}:{}),label:[s.name||s.label||s.server||'Utama',s.quality].filter(Boolean).join(' ')})
   }
   return [...urls.values()].sort((a,b)=>Number(b.native)-Number(a.native))
 }
@@ -362,7 +372,7 @@ async function watch(id){
   return `<a class="back" href="${link('detail',{id:series})}">${icon('back')} Detail ${subject}</a>
     <div id="screen"></div><div id="tools"></div><h1>${esc(a.title)}</h1>
     <div class="reactions">${animeActions()}</div>
-    ${drama&&servers.length<2?'':servers.length?`<details class="serverOptions"><summary>${drama?'Kualitas video':'Server pemutar'}</summary><div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${!drama&&s.native?'Simpan posisi · ':''}${esc(s.label)}</button>`).join('')}</div></details>`:'<p>Belum ada server yang tersedia.</p>'}
+    ${(drama||cinema)&&servers.length<2?'':servers.length?`<details class="serverOptions"><summary>${drama||cinema?'Kualitas video':'Server pemutar'}</summary><div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${!drama&&!cinema&&s.native?'Simpan posisi · ':''}${esc(s.label)}</button>`).join('')}</div></details>`:'<p>Belum ada server yang tersedia.</p>'}
     <div class="pages">${prev?`<a href="${link('watch',{id:prev})}">← Sebelumnya</a>`:''}
     ${next?`<a class="primary" href="${link('watch',{id:next})}">Selanjutnya →</a>`:''}</div>
     ${partyBox()}${episodes(a.episode_list,id)}<section id="discussion"></section>`
@@ -454,15 +464,52 @@ async function refreshDrama(video,server){
   if(signal.aborted||video!==$('#screen video'))return
   $(party?'#roomStatus':'#tools').innerHTML='Video belum bisa diputar. <button data-retry>Coba lagi</button>'
 }
+async function setupCinema(video,source){
+  const controller=new AbortController()
+  const {signal}=controller
+  let hls,subtitle
+  video.releaseCinema=()=>{
+    controller.abort()
+    hls?.destroy()
+    if(subtitle)URL.revokeObjectURL(subtitle)
+  }
+  const track=source.tracks?.find(t=>t.id&&secure(t.url))
+  if(track)fetch(track.url,{signal,credentials:'omit'}).then(async response=>{
+    if(!response.ok)throw Error()
+    let text=(await response.text()).trim()
+    if(signal.aborted)return
+    if(!text.startsWith('WEBVTT'))text='WEBVTT\n\n'+text.replace(/(\d\d:\d\d:\d\d),(\d{3})/g,'$1.$2')
+    const el=document.createElement('track')
+    el.kind='subtitles'
+    el.label='Indonesia'
+    el.srclang='id'
+    el.default=true
+    el.src=subtitle=URL.createObjectURL(new Blob([text],{type:'text/vtt'}))
+    video.append(el)
+    el.track.mode='showing'
+  }).catch(()=>{if(!signal.aborted)toast('Subtitle Indonesia belum bisa dimuat.')})
+  if(!source.hls)return
+  if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=source.url;return}
+  try{
+    const {default:Hls}=await import('/cinema/hls.mjs')
+    if(signal.aborted)return
+    if(!Hls.isSupported())throw Error()
+    hls=new Hls({enableWorker:false})
+    hls.on(Hls.Events.ERROR,(_,err)=>{if(err.fatal&&!signal.aborted)video.onerror?.()})
+    hls.loadSource(source.url)
+    hls.attachMedia(video)
+  }catch{if(!signal.aborted)video.onerror?.()}
+}
 function play(i,backup=false){
   flush()
   const s=servers[i]
   document.querySelectorAll('[data-server]').forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
-  $('#screen').innerHTML=s.native?`<video src="${esc(backup?s.backup:s.url)}" controls playsinline preload="metadata"></video>`:
+  $('#screen').innerHTML=s.native?`<video ${s.hls?'':'src="'+esc(backup?s.backup:s.url)+'"'} controls playsinline preload="metadata"></video>`:
     `<iframe title="Pemutar video" src="${esc(s.url)}" allow="fullscreen; picture-in-picture; autoplay" allowfullscreen referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>`
   smartPlayer()
   const v=$('#screen video')
   if(v){
+    if(s.hls||s.tracks?.length)setupCinema(v,s)
     if(s.refreshable)dramaControls(v)
     v.stopViewing=trackViewing(v,(ms,active)=>reportViewing(ms,active?{series:episode.series,title:episode.title}:null))
     if(backup)$('#tools small').textContent='Jalur cadangan · Posisi tersimpan otomatis'
@@ -490,7 +537,7 @@ function play(i,backup=false){
           return play(fallback)
         }
       }
-      $(party?'#roomStatus':'#tools').textContent='Video langsung gagal dimuat. Server eksternal tidak mendukung sinkronisasi.'
+      $(party?'#roomStatus':'#tools').textContent=cinema?'Video gagal dimuat. Coba kualitas lain atau muat ulang.':'Video langsung gagal dimuat. Server eksternal tidak mendukung sinkronisasi.'
       if(party)$('.cinema details').open=true
     }
     v.onloadeddata=()=>{if(party&&!party.host)followHost(v,party)}
@@ -715,7 +762,7 @@ function editProfile(){
   const dialog=document.createElement('dialog')
   dialog.className='editor'
   dialog.innerHTML=`<form><div class="heading"><h2>Edit profil</h2><button type="button" data-close>Batal</button></div>
-    ${auth?'<small>Perubahan profil berlaku di kedua aplikasi yang terhubung ke Nomi ID.</small>':''}<div id="preview"></div><div class="uploads">${['avatar','banner'].map(k=>`<div><label>${k==='avatar'?'Pilih foto':'Pilih banner'}
+    ${auth?'<small>Perubahan profil berlaku di semua aplikasi Nomi yang terhubung ke Nomi ID.</small>':''}<div id="preview"></div><div class="uploads">${['avatar','banner'].map(k=>`<div><label>${k==='avatar'?'Pilih foto':'Pilih banner'}
     <input type="file" data-image="${k}" accept="image/jpeg,image/png,image/webp"></label>
     <button type="button" data-remove="${k}">Hapus</button></div>`).join('')}</div>
     <small>JPG, PNG, WebP · Maks. 10 MB · Banner 3:1</small>
@@ -795,7 +842,7 @@ function settingsPage(){
     ${auth?`<section class="prefGroup">${publicPanel()}
       <div id="socialPrefs">${options.map(([id,name,description])=>`<label><span>${name}<small>${description}</small></span><input type="checkbox" data-pref="${id}" ${preferences[id]?'checked':''}></label>`).join('')}</div>
       ${publicId?'':'<small>Pilihan berbagi berlaku setelah tautan profil diaktifkan.</small>'}
-    </section><button data-logout>Keluar dari kedua aplikasi</button>`:''}`)
+    </section><button data-logout>Keluar dari semua aplikasi Nomi</button>`:''}`)
 }
 function mark(seconds,done=false){
   if(!episode||!Number.isFinite(seconds))return
@@ -860,6 +907,7 @@ function flush(){
   const v=$('#screen video')
   if(v){
     v.stopViewing?.()
+    v.releaseCinema?.()
     if(!v.ended&&v.currentTime&&!v.dataset.finished)mark(v.currentTime)
     v.onwaiting=v.onplaying=v.onerror=v.onloadeddata=v.onpause=v.onended=v.ontimeupdate=v.onplay=v.onseeked=v.onloadedmetadata=null
   }
@@ -1035,7 +1083,7 @@ function suggest(){
     box.hidden=!library.queries.length
     return
   }
-  if(q.length<2)return
+  if(cinema||q.length<2)return
   searchTimer=setTimeout(async()=>{
     const request=searchRequest=new AbortController()
     try{
@@ -1092,7 +1140,7 @@ async function render(){
   document.title=(route==='wrapped'?'Nomi Wrapped':route==='settings'?'Pengaturan':menu[tab]||brand)+' · '+brand
   const shape=room||route==='watch'?'video':route==='detail'?'detail':tab
   main.innerHTML=`<div class="skeleton sk-${shape}" role="status" aria-label="Memuat">${'<i></i>'.repeat(7)}</div>`
-  const animeStart=!drama&&(!route||route==='home')
+  const animeStart=!cinema&&!drama&&(!route||route==='home')
   if(animeStart){main.innerHTML=animeShell();$('#join').onsubmit=joinRoom}
   window.scrollTo(0,0)
   try{
@@ -1139,6 +1187,13 @@ async function render(){
     if($('[data-more]')&&$('.synopsis').scrollHeight<=$('.synopsis').clientHeight)$('[data-more]').remove()
   }catch(error){
     if(active.signal.aborted)return
+    if(cinema&&error.filmbox){
+      const home=!route||route==='home'
+      main.innerHTML=(home?shortcuts()+joinPanel()+shelf('Lanjut nonton',library.recent,'#library'):back)+
+        '<div class="empty"><p>'+esc(error.message)+'</p><button class="primary" data-retry>Coba lagi</button></div>'
+      if(home)$('#join').onsubmit=joinRoom
+      return
+    }
     if(drama&&error.retryIn){
       const reset=new Date(Date.now()+error.retryIn*1000).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'})
       main.innerHTML=back+'<div class="empty"><h2>Kuota Melolo habis</h2><p>Coba lagi sekitar pukul '+reset+' WIB.</p><button class="primary" data-retry>Coba lagi</button></div>'
@@ -1211,7 +1266,7 @@ main.onclick=async e=>{
       await timeSync
       await account('logout')
       try{
-        for(const scope of ['anime','drama'])sessionStorage.removeItem(scope+'-profile')
+        for(const scope of ['anime','drama','cinema'])sessionStorage.removeItem(scope+'-profile')
         if(resumeKey)localStorage.removeItem(resumeKey)
       }catch{}
       location.reload()
@@ -1374,7 +1429,7 @@ function localCollection(key=storageKey){
 }
 function accountPanel(){
   if(!auth)return '<div class="waPanel"><strong>Nomi ID</strong><small>Mode tamu · Tautkan akun untuk menyimpan progres.</small><button class="primary" data-link-wa>Tautkan WhatsApp</button></div>'
-  const pending=guestMs>0||['anime','drama'].some(scope=>{
+  const pending=guestMs>0||['anime','drama','cinema'].some(scope=>{
     const local=localCollection('sea-'+scope+'-v1')
     return ['saved','liked','recent','progress'].some(k=>arr(local[k]).length)||local.look&&!accountLook
   })
@@ -1385,7 +1440,7 @@ function accountPanel(){
 function linkWhatsApp(){
   const dialog=document.createElement('dialog')
   dialog.className='editor waEditor'
-  dialog.innerHTML='<form><div class="heading"><h2>Tautkan WhatsApp</h2><button type="button" data-close>Batal</button></div><p>Masuk ke Nomi ID untuk menghubungkan kedua aplikasi di browser ini.</p><label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" maxlength="20" placeholder="08… atau +62…" required></label><label hidden>Kode WhatsApp<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6 digit" disabled required></label><p role="alert"></p><button class="primary" type="submit">Kirim kode</button><button hidden type="button" data-change>Ubah nomor atau kirim ulang</button></form>'
+  dialog.innerHTML='<form><div class="heading"><h2>Tautkan WhatsApp</h2><button type="button" data-close>Batal</button></div><p>Masuk ke Nomi ID untuk menghubungkan semua aplikasi Nomi di browser ini.</p><label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" maxlength="20" placeholder="08… atau +62…" required></label><label hidden>Kode WhatsApp<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6 digit" disabled required></label><p role="alert"></p><button class="primary" type="submit">Kirim kode</button><button hidden type="button" data-change>Ubah nomor atau kirim ulang</button></form>'
   document.body.append(dialog)
   const form=dialog.querySelector('form'),phone=form.elements.phone,code=form.elements.code
   const send=form.querySelector('[type=submit]'),error=form.querySelector('[role=alert]'),change=form.querySelector('[data-change]')
@@ -1439,12 +1494,12 @@ function combineLibrary(remote,guest){
   return result
 }
 async function importGuest(button){
-  if(!confirm('Gabungkan waktu, koleksi, suka, dan riwayat tamu kedua aplikasi di perangkat ini ke Nomi ID yang aktif? Data yang dipindahkan akan dihapus dari profil tamu.'))return
+  if(!confirm('Gabungkan waktu, koleksi, suka, dan riwayat tamu semua aplikasi Nomi di perangkat ini ke Nomi ID yang aktif? Data yang dipindahkan akan dihapus dari profil tamu.'))return
   button.disabled=true
   try{
     await timeSync
     if(syncing||broken)throw Error('sync')
-    for(const scope of [subject,drama?'anime':'drama']){
+    for(const scope of [subject,...['anime','drama','cinema'].filter(x=>x!==subject)]){
       const key='sea-'+scope+'-v1',local=localCollection(key)
       if(!Object.keys(local).length)continue
       const remote=await post('profile',{},'/'+scope)

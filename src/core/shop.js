@@ -7,18 +7,18 @@ export const shopItems = {
   malam: { kind: 'quote', name: 'Midnight', price: 60, bubble: '#27273d', ink: '#fff7ef', accent: '#ffc18f' }
 }
 
-export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama }) {
+export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama, issueCinema }) {
   return {
-    async openAnime(socket, message, active, drama=false) {
+    async openAnime(socket, message, active, drama=false, cinema=false) {
       if (!active()) return
       const send = body => socket.sendMessage(message.key.remoteJid, body, {quoted:message})
       const base = getPublicUrl()
       if (!URL.canParse(base) || new URL(base).protocol !== 'https:') {
         return send({text:'Alamat HTTPS SeaBot belum diatur.'})
       }
-      const appName=drama?'NomiDrama':'NomiAnime'
-      const issue=drama?issueDrama:issueAnime
-      const link = new URL(drama?'/drama':'/anime', base)
+      const appName=cinema?'NomiCinema':drama?'NomiDrama':'NomiAnime'
+      const issue=cinema?issueCinema:drama?issueDrama:issueAnime
+      const link = new URL(cinema?'/cinema':drama?'/drama':'/anime', base)
       const jid = message.key.remoteJid
       if (issue && /@(s\.whatsapp\.net|lid)$/.test(jid)) {
         const alt = message.key.remoteJidAlt

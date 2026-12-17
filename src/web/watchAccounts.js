@@ -5,7 +5,7 @@ const hash=s=>createHash('sha256').update(s).digest('hex')
 const valid=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s)
 const cookie=req=>req.headers.cookie?.match(/(?:^|;\s*)__Host-seawatch=([a-f0-9]{64})(?:;|$)/)?.[1]
 const setCookie=(reply,token,age)=>reply.header('Set-Cookie','__Host-seawatch='+token+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age='+age)
-const scopes=['anime','drama']
+const scopes=['anime','drama','cinema']
 
 export async function registerWatchAccounts(app,db,mongo,getSocket){
   const otp=createShopAccess(db,getSocket,'watch')

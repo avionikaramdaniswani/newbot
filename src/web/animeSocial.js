@@ -16,7 +16,7 @@ export async function registerAnimeSocial(app,db,scope='anime',central){
   const sessions=db.collection(scope+'_sessions')
   const profiles=db.collection(scope+'_profiles')
   const rankings=central?.accounts||profiles
-  const other=db.collection(scope==='anime'?'drama_profiles':'anime_profiles')
+  const others=['anime','drama','cinema'].filter(name=>name!==scope).map(name=>db.collection(name+'_profiles'))
   const rooms=db.collection(scope+'_rooms')
   await profiles.createIndex({publicId:1},{unique:true,sparse:true})
   await profiles.createIndex({watchMs:-1,_id:1})
@@ -100,7 +100,7 @@ export async function registerAnimeSocial(app,db,scope='anime',central){
         !validPhoto(avatar,90000)||!validPhoto(banner,300000))return reply.code(400).send({})
       const look={name:short(name,20),bio:short(bio,160),frame,avatar,banner}
       // Playback updates only write data, so photos are uploaded once per profile edit.
-      for(const table of central?[profiles,other]:[profiles]){
+      for(const table of central?[profiles,...others]:[profiles]){
         await table.updateOne({_id},{$set:{look},$setOnInsert:{version:0}},{upsert:true})
       }
       return {ok:true}
@@ -122,7 +122,7 @@ export async function registerAnimeSocial(app,db,scope='anime',central){
       const profile=await profiles.findOne({_id},{projection:{_id:0}})||{version:0}
       if(central){
         profile.watchMs=(await rankings.findOne({_id}))?.watchMs||0
-        if(!profile.look)profile.look=(await other.findOne({_id},{projection:{look:1}}))?.look
+        for(const other of others)if(!profile.look)profile.look=(await other.findOne({_id},{projection:{look:1}}))?.look
         if(_id.endsWith('@s.whatsapp.net'))profile.phoneTail=_id.split('@')[0].slice(-4)
       }
       return {...(profile??{version:0}),resumeKey:hash(scope+'-resume:'+_id)}

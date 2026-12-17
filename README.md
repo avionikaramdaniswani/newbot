@@ -21,6 +21,11 @@ Deploy repo ke aplikasi Heroku, aktifkan satu proses `web`, lalu buka alamat HTT
 Untuk mencoba lokal, gunakan Node.js 24, simpan konfigurasi yang sama dalam `.env`, jalankan `npm install` lalu `node --env-file=.env src/index.js`. Buka http://127.0.0.1:3000. Setelah terhubung, kirim pesan dari nomor lain dan lihat log proses. Restart proses untuk memeriksa bahwa sesi terbaca kembali.
 
 
+### NomiCinema
+
+Use `.cinema` in a group or private chat, or open `/cinema`. Set `INDOCAST_API_KEY` on the server for Filmbox.
+Nomi ID is shared across all three apps. Trending and search results are cached for six hours and details for a day in MongoDB. Previously loaded data may be served for seven days on provider failure. Video links stay in memory for 90 seconds. Playback requires an accessible HTTPS source, with CORS support for HLS and subtitle requests.
+
 ### NomiDrama
 
 Set `APISHORT_API_KEY` in the server environment and restart to use Melolo for
@@ -37,9 +42,9 @@ Run one web process or enable sticky sessions. Temporary media tickets and a
 64 MiB playback cache are local to each process. The server prepares up to two
 unlocked tracks concurrently using FFmpeg, with a 32 MiB limit per track.
 
-### NomiAnime and NomiDrama accounts
+### Nomi ID accounts
 
-Both apps share a secure, HTTP-only session on the same HTTPS host. Private
+All three apps share a secure, HTTP-only session on the same HTTPS host. Private
 WhatsApp links use their remaining 24-hour lifetime. Verification by WhatsApp
 code creates a seven-day session isolated from the shop. The group links are
 public and carry no account credentials. No new environment variable is needed.

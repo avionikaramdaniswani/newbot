@@ -92,10 +92,10 @@ export function attachBotHandlers({
 
         const body = message.message
         const text = body?.imageMessage?.caption ?? body?.videoMessage?.caption ?? body?.conversation ?? body?.extendedTextMessage?.text
-        if (['.anime','.drama'].includes(text?.trim().toLowerCase())) {
-          const drama=text.trim().toLowerCase()==='.drama'
-          if (markSeen((drama?'drama:':'anime:') + JSON.stringify([key.remoteJid,key.id]))) {
-            shop.openAnime(sock,message,active,drama).catch(() => log.warn('Gagal membuka '+(drama?'NomiDrama':'NomiAnime')))
+        if (['.anime','.drama','.cinema'].includes(text?.trim().toLowerCase())) {
+          const scope=text.trim().toLowerCase().slice(1)
+          if (markSeen(scope+':' + JSON.stringify([key.remoteJid,key.id]))) {
+            shop.openAnime(sock,message,active,scope==='drama',scope==='cinema').catch(() => log.warn('Gagal membuka '+scope))
           }
           continue
         }

@@ -1,3 +1,4 @@
+import {registerCinema} from './web/cinemaRoutes.js'
 import {registerWatchAccounts} from './web/watchAccounts.js'
 import { purgeDramaBox } from './web/dramaCleanup.js'
 import { registerAnimeSocial } from './web/animeSocial.js'
@@ -75,7 +76,8 @@ const watchAccounts = await registerWatchAccounts(app,db,mongo,()=>status==='Ter
 const issueAnime = await registerAnimeSocial(app, db,'anime',watchAccounts)
 await purgeDramaBox(db)
 const issueDrama = await registerAnimeSocial(app, db, 'drama',watchAccounts)
-const shop = createShop({ issueAnime, issueDrama, issueTycoon, getPublicUrl: () => publicUrl })
+const issueCinema = await registerAnimeSocial(app,db,'cinema',watchAccounts)
+const shop = createShop({ issueCinema, issueAnime, issueDrama, issueTycoon, getPublicUrl: () => publicUrl })
 const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : null)
 await shopAccess.init()
 const banners = shopBanners(settings)
@@ -83,6 +85,7 @@ const mlCheckout = createMlCheckout(mongo, db)
 mlCheckout.startStatusWorker(app)
 registerAnime(app)
 registerDrama(app)
+await registerCinema(app,{db})
 registerTunas(app)
 registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog), banners, mlCheckout, settings)
 registerWebRoutes({
