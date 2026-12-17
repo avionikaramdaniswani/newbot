@@ -95,6 +95,7 @@ async function api(path,{q='',page=1}={}){
   const signal=controller.signal
   const params=new URLSearchParams({path,page,q})
   const res=await fetch(root+'/api?'+params,{signal})
+  if(drama&&res.status===429)throw Object.assign(Error('quota'),{retryIn:Number(res.headers.get('Retry-After'))||60})
   if(!res.ok)throw Error('Sumber sedang tidak tersedia.')
   const result=await res.json()
   if(result.stale)toast('Menampilkan katalog tersimpan.')
@@ -108,7 +109,7 @@ function hero(items){
 }
 async function home(){
   const signal=controller.signal
-  const {data}=await api('home').catch(error=>{if(signal.aborted)throw error;return api(drama?'all':'terbaru')})
+  const {data}=await api('home').catch(error=>{if(signal.aborted||error.retryIn)throw error;return api(drama?'all':'terbaru')})
   if(drama){
     const sections=arr(data.sections)
     const picks=clean(data.featured).length?clean(data.featured):clean(sections[0]||data)
@@ -989,6 +990,11 @@ async function render(){
     if($('[data-more]')&&$('.synopsis').scrollHeight<=$('.synopsis').clientHeight)$('[data-more]').remove()
   }catch(error){
     if(active.signal.aborted)return
+    if(drama&&error.retryIn){
+      const reset=new Date(Date.now()+error.retryIn*1000).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'})
+      main.innerHTML=back+'<div class="empty"><h2>Kuota Melolo habis</h2><p>Coba lagi sekitar pukul '+reset+' WIB.</p><button class="primary" data-retry>Coba lagi</button></div>'
+      return
+    }
     if(drama&&route==='watch'){main.innerHTML=back+'<p class="empty">Episode tidak tersedia. Coba lagi nanti.</p><button class="primary" data-retry>Coba lagi</button>';return}
     if(room && error.message==='404'){
       main.innerHTML='<div class="empty"><h2>Ruangan tidak tersedia</h2><p>Kode salah, ruangan penuh, atau sudah berakhir.</p><a href="#home">Ke beranda</a></div>'

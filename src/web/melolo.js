@@ -24,8 +24,35 @@ function sources(data,issue){
   })
 }
 
-export function meloloApi(request,key,issue){
+class QuotaError extends Error{
+  constructor(until){
+    super('quota')
+    this.until=until
+  }
+}
+
+function retryTime(header,now){
+  const midnight=(Math.floor(now/86400000)+1)*86400000
+  const retry=/^\d+$/.test(header)?now+1000*Number(header):Date.parse(header)
+  return Number.isFinite(retry)&&retry>now?retry:midnight
+}
+
+export function meloloApi(request,keys,issue){
   const cache=new Map(),pending=new Map()
+  const blocked=new Map()
+  async function fetchMelolo(url){
+    const signal=AbortSignal.timeout(20000)
+    for(const key of keys){
+      const now=Date.now()
+      if(blocked.get(key)>now)continue
+      const res=await request(new URL(url),{headers:{'X-API-Key':key,Accept:'application/json'},redirect:'error',signal})
+      if(res.status!==429)return res
+      const until=retryTime(res.headers.get('retry-after'),now)
+      blocked.set(key,Math.max(blocked.get(key)||0,until))
+      await res.body?.cancel().catch(()=>{})
+    }
+    throw new QuotaError(Math.min(...blocked.values()))
+  }
   async function read(path,params,fresh=false){
     const url=base+path+'?'+new URLSearchParams(params)
     const hit=cache.get(url)
@@ -33,7 +60,7 @@ export function meloloApi(request,key,issue){
     if(pending.has(url))return pending.get(url)
     if(pending.size>=16)throw Error('busy')
     const task=(async()=>{
-      const res=await request(new URL(url),{headers:{'X-API-Key':key,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(20000)})
+      const res=await fetchMelolo(url)
       if(!res.ok)throw Error('upstream')
       const data=await res.json()
       if(data.code!==(path==='video'?200:0))throw Error('invalid response')
@@ -46,7 +73,7 @@ export function meloloApi(request,key,issue){
   }
   return async function melolo({path,page='1',q='',refresh},reply){
     const fail=(code,error)=>reply.code(code).send({error})
-    if(!key)return fail(503,'Melolo belum dikonfigurasi.')
+    if(!keys.length)return fail(503,'Melolo belum dikonfigurasi.')
     try{
       if(path==='genres')return {data:topics.map((name,i)=>({name,slug:'topik-'+i}))}
       const topic=/^genre\/topik-([0-7])$/.exec(path)
@@ -81,6 +108,12 @@ export function meloloApi(request,key,issue){
       return {data:{anime:book,anime_slug:book.slug,anime_title:book.title,episode:num,
         title:book.title+' · Ep. '+num,episode_list:episodes,prev_episode:neighbor(num-1),
         next_episode:neighbor(num+1),sources:streams}}
-    }catch{return fail(502,'Melolo belum merespons. Coba lagi nanti.')}
+    }catch(error){
+      if(error instanceof QuotaError){
+        reply.header('Retry-After',Math.max(1,Math.ceil((error.until-Date.now())/1000)))
+        return fail(429,'Kuota Melolo habis. Coba lagi setelah kuota direset.')
+      }
+      return fail(502,'Melolo belum merespons. Coba lagi nanti.')
+    }
   }
 }

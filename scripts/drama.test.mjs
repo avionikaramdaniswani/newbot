@@ -118,3 +118,59 @@ test('Melolo temporary player accepts seeks and rejects unknown media',async t=>
   assert.equal((await seek('bytes=999999-')).statusCode,416)
   assert.equal(requests,1)
 })
+
+test('SeaDrama skips limited keys, respects Retry-After and restores priority',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  const calls=[]
+  const start=Date.UTC(2026,11,17,23,58)
+  let now=start
+  t.mock.method(Date,'now',()=>now)
+  registerDrama(app,async(url,opts)=>{
+    const key=opts.headers['X-API-Key']
+    calls.push(key)
+    if(key==='first'&&now===start)return new Response(null,{status:429,headers:{'Retry-After':'60'}})
+    if(key==='second')return new Response(null,{status:429})
+    return Response.json({code:0,data:[]})
+  },[' first ','second','third'])
+  const search=q=>app.inject('/drama/api?path=search&q='+q)
+  assert.equal((await search('a')).statusCode,200)
+  await search('b')
+  now+=60000
+  await search('c')
+  assert.deepEqual(calls,['first','second','third','third','first'])
+})
+
+test('SeaDrama caps at three, stops on exhaustion and retries after UTC midnight',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  const calls=[]
+  let now=Date.UTC(2026,11,17,23,59,50)
+  t.mock.method(Date,'now',()=>now)
+  registerDrama(app,async(url,opts)=>{
+    calls.push(opts.headers['X-API-Key'])
+    return new Response(null,{status:429})
+  },['a',' a ',null,'b','c','d'])
+  const home=()=>app.inject('/drama/api?path=home')
+  const res=await home()
+  assert.equal(res.statusCode,429)
+  assert.equal(res.headers['retry-after'],'10')
+  await home()
+  assert.deepEqual(calls,['a','b','c'])
+  now+=10000
+  await home()
+  assert.deepEqual(calls,['a','b','c','a','b','c'])
+})
+
+test('SeaDrama keeps the same key on server and connection errors',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  const calls=[]
+  registerDrama(app,async(url,opts)=>{
+    calls.push(opts.headers['X-API-Key'])
+    if(calls.length===1)throw Error('timeout')
+    return new Response(null,{status:503})
+  },['a','b'])
+  for(let i=0;i<2;i++)assert.equal((await app.inject('/drama/api?path=home')).statusCode,502)
+  assert.deepEqual(calls,['a','a'])
+})

@@ -20,8 +20,11 @@ function card(b){
     status:b.status==='Completed'?'Tamat':'',official:trusted(b.url)}
 }
 const cards=items=>list(items).filter(b=>numeric(b?.id)&&text(b.title)).map(card)
-export function registerDrama(app,request=fetch,key=process.env.APISHORT_API_KEY?.trim()){
-  const melolo=meloloApi(request,key,registerMeloloMedia(app,request))
+export function registerDrama(app,request=fetch,credentials=[
+  process.env.APISHORT_API_KEY,process.env.APISHORT_API_KEY_2,process.env.APISHORT_API_KEY_3
+]){
+  const keys=[...new Set([credentials].flat().map(k=>k?.trim()).filter(Boolean))].slice(0,3)
+  const melolo=meloloApi(request,keys,registerMeloloMedia(app,request))
   const cache=new Map(),pending=new Map()
   async function read(path,params={},fresh=false){
     const url=base+path+'?'+new URLSearchParams({...params,locale:'in'})
@@ -50,7 +53,7 @@ export function registerDrama(app,request=fetch,key=process.env.APISHORT_API_KEY
        typeof q!=='string'||q.length>100)return fail(400,'Permintaan tidak valid')
     // Numeric bookmarks belong to the original DramaBox catalog.
     const legacy=/^(detail\/\d+|episode\/\d+-\d+)$/.test(path)
-    if(!legacy&&(key||path.includes('/ml-')))return melolo(query,reply)
+    if(!legacy&&(keys.length||path.includes('/ml-')))return melolo(query,reply)
     try{
       if(path==='home'){
         const data=await read('home')
