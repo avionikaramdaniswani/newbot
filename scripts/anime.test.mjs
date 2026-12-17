@@ -4,6 +4,26 @@ import Fastify from 'fastify'
 import {registerAnime} from '../src/web/animeRoutes.js'
 import {createShop} from '../src/core/shop.js'
 
+test('MUTION hub connects all services and only signs private launch links',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  registerAnime(app)
+  const home=await app.inject('/app')
+  assert.equal(home.statusCode,200)
+  for(const path of ['/anime','/drama','/cinema']){
+    assert.ok(home.body.includes('href="'+path+'"'))
+    assert.match((await app.inject(path)).body,/href="\/app"/)
+  }
+  for(const path of ['/app/hub.css','/app/hub.js'])assert.equal((await app.inject(path)).statusCode,200)
+  const shop=createShop({getPublicUrl:()=>'https://example.org',issueAnime:async()=> 'a'.repeat(64)})
+  for(const remoteJid of ['group@g.us','person@s.whatsapp.net']){
+    let button
+    await shop.openAnime({sendMessage:async(_,msg)=>{button=msg.nativeFlow[0]}},{key:{remoteJid}},()=>true,'app')
+    assert.equal(button.text,'Buka MUTION')
+    assert.equal(button.url,'https://example.org/app'+(remoteJid.endsWith('@g.us')?'':'#login='+'a'.repeat(64)))
+  }
+})
+
 test('Anime WebView in direct and group chats keeps a plain URL fallback',async()=>{
   const shop=createShop({getPublicUrl:()=>'https://example.org'})
   for(const remoteJid of ['group@g.us','person@s.whatsapp.net']){

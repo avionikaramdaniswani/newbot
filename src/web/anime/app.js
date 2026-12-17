@@ -1,5 +1,6 @@
 const $=q=>document.querySelector(q)
 const main=$('main')
+if(globalThis.innerWidth<450)$('header input').placeholder='Cari'
 const drama=document.documentElement?.dataset?.app==='drama'
 const cinema=document.documentElement?.dataset?.app==='cinema'
 const root=cinema?'/cinema':drama?'/drama':'/anime'

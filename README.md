@@ -21,6 +21,10 @@ Deploy repo ke aplikasi Heroku, aktifkan satu proses `web`, lalu buka alamat HTT
 Untuk mencoba lokal, gunakan Node.js 24, simpan konfigurasi yang sama dalam `.env`, jalankan `npm install` lalu `node --env-file=.env src/index.js`. Buka http://127.0.0.1:3000. Setelah terhubung, kirim pesan dari nomor lain dan lihat log proses. Restart proses untuk memeriksa bahwa sesi terbaca kembali.
 
 
+### MUTION
+
+Open /app from a browser or send .app or .mution in WhatsApp. Private launch links sign in once across all services. Group links contain no login token.
+
 ### Mutionema
 
 Use `.cinema` in a group or private chat, or open `/cinema`. Set `INDOCAST_API_KEY` on the server for Filmbox.

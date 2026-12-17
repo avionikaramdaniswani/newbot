@@ -25,6 +25,9 @@ export function registerAnime(app,request=fetch){
     serve(path,type,body,true)
   }
   serve('/anime/mution.svg','image/svg+xml',read('mution.svg'))
+  serve('/app','text/html',read('hub.html'))
+  serve('/app/hub.css','text/css',read('hub.css'))
+  serve('/app/hub.js','text/javascript',read('hub.js'))
   serve('/anime','text/html',html)
   serve('/drama','text/html',html.replace('<html lang="id">','<html lang="id" data-app="drama">')
     .replace('Mutionime','MuDrama').replace('</em>tionime','</em>Drama').replace('Cari anime','Cari drama').replace('Cari judul anime','Cari judul drama'))

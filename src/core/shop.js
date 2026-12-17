@@ -9,16 +9,18 @@ export const shopItems = {
 
 export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama, issueCinema }) {
   return {
-    async openAnime(socket, message, active, drama=false, cinema=false) {
+    async openAnime(socket, message, active, scope='anime') {
       if (!active()) return
       const send = body => socket.sendMessage(message.key.remoteJid, body, {quoted:message})
       const base = getPublicUrl()
       if (!URL.canParse(base) || new URL(base).protocol !== 'https:') {
         return send({text:'Alamat HTTPS SeaBot belum diatur.'})
       }
-      const appName=cinema?'Mutionema':drama?'MuDrama':'Mutionime'
-      const issue=cinema?issueCinema:drama?issueDrama:issueAnime
-      const link = new URL(cinema?'/cinema':drama?'/drama':'/anime', base)
+      const [appName,issue]={
+        app:['MUTION',issueAnime],anime:['Mutionime',issueAnime],
+        drama:['MuDrama',issueDrama],cinema:['Mutionema',issueCinema]
+      }[scope]
+      const link = new URL('/'+scope, base)
       const jid = message.key.remoteJid
       if (issue && /@(s\.whatsapp\.net|lid)$/.test(jid)) {
         const alt = message.key.remoteJidAlt
@@ -27,7 +29,7 @@ export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama, 
       if (!active()) return
       const url = link.href
       const caption = '*'+appName+'*\n'+(link.hash?'Profil tersinkron. Tautan pribadi berlaku 24 jam, jangan dibagikan.':
-        'Buka Profil → Mution ID → Tautkan WhatsApp.')
+        scope==='app'?'Anime, drama pendek, film, dan serial.':'Buka Profil → Mution ID → Tautkan WhatsApp.')
       try {
         await send({text:caption, nativeFlow:[
           {text:'Buka '+appName,url,useWebview:true}

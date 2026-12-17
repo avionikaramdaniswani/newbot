@@ -17,7 +17,7 @@ test('Mutionema opens public group links and private signed links',async t=>{
   const shop=createShop({getPublicUrl:()=> 'https://example.org',issueCinema:async()=> 'private'})
   for(const remoteJid of ['1@g.us','2@s.whatsapp.net']){
     let btn
-    await shop.openAnime({sendMessage:async(_,body)=>{btn=body.nativeFlow[0]}},{key:{remoteJid}},()=>true,false,true)
+    await shop.openAnime({sendMessage:async(_,body)=>{btn=body.nativeFlow[0]}},{key:{remoteJid}},()=>true,'cinema')
     assert.equal(btn.text,'Buka Mutionema')
     assert.equal(btn.url,'https://example.org/cinema'+(remoteJid.endsWith('@g.us')?'':'#login=private'))
   }

@@ -11,7 +11,7 @@ test('MuDrama shares only guest links in groups',async()=>{
   const shop=createShop({getPublicUrl:()=> 'https://example.org',issueDrama:async()=> 'private'})
   for(const remoteJid of ['1@g.us','2@s.whatsapp.net']){
     let btn
-    await shop.openAnime({sendMessage:async(_,body)=>{btn=body.nativeFlow[0]}},{key:{remoteJid}},()=>true,true)
+    await shop.openAnime({sendMessage:async(_,body)=>{btn=body.nativeFlow[0]}},{key:{remoteJid}},()=>true,'drama')
     assert.equal(btn.text,'Buka MuDrama')
     assert.equal(btn.url,'https://example.org/drama'+(remoteJid.endsWith('@g.us')?'':'#login=private'))
   }
