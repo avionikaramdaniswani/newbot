@@ -600,3 +600,45 @@ test('Follow, activity privacy, comments, replies and likes across two sessions'
   await comment('delete',{id:root})
   assert.equal(comments.length,1)
 })
+
+test('SeaAnime shows history while loading and keeps a snapshot when the catalog fails',async()=>{
+  const code=readFileSync(new URL('../src/web/anime/app.js',import.meta.url),'utf8').split("$('form button').innerHTML")[0]
+  const storage=new Map()
+  const calls=[]
+  const ui=runInNewContext(code+'\ncontroller=new AbortController();library.progress=[];library.recent=[{slug:"old",title:"Riwayat lokal"}];({home,animeShell})',{
+    URL,URLSearchParams,AbortController,AbortSignal,setTimeout,clearTimeout,location:{hostname:'example.org'},
+    document:{querySelector:()=>({addEventListener(){}})},
+    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
+    fetch:async path=>{
+      const route=new URL(path,'https://example.org').searchParams.get('path')
+      calls.push(route)
+      return {ok:route==='terbaru'&&calls.length===2,json:async()=>({data:[{slug:'abc',title:'Katalog cadangan'}]})}
+    }
+  })
+  assert.match(ui.animeShell(),/Riwayat lokal/)
+  assert.match(ui.animeShell(),/Watch Party/)
+  assert.match(await ui.home(),/Katalog cadangan/)
+  assert.deepEqual(calls,['home','terbaru'])
+  await assert.rejects(ui.home())
+  assert.match(ui.animeShell(),/Katalog cadangan/)
+  assert.match(ui.animeShell(),/Riwayat lokal/)
+})
+
+test('SeaAnime serves cached lists while refreshing and backs off after upstream failure',async t=>{
+  let now=Date.now(),calls=0
+  t.mock.method(Date,'now',()=>now)
+  const app=Fastify()
+  t.after(()=>app.close())
+  registerAnime(app,async()=>{
+    if(++calls===1)return Response.json({data:[{slug:'abc'}]})
+    throw Error('timeout')
+  })
+  const read=async()=>app.inject('/anime/api?path=home')
+  assert.equal((await read()).json().data[0].slug,'abc')
+  now+=181000
+  assert.equal((await read()).json().stale,true)
+  assert.equal((await read()).json().stale,true)
+  assert.equal(calls,2)
+  now+=86400000
+  assert.equal((await read()).statusCode,502)
+})

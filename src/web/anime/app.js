@@ -113,7 +113,9 @@ let controller
 async function api(path,{q='',page=1}={}){
   const signal=controller.signal
   const params=new URLSearchParams({path,page,q})
-  const res=await fetch(root+'/api?'+params,{signal})
+  const bounded=typeof AbortSignal!=='undefined'&&AbortSignal.any?
+    AbortSignal.any([signal,AbortSignal.timeout(drama?23000:11000)]):signal
+  const res=await fetch(root+'/api?'+params,{signal:bounded})
   if(drama&&res.status===429)throw Object.assign(Error('quota'),{retryIn:Number(res.headers.get('Retry-After'))||60})
   if(!res.ok)throw Error('Sumber sedang tidak tersedia.')
   const result=await res.json()
@@ -126,10 +128,46 @@ function hero(items){
     <h1>${esc(title(a))}</h1><p>${info(a)}</p><span class="primary">${icon('play')} Lihat detail</span></div></a>`).join('')}</div>
     <div class="dots">${items.map((_,i)=>`<button data-slide="${i}" aria-label="Pilihan ${i+1}"></button>`).join('')}</div>`
 }
+function animeLanding(){
+  const recent=arr(library.recent).filter(a=>!arr(library.progress).some(p=>p.id===a.resume&&p.done&&!p.at))
+  return shortcuts()+joinPanel()+shelf('Lanjut nonton',recent,link('library',{tab:'recent'}))+
+    shelf('Disimpan',library.saved,link('library',{tab:'saved'}))
+}
+function storedHome(){
+  try{
+    const saved=JSON.parse(localStorage.getItem('sea-anime-home'))
+    if(saved?.at>Date.now()-86400000*7)return saved.data
+  }catch{}
+}
+function animeShell(){
+  const banner=
+    '<p class="hint" role="status">Memuat katalog anime…</p>'
+  const saved=storedHome()
+  if(saved)try{return banner+animeHome(saved)}catch{}
+  return banner+animeLanding()
+}
+async function animeFeed(signal){
+  // Prefer home. Start the alternative only when the main feed is slow or unavailable.
+  let timer,start
+  const delay=new Promise(resolve=>{start=resolve;timer=setTimeout(start,1000)})
+  const read=async path=>{
+    const result=await api(path)
+    const d=result.data
+    if(!clean(d.featured).length&&!clean(d.latestEpisodes||d.latest_episodes||d).length)throw Error()
+    return result
+  }
+  const primary=read('home').catch(error=>{start();throw error})
+  try{
+    return await Promise.any([primary,delay.then(()=>{
+      if(signal.aborted)throw Error()
+      return read('terbaru')
+    })])
+  }finally{clearTimeout(timer)}
+}
 async function home(){
   const signal=controller.signal
-  const {data}=await api('home').catch(error=>{if(signal.aborted||error.retryIn)throw error;return api(drama?'all':'terbaru')})
   if(drama){
+    const {data}=await api('home').catch(error=>{if(signal.aborted||error.retryIn)throw error;return api('all')})
     const sections=arr(data.sections)
     const picks=clean(data.featured).length?clean(data.featured):clean(sections[0]||data)
     if(!picks.length)throw Error()
@@ -137,6 +175,16 @@ async function home(){
       shelf('Lanjut nonton',library.recent.filter(a=>!library.progress.some(p=>p.id===a.resume&&p.done&&!p.at)),link('library',{tab:'recent'}))+
       (sections.length?sections:[data]).map((items,i)=>shelf(['Wajib ditonton','Drama pilihan','Rekomendasi'][i]||'Rekomendasi',items,'#explore')).join('')
   }
+  const {data,stale}=await animeFeed(signal)
+  if(signal.aborted)return ''
+  const html=animeHome(data)
+  if(!stale)try{
+    const snapshot=JSON.stringify({at:Date.now(),data})
+    if(snapshot.length<400000)localStorage.setItem('sea-anime-home',snapshot)
+  }catch{}
+  return html
+}
+function animeHome(data){
   const latest=arr(data.latestEpisodes||data.latest_episodes||data)
   const featured=clean(data.featured).length?clean(data.featured):clean(latest)
   if(!featured.length)throw Error()
@@ -1022,6 +1070,8 @@ async function render(){
   document.title=(menu[tab]||brand)+' · '+brand
   const shape=room||route==='watch'?'video':route==='detail'?'detail':tab
   main.innerHTML=`<div class="skeleton sk-${shape}" role="status" aria-label="Memuat">${'<i></i>'.repeat(7)}</div>`
+  const animeStart=!drama&&(!route||route==='home')
+  if(animeStart){main.innerHTML=animeShell();$('#join').onsubmit=joinRoom}
   window.scrollTo(0,0)
   try{
     if(room){
@@ -1033,7 +1083,12 @@ async function render(){
     const body=await (route==='rooms'?roomList():route==='friends'?friends():route==='viewer'?viewer(id):tab==='profile'?profile():(room||route==='watch')&&id?watch(id):route==='detail'&&id?detail(id):
       tab==='explore'?explore(p):(route==='schedule'||route==='categories')?schedule(p):route==='leaderboard'?leaderboard():tab==='library'?collection(p):home())
     if(active.signal.aborted)return
-    main.innerHTML=body
+    if(animeStart&&($('#join input')?.value||document.activeElement===$('#join input'))){
+      const next=document.createElement('template')
+      next.innerHTML=body
+      next.content.querySelector('.invite')?.replaceWith($('#join').closest('.invite'))
+      main.replaceChildren(next.content)
+    }else main.innerHTML=body
     if($('#discussion'))discussion(id)
     if($('#friendPreview'))socialPreview()
     if($('#join'))$('#join').onsubmit=joinRoom
@@ -1070,6 +1125,11 @@ async function render(){
     if(drama&&route==='watch'){main.innerHTML=back+'<p class="empty">Episode tidak tersedia. Coba lagi nanti.</p><button class="primary" data-retry>Coba lagi</button>';return}
     if(room && error.message==='404'){
       main.innerHTML='<div class="empty"><h2>Ruangan tidak tersedia</h2><p>Kode salah, ruangan penuh, atau sudah berakhir.</p><a href="#home">Ke beranda</a></div>'
+      return
+    }
+    if(animeStart){
+      const note=main.querySelector('[role=status]')
+      if(note)note.outerHTML='<div class="rankNote" role="status">Sumber anime sedang bermasalah.'+(storedHome()?' Katalog terakhir ditampilkan.':'')+'<button data-retry>Coba lagi</button></div>'
       return
     }
     if(!route||route==='home'){main.innerHTML=shortcuts()+joinPanel()+'<button data-retry>Muat ulang katalog</button>';$('#join').onsubmit=joinRoom;return}

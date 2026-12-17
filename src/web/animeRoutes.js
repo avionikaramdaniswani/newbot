@@ -6,6 +6,7 @@ const base='https://www.sankavollerei.web.id/anime/animekompi/'
 const paths=/^(home|terbaru|movie|donghua|live-action|tokusatsu|upcoming|schedule|search|genres|order\/popular|(?:genre|detail|episode)\/[a-zA-Z0-9_-]{1,240})$/
 export function registerAnime(app,request=fetch){
   const cache=new Map(), pending=new Map()
+  const failures=new Map()
   const policy="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; frame-src https:; media-src 'self' https:; connect-src 'self' https://www.sankavollerei.web.id; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
   const read=file=>readFileSync(new URL('./anime/'+file,import.meta.url),'utf8')
   let html=read('index.html')
@@ -88,10 +89,13 @@ export function registerAnime(app,request=fetch){
     if(page!=='1') url.searchParams.set('page',page)
     const key=url.href, saved=cache.get(key)
     if(saved?.until>Date.now()) return saved.body
+    const backup=saved&&saved.until>Date.now()-86400000?{...saved.body,stale:true}:null
+    const unavailable=()=>backup||reply.code(503).header('Retry-After','15').send({error:'Sumber tidak merespons'})
+    if(failures.get(key)>Date.now())return unavailable()
     if(!pending.has(key)){
-      if(pending.size>=24) return reply.code(503).send({error:'Sibuk'})
+      if(pending.size>=24)return unavailable()
       pending.set(key,(async()=>{
-        const res=await request(url,{signal:AbortSignal.timeout(10000),redirect:'error',headers:{Accept:'application/json'}})
+        const res=await request(url,{signal:AbortSignal.timeout(path.startsWith('episode/')?9500:6500),redirect:'error',headers:{Accept:'application/json'}})
         if(!res.ok) throw Error('upstream')
         const json=await res.json()
         if(json.status==='error'||!json.data) throw Error('format')
@@ -102,11 +106,18 @@ export function registerAnime(app,request=fetch){
           cache.set(key,{body,until:Date.now()+180000})
         }
         return body
-      })().finally(()=>pending.delete(key)))
+      })().catch(error=>{
+        if(failures.size>=80)failures.delete(failures.keys().next().value)
+        failures.set(key,Date.now()+15000)
+        throw error
+      }).finally(()=>pending.delete(key)))
+    }
+    if(backup){
+      pending.get(key).catch(()=>{})
+      return backup
     }
     try {return await pending.get(key)}
     catch {
-      if(saved && saved.until>Date.now()-1800000) return {...saved.body,stale:true}
       return reply.code(502).send({error:'Sumber tidak merespons'})
     }
   })
