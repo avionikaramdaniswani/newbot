@@ -95,7 +95,7 @@ export function attachBotHandlers({
         if (['.anime','.drama'].includes(text?.trim().toLowerCase())) {
           const drama=text.trim().toLowerCase()==='.drama'
           if (markSeen((drama?'drama:':'anime:') + JSON.stringify([key.remoteJid,key.id]))) {
-            shop.openAnime(sock,message,active,drama).catch(() => log.warn('Gagal membuka '+(drama?'SeaDrama':'SeaAnime')))
+            shop.openAnime(sock,message,active,drama).catch(() => log.warn('Gagal membuka '+(drama?'NomiDrama':'NomiAnime')))
           }
           continue
         }

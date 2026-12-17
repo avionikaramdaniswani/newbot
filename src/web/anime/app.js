@@ -2,7 +2,7 @@ const $=q=>document.querySelector(q)
 const main=$('main')
 const drama=document.documentElement?.dataset?.app==='drama'
 const root=drama?'/drama':'/anime'
-const brand=drama?'SeaDrama':'SeaAnime'
+const brand=drama?'NomiDrama':'NomiAnime'
 const subject=drama?'drama':'anime'
 const icons={
   arrow:'M9 5l7 7-7 7',
@@ -242,7 +242,7 @@ async function leaderboard(){
     !auth?'Mode tamu · Buka .'+subject+' dari chat pribadi untuk masuk peringkat.':
     accountWatchMs<1000?'Akun terhubung · Belum ada 1 detik tercatat di server.':'Di luar 50 besar · '+watchLabel()
   return `${back}<section class="ranking"><div class="rankTitle">${icon('trophy')}
-    <div><small>NoMercy Account Center · Global</small><h1>Leaderboard</h1></div></div>
+    <div><small>Nomi ID · Global</small><h1>Leaderboard</h1></div></div>
     <p>Top 50 · Minimal 1 detik aktif di pemutar internal.</p>
     <div class="rankNote">${status}<button data-retry>Perbarui</button></div>
     <ol>${rows.map((r,i)=>`<li class="${r.mine?'mine':''}"><b>${i+1}</b>
@@ -663,7 +663,7 @@ function monthly(month){
   }
   const date=new Date(month+'-01T12:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric'})
   const show=favorite(rows.map(p=>p.show)),genre=favorite(rows.flatMap(p=>arr(p.genres)))
-  const text=[`${brand} Wrapped · ${date}`,`${rows.length} episode selesai`,show&&'Paling sering ditonton · '+show,genre&&'Genre favorit · '+genre].filter(Boolean).join('\n')
+  const text=[`Nomi Wrapped · ${brand} · ${date}`,`${rows.length} episode selesai`,show&&'Paling sering ditonton · '+show,genre&&'Genre favorit · '+genre].filter(Boolean).join('\n')
   return {date,count:rows.length,show,genre,text}
 }
 function wrappedCard(selected){
@@ -671,7 +671,7 @@ function wrappedCard(selected){
   const months=[...new Set([now,...library.progress.filter(activeProgress).map(p=>p.month).filter(m=>/^\d{4}-(0[1-9]|1[012])$/.test(m))])].sort().reverse()
   const month=months.includes(selected)?selected:now
   const {count,show,genre,date}=monthly(month)
-  return `<section class="wrapped"><div class="heading"><strong>${brand} Wrapped</strong>
+  return `<section class="wrapped"><div class="heading"><strong>Nomi Wrapped</strong>
     ${months.length===1?esc(date):`<select id="month" aria-label="Bulan">${months.map(m=>`<option value="${m}" ${m===month?'selected':''}>${monthly(m).date}</option>`).join('')}</select>`}</div>
     <b>${count}</b> episode selesai
     ${count?`<h2>${esc(show||'')}</h2><p>${genre?'Genre favorit · '+esc(genre):'Paling sering ditonton'}</p>
@@ -715,7 +715,7 @@ function editProfile(){
   const dialog=document.createElement('dialog')
   dialog.className='editor'
   dialog.innerHTML=`<form><div class="heading"><h2>Edit profil</h2><button type="button" data-close>Batal</button></div>
-    ${auth?'<small>Perubahan profil berlaku di kedua aplikasi yang terhubung ke NoMercy Account Center.</small>':''}<div id="preview"></div><div class="uploads">${['avatar','banner'].map(k=>`<div><label>${k==='avatar'?'Pilih foto':'Pilih banner'}
+    ${auth?'<small>Perubahan profil berlaku di kedua aplikasi yang terhubung ke Nomi ID.</small>':''}<div id="preview"></div><div class="uploads">${['avatar','banner'].map(k=>`<div><label>${k==='avatar'?'Pilih foto':'Pilih banner'}
     <input type="file" data-image="${k}" accept="image/jpeg,image/png,image/webp"></label>
     <button type="button" data-remove="${k}">Hapus</button></div>`).join('')}</div>
     <small>JPG, PNG, WebP · Maks. 10 MB · Banner 3:1</small>
@@ -773,9 +773,9 @@ function profile(){
   }
   const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>esc(x[0]))
 
-  const rows=[['friends','Teman','friends'],['leaderboard','Peringkat','trophy'],['wrapped','Wrapped','wrapped'],['settings','Pengaturan','settings']]
+  const rows=[['friends','Teman','friends'],['leaderboard','Peringkat','trophy'],['wrapped','Nomi Wrapped','wrapped'],['settings','Pengaturan','settings']]
   return `<section class="socialProfile">${portrait(appearance(),true)}
-    ${auth?'<a class="accountStatus" href="#settings">NoMercy Account Center '+icon('arrow')+'</a>':'<button class="accountStatus" data-link-wa>Tautkan WhatsApp '+icon('arrow')+'</button>'}
+    ${auth?'<a class="accountStatus" href="#settings">Nomi ID '+icon('arrow')+'</a>':'<button class="accountStatus" data-link-wa>Tautkan WhatsApp '+icon('arrow')+'</button>'}
     ${top.length?`<div class="genreRow">${top.map(g=>`<span>${g}</span>`).join('')}</div>`:''}
     <div class="socialCounts"><span><b>${done}</b>Episode selesai</span><span><b id="followers">${auth?'—':0}</b>Pengikut</span><a href="#friends"><b id="following">${auth?'—':0}</b>Mengikuti</a></div>
     <div class="watchProgress">${levelBox(Math.floor((auth?accountWatchMs:library.guestWatchMs||0)/60000))}
@@ -1089,7 +1089,7 @@ async function render(){
   $('input').value=(p.get('q')||'').slice(0,100)
   rememberQuery($('input').value)
   $('nav').innerHTML=Object.entries(menu).map(([key,name])=>`<a ${key===tab?'aria-current="page"':''} href="#${key}">${icon(key)}${name}</a>`).join('')
-  document.title=(route==='wrapped'?'Wrapped':route==='settings'?'Pengaturan':menu[tab]||brand)+' · '+brand
+  document.title=(route==='wrapped'?'Nomi Wrapped':route==='settings'?'Pengaturan':menu[tab]||brand)+' · '+brand
   const shape=room||route==='watch'?'video':route==='detail'?'detail':tab
   main.innerHTML=`<div class="skeleton sk-${shape}" role="status" aria-label="Memuat">${'<i></i>'.repeat(7)}</div>`
   const animeStart=!drama&&(!route||route==='home')
@@ -1373,19 +1373,19 @@ function localCollection(key=storageKey){
   try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}
 }
 function accountPanel(){
-  if(!auth)return '<div class="waPanel"><strong>NoMercy Account Center</strong><small>Mode tamu · Tautkan akun untuk menyimpan progres.</small><button class="primary" data-link-wa>Tautkan WhatsApp</button></div>'
+  if(!auth)return '<div class="waPanel"><strong>Nomi ID</strong><small>Mode tamu · Tautkan akun untuk menyimpan progres.</small><button class="primary" data-link-wa>Tautkan WhatsApp</button></div>'
   const pending=guestMs>0||['anime','drama'].some(scope=>{
     const local=localCollection('sea-'+scope+'-v1')
     return ['saved','liked','recent','progress'].some(k=>arr(local[k]).length)||local.look&&!accountLook
   })
-  return '<div class="waPanel"><strong>NoMercy Account Center</strong><small>'+(broken?'Muat ulang untuk sinkronisasi':'WhatsApp terhubung')+(phoneTail?' · •••• '+esc(phoneTail):'')+'</small>'+
+  return '<div class="waPanel"><strong>Nomi ID</strong><small>'+(broken?'Muat ulang untuk sinkronisasi':'WhatsApp terhubung')+(phoneTail?' · •••• '+esc(phoneTail):'')+'</small>'+
     '<button data-link-wa>Verifikasi ulang atau ganti akun</button>'+
     (pending?'<button data-import-guest>Gabungkan data tamu'+(guestMs>=1000?' · '+durationLabel(Math.floor(guestMs/1000)):'')+'</button>':'')+'</div>'
 }
 function linkWhatsApp(){
   const dialog=document.createElement('dialog')
   dialog.className='editor waEditor'
-  dialog.innerHTML='<form><div class="heading"><h2>Tautkan WhatsApp</h2><button type="button" data-close>Batal</button></div><p>Masuk ke NoMercy Account Center untuk menghubungkan kedua aplikasi di browser ini.</p><label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" maxlength="20" placeholder="08… atau +62…" required></label><label hidden>Kode WhatsApp<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6 digit" disabled required></label><p role="alert"></p><button class="primary" type="submit">Kirim kode</button><button hidden type="button" data-change>Ubah nomor atau kirim ulang</button></form>'
+  dialog.innerHTML='<form><div class="heading"><h2>Tautkan WhatsApp</h2><button type="button" data-close>Batal</button></div><p>Masuk ke Nomi ID untuk menghubungkan kedua aplikasi di browser ini.</p><label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" maxlength="20" placeholder="08… atau +62…" required></label><label hidden>Kode WhatsApp<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6 digit" disabled required></label><p role="alert"></p><button class="primary" type="submit">Kirim kode</button><button hidden type="button" data-change>Ubah nomor atau kirim ulang</button></form>'
   document.body.append(dialog)
   const form=dialog.querySelector('form'),phone=form.elements.phone,code=form.elements.code
   const send=form.querySelector('[type=submit]'),error=form.querySelector('[role=alert]'),change=form.querySelector('[data-change]')
@@ -1439,7 +1439,7 @@ function combineLibrary(remote,guest){
   return result
 }
 async function importGuest(button){
-  if(!confirm('Gabungkan waktu, koleksi, suka, dan riwayat tamu kedua aplikasi di perangkat ini ke akun NoMercy yang aktif? Data yang dipindahkan akan dihapus dari profil tamu.'))return
+  if(!confirm('Gabungkan waktu, koleksi, suka, dan riwayat tamu kedua aplikasi di perangkat ini ke Nomi ID yang aktif? Data yang dipindahkan akan dihapus dari profil tamu.'))return
   button.disabled=true
   try{
     await timeSync

@@ -21,7 +21,7 @@ Deploy repo ke aplikasi Heroku, aktifkan satu proses `web`, lalu buka alamat HTT
 Untuk mencoba lokal, gunakan Node.js 24, simpan konfigurasi yang sama dalam `.env`, jalankan `npm install` lalu `node --env-file=.env src/index.js`. Buka http://127.0.0.1:3000. Setelah terhubung, kirim pesan dari nomor lain dan lihat log proses. Restart proses untuk memeriksa bahwa sesi terbaca kembali.
 
 
-### SeaDrama
+### NomiDrama
 
 Set `APISHORT_API_KEY` in the server environment and restart to use Melolo for
 `.drama`. Never include this value in a browser bundle or a public URL.
@@ -29,7 +29,7 @@ With explicit provider approval, set optional `APISHORT_API_KEY_2` and
 `APISHORT_API_KEY_3` for a maximum of three distinct keys. Only HTTP 429
 triggers fallback. Each process skips limited keys until Retry-After or,
 if unspecified, midnight UTC (07:00 WIB). Restarting clears that state.
-SeaDrama only serves Melolo. Legacy DramaBox entries are removed on server startup and browser load. Numeric
+NomiDrama only serves Melolo. Legacy DramaBox entries are removed on server startup and browser load. Numeric
 bookmarks are retired. Melolo titles use the `ml-` prefix. Topic filters use
 Indonesian keyword searches.
 
@@ -37,7 +37,7 @@ Run one web process or enable sticky sessions. Temporary media tickets and a
 64 MiB playback cache are local to each process. The server prepares up to two
 unlocked tracks concurrently using FFmpeg, with a 32 MiB limit per track.
 
-### SeaAnime and SeaDrama accounts
+### NomiAnime and NomiDrama accounts
 
 Both apps share a secure, HTTP-only session on the same HTTPS host. Private
 WhatsApp links use their remaining 24-hour lifetime. Verification by WhatsApp

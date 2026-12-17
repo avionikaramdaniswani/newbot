@@ -7,12 +7,12 @@ import {registerAnime} from '../src/web/animeRoutes.js'
 import {registerDrama} from '../src/web/dramaRoutes.js'
 import {createShop} from '../src/core/shop.js'
 
-test('SeaDrama shares only guest links in groups',async()=>{
+test('NomiDrama shares only guest links in groups',async()=>{
   const shop=createShop({getPublicUrl:()=> 'https://example.org',issueDrama:async()=> 'private'})
   for(const remoteJid of ['1@g.us','2@s.whatsapp.net']){
     let btn
     await shop.openAnime({sendMessage:async(_,body)=>{btn=body.nativeFlow[0]}},{key:{remoteJid}},()=>true,true)
-    assert.equal(btn.text,'Buka SeaDrama')
+    assert.equal(btn.text,'Buka NomiDrama')
     assert.equal(btn.url,'https://example.org/drama'+(remoteJid.endsWith('@g.us')?'':'#login=private'))
   }
 })
@@ -32,7 +32,13 @@ test('Drama catalog, detail and player stop at locked episodes',async t=>{
     return Response.json({code:0,...book,videos:[1,2,3].map(episode=>({episode,locked:episode===3}))})
   },'test-only')
   assert.match((await app.inject('/drama')).body,/data-app="drama"/)
-  assert.doesNotMatch((await app.inject('/anime')).body,/SeaDrama/)
+  for(const [path,name] of [['/anime','Anime'],['/drama','Drama']]){
+    const html=(await app.inject(path)).body
+    assert.ok(html.includes('<title>Nomi'+name+'</title>'))
+    assert.ok(html.includes('Nomi<em>'+name+'</em>'))
+    assert.ok(html.includes('by NoMercy'))
+  }
+  assert.match((await app.inject('/anime/nomi.svg')).headers['content-type'],/image\/svg\+xml/)
   const get=path=>app.inject('/drama/api?path=episode/ml-123-'+path)
   assert.equal((await get(3)).statusCode,403)
   assert.equal(streams,0)
@@ -123,7 +129,7 @@ test('Melolo temporary player accepts seeks and rejects unknown media',async t=>
   assert.equal(requests,1)
 })
 
-test('SeaDrama skips limited keys, respects Retry-After and restores priority',async t=>{
+test('NomiDrama skips limited keys, respects Retry-After and restores priority',async t=>{
   const app=Fastify()
   t.after(()=>app.close())
   const calls=[]
@@ -145,7 +151,7 @@ test('SeaDrama skips limited keys, respects Retry-After and restores priority',a
   assert.deepEqual(calls,['first','second','third','third','first'])
 })
 
-test('SeaDrama caps at three, stops on exhaustion and retries after UTC midnight',async t=>{
+test('NomiDrama caps at three, stops on exhaustion and retries after UTC midnight',async t=>{
   const app=Fastify()
   t.after(()=>app.close())
   const calls=[]
@@ -166,7 +172,7 @@ test('SeaDrama caps at three, stops on exhaustion and retries after UTC midnight
   assert.deepEqual(calls,['a','b','c','a','b','c'])
 })
 
-test('SeaDrama keeps the same key on server and connection errors',async t=>{
+test('NomiDrama keeps the same key on server and connection errors',async t=>{
   const app=Fastify()
   t.after(()=>app.close())
   const calls=[]
@@ -214,7 +220,7 @@ test('Missing APIShort credentials never reactivate DramaBox',async t=>{
   assert.equal(calls,0)
 })
 
-test('SeaDrama group visitors rank anonymously per device and cannot access account data',async t=>{
+test('NomiDrama group visitors rank anonymously per device and cannot access account data',async t=>{
   const {registerAnimeSocial}=await import('../src/web/animeSocial.js')
   const app=Fastify()
   t.after(()=>app.close())

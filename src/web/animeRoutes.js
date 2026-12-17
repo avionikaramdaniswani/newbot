@@ -24,9 +24,10 @@ export function registerAnime(app,request=fetch){
     serve('/anime/'+file,type,body)
     serve(path,type,body,true)
   }
+  serve('/anime/nomi.svg','image/svg+xml',read('nomi.svg'))
   serve('/anime','text/html',html)
   serve('/drama','text/html',html.replace('<html lang="id">','<html lang="id" data-app="drama">')
-    .replace('SeaAnime','SeaDrama').replace('>Anime</em>','>Drama</em>').replace('Cari judul anime','Cari judul drama'))
+    .replace('NomiAnime','NomiDrama').replace('>Anime</em>','>Drama</em>').replace('Cari anime','Cari drama').replace('Cari judul anime','Cari judul drama'))
   for(const frame of ['luna','koi','bloom']){
     const svg=read(frame+'.svg')
     app.get('/anime/frames/'+frame+'.svg',async(_,reply)=>reply.type('image/svg+xml')

@@ -16,7 +16,7 @@ export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama }
       if (!URL.canParse(base) || new URL(base).protocol !== 'https:') {
         return send({text:'Alamat HTTPS SeaBot belum diatur.'})
       }
-      const appName=drama?'SeaDrama':'SeaAnime'
+      const appName=drama?'NomiDrama':'NomiAnime'
       const issue=drama?issueDrama:issueAnime
       const link = new URL(drama?'/drama':'/anime', base)
       const jid = message.key.remoteJid
@@ -27,7 +27,7 @@ export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama }
       if (!active()) return
       const url = link.href
       const caption = '*'+appName+'*\n'+(link.hash?'Profil tersinkron. Tautan pribadi berlaku 24 jam, jangan dibagikan.':
-        'Buka Profil → NoMercy Account Center → Tautkan WhatsApp.')
+        'Buka Profil → Nomi ID → Tautkan WhatsApp.')
       try {
         await send({text:caption, nativeFlow:[
           {text:'Buka '+appName,url,useWebview:true}
