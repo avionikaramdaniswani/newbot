@@ -677,7 +677,7 @@ function wrappedCard(selected){
     ${count?`<h2>${esc(show||'')}</h2><p>${genre?'Genre favorit · '+esc(genre):'Paling sering ditonton'}</p>
     <button data-wrapped="${month}">Bagikan Wrapped ↗</button>`:'<p>Selesaikan satu episode untuk memulai rekap bulan ini.</p>'}</section>`
 }
-const frames={luna:'Luna',koi:'Koi',bloom:'Bloom',plain:'Polos',lime:'Lime',sky:'Aurora',rose:'Sakura',gold:'Senja'}
+const frames={luna:'Luna',koi:'Koi',bloom:'Bloom',plain:'Polos',lime:'Jingga',sky:'Aurora',rose:'Sakura',gold:'Senja'}
 function decoration(key){
   return ['luna','koi','bloom'].includes(key)?`<img class="ornament" alt="" aria-hidden="true" src="/anime/frames/${key}.svg">`:''
 }
