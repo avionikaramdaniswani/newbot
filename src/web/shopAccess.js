@@ -30,7 +30,7 @@ export function createShopAccess(db, getSocket, purpose='shop') {
     const _id = 'otp:' + digest(challenge)
     await records.insertOne({ _id, phone, proof: digest(challenge + code), attempts: 0, expires: new Date(Date.now() + 300000) })
     try {
-      await socket.sendMessage(phone + '@s.whatsapp.net', { text: 'Kode masuk ' + (purpose==='watch'?'SeaAnime & SeaDrama':'SeaBot Shop') + ': ' + code + '\nBerlaku 5 menit. Masukkan hanya di halaman Profil. Rahasiakan kode ini.' })
+      await socket.sendMessage(phone + '@s.whatsapp.net', { text: 'Kode masuk ' + (purpose==='watch'?'NoMercy Account Center':'SeaBot Shop') + ': ' + code + '\nBerlaku 5 menit. Masukkan hanya di halaman Profil. Rahasiakan kode ini.' })
     } catch {
       await records.deleteOne({ _id })
       return { error: 'Kode belum terkirim. Periksa nomor dan coba lagi nanti.' }

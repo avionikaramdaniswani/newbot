@@ -27,7 +27,7 @@ export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama }
       if (!active()) return
       const url = link.href
       const caption = '*'+appName+'*\n'+(link.hash?'Profil tersinkron. Tautan pribadi berlaku 24 jam, jangan dibagikan.':
-        'Buka Profil → Tautkan WhatsApp untuk menyatukan akun SeaAnime dan SeaDrama.')
+        'Buka Profil → NoMercy Account Center → Tautkan WhatsApp.')
       try {
         await send({text:caption, nativeFlow:[
           {text:'Buka '+appName,url,useWebview:true}

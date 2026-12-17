@@ -65,7 +65,7 @@ test('WhatsApp OTP, shared session, guest claim, combined rank, DM and logout',a
   const jid='628123456789@s.whatsapp.net'
   const socket={async sendMessage(to,{text}){
     assert.equal(to,jid)
-    assert.match(text,/SeaAnime & SeaDrama/)
+    assert.match(text,/NoMercy Account Center/)
     code=text.match(/[0-9]{6}/)[0]
   }}
   const viewer='a'.repeat(64)
