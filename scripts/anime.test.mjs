@@ -289,7 +289,7 @@ test('Progress uses real duration and Wrapped excludes undated and unfinished ep
     {id:'c',done:true,month:'2026-11',show:'Old'},{id:'d',done:true,month:'2026-12',show:'New',genres:['Drama']}]}
   const ui=runInNewContext(code.slice(code.indexOf('function playbackBadge'),code.indexOf('function cards'))+
     code.slice(code.indexOf('function monthly'),code.indexOf('function wrappedCard'))+
-    '\n({monthly,playbackBadge})',{library,clock:String,arr:x=>x||[]})
+    '\n({monthly,playbackBadge})',{brand:'SeaAnime',library,clock:String,arr:x=>x||[]})
   assert.match(ui.playbackBadge('a'),/max="120" value="42"/)
   assert.match(ui.playbackBadge('b'),/Selesai/)
   delete library.progress[0].duration

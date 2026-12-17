@@ -5,13 +5,13 @@ const name=p=>String(p?.look?.name||p?.data?.name||'Penonton').slice(0,20)
 const fields={publicId:1,'look.name':1,'data.name':1,watchMs:1,discover:1}
 const person=p=>({id:p.publicId,name:name(p),xp:Math.floor((p.watchMs||0)/60000)})
 
-export async function registerCommunity(app,db,session){
-  const follows=db.collection('anime_follows'),comments=db.collection('anime_comments')
-  const profiles=db.collection('anime_profiles')
+export async function registerCommunity(app,db,session,scope){
+  const follows=db.collection(scope+'_follows'),comments=db.collection(scope+'_comments')
+  const profiles=db.collection(scope+'_profiles')
   await follows.createIndex({from:1,to:1},{unique:true})
   await follows.createIndex({to:1})
   await comments.createIndex({episode:1,at:-1})
-  app.post('/anime/community',{bodyLimit:4096},async(req,reply)=>{
+  app.post('/'+scope+'/community',{bodyLimit:4096},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const {action,id,on}=req.body||{}
     const me=(await session(req))?.player
@@ -47,7 +47,7 @@ export async function registerCommunity(app,db,session){
     }else if(action!=='status')return bad()
     return {mine:target._id===me,following:!!await follows.findOne(edge),followers:await follows.countDocuments({to:id})}
   })
-  app.post('/anime/comments',{bodyLimit:4096},async(req,reply)=>{
+  app.post('/'+scope+'/comments',{bodyLimit:4096},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const {action,episode,id,text,parent,spoiler,on}=req.body||{}
     const me=(await session(req))?.player

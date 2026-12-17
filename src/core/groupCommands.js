@@ -63,6 +63,7 @@ export async function handleGroupCommand({ socket, message, command, active, own
       '',
       '╭─ *Hiburan*',
       '│ ▸ .anime → nonton anime',
+      '│ ▸ .drama → nonton drama pendek',
       '╰───────────────',
       '',
       '╭─ *Game*',

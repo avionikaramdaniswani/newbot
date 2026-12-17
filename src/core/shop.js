@@ -7,28 +7,31 @@ export const shopItems = {
   malam: { kind: 'quote', name: 'Midnight', price: 60, bubble: '#27273d', ink: '#fff7ef', accent: '#ffc18f' }
 }
 
-export function createShop({ getPublicUrl, issueTycoon, issueAnime }) {
+export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama }) {
   return {
-    async openAnime(socket, message, active) {
+    async openAnime(socket, message, active, drama=false) {
       if (!active()) return
       const send = body => socket.sendMessage(message.key.remoteJid, body, {quoted:message})
       const base = getPublicUrl()
       if (!URL.canParse(base) || new URL(base).protocol !== 'https:') {
         return send({text:'Alamat HTTPS SeaBot belum diatur.'})
       }
-      const link = new URL('/anime', base)
+      const appName=drama?'SeaDrama':'SeaAnime'
+      const command=drama?'.drama':'.anime'
+      const issue=drama?issueDrama:issueAnime
+      const link = new URL(drama?'/drama':'/anime', base)
       const jid = message.key.remoteJid
-      if (issueAnime && /@(s\.whatsapp\.net|lid)$/.test(jid)) {
+      if (issue && /@(s\.whatsapp\.net|lid)$/.test(jid)) {
         const alt = message.key.remoteJidAlt
-        link.hash = 'login=' + await issueAnime(alt?.endsWith('@s.whatsapp.net') ? alt : jid)
+        link.hash = 'login=' + await issue(alt?.endsWith('@s.whatsapp.net') ? alt : jid)
       }
       if (!active()) return
       const url = link.href
-      const caption = link.hash ? '*SeaAnime*\nProfil tersinkron. Tautan pribadi berlaku 24 jam, jangan dibagikan.' :
-        '*SeaAnime*\nCari anime dan nonton bareng. Untuk sinkron profil, kirim .anime lewat chat pribadi.'
+      const caption = '*'+appName+'*\n'+(link.hash?'Profil tersinkron. Tautan pribadi berlaku 24 jam, jangan dibagikan.':
+        `Cari ${drama?'drama pendek':'anime'} dan nonton bareng. Untuk sinkron profil, kirim ${command} lewat chat pribadi.`)
       try {
         await send({text:caption, nativeFlow:[
-          {text:'Buka SeaAnime',url,useWebview:true}
+          {text:'Buka '+appName,url,useWebview:true}
         ]})
       } catch {
         if (active()) await send({text:caption+'\n'+url})

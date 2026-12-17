@@ -9,18 +9,18 @@ function validPhoto(value,max){
     /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(value)
 }
 
-export async function registerAnimeSocial(app,db){
-  const sessions=db.collection('anime_sessions')
-  const profiles=db.collection('anime_profiles')
-  const rooms=db.collection('anime_rooms')
+export async function registerAnimeSocial(app,db,scope='anime'){
+  const sessions=db.collection(scope+'_sessions')
+  const profiles=db.collection(scope+'_profiles')
+  const rooms=db.collection(scope+'_rooms')
   await profiles.createIndex({publicId:1},{unique:true,sparse:true})
   await profiles.createIndex({watchMs:-1,_id:1})
   async function session(req){
     const token=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
     return token&&sessions.findOne({_id:hash(token),expires:{$gt:new Date()}})
   }
-  await registerCommunity(app,db,session)
-  app.post('/anime/leaderboard',{bodyLimit:256},async(req,reply)=>{
+  await registerCommunity(app,db,session,scope)
+  app.post('/'+scope+'/leaderboard',{bodyLimit:256},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const viewer=await session(req)
     const rows=await profiles.find({watchMs:{$gte:1000}},
@@ -31,7 +31,7 @@ export async function registerAnimeSocial(app,db){
       seconds:Math.floor(row.watchMs/1000),mine:row._id===viewer?.player,profile:row.discover?row.publicId:undefined
     }))
   })
-  app.post('/anime/time',{bodyLimit:2048},async(req,reply)=>{
+  app.post('/'+scope+'/time',{bodyLimit:2048},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const user=await session(req)
     if(!user)return reply.code(401).send({})
@@ -51,7 +51,7 @@ export async function registerAnimeSocial(app,db){
     }}],{upsert:true,returnDocument:'after',projection:{_id:0,watchMs:1}})
     return {watchMs:result.watchMs}
   })
-  app.get('/anime/public/:id',async(req,reply)=>{
+  app.get('/'+scope+'/public/:id',async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const id=req.params.id
     const profile=/^[a-f0-9]{32}$/.test(id)&&await profiles.findOne({publicId:id})
@@ -65,7 +65,7 @@ export async function registerAnimeSocial(app,db){
   })
   for(const table of [sessions,rooms]) await table.createIndex({expires:1},{expireAfterSeconds:0})
 
-  app.post('/anime/profile',{bodyLimit:900000},async(req,reply)=>{
+  app.post('/'+scope+'/profile',{bodyLimit:900000},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const auth=await session(req)
     if(!auth)return reply.code(401).send({})
@@ -92,7 +92,7 @@ export async function registerAnimeSocial(app,db){
     const {data,version}=req.body??{}
     if(!data){
       const profile=await profiles.findOne({_id},{projection:{_id:0}})
-      return {...(profile??{version:0}),resumeKey:hash('anime-resume:'+_id)}
+      return {...(profile??{version:0}),resumeKey:hash(scope+'-resume:'+_id)}
     }
     if(!Number.isSafeInteger(version)||version<0||!Array.isArray(data.saved)||!Array.isArray(data.recent)||
       !Array.isArray(data.progress)||data.progress.length>600||data.saved.length>150||data.recent.length>150)
@@ -104,7 +104,7 @@ export async function registerAnimeSocial(app,db){
     return reply.code(409).send({})
   })
 
-  app.get('/anime/rooms',async(_,reply)=>{
+  app.get('/'+scope+'/rooms',async(_,reply)=>{
     reply.header('Cache-Control','no-store')
     const now=Date.now()
     const list=await rooms.find({listed:true,updated:{$gt:now-20000},expires:{$gt:new Date(now)}},
@@ -114,7 +114,7 @@ export async function registerAnimeSocial(app,db){
       count:Object.values(r.members).filter(m=>m.seen>now-20000).length
     }))
   })
-  app.post('/anime/party',{bodyLimit:2048},async(req,reply)=>{
+  app.post('/'+scope+'/party',{bodyLimit:2048},async(req,reply)=>{
     reply.header('Cache-Control','no-store')
     const {action,room,episode,device,name,text,position,playing}=req.body??{}
     const bad=()=>reply.code(400).send({})

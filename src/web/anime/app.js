@@ -1,6 +1,11 @@
 const $=q=>document.querySelector(q)
 const main=$('main')
+const drama=document.documentElement?.dataset?.app==='drama'
+const root=drama?'/drama':'/anime'
+const brand=drama?'SeaDrama':'SeaAnime'
+const subject=drama?'drama':'anime'
 const icons={
+  lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
   trophy:'M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 2v6m-5 1h10',
   heart:'M20.8 5.7a5.5 5.5 0 0 0-7.8 0L12 6.8l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.5a5.5 5.5 0 0 0 0-7.8Z',
   profile:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0',
@@ -13,7 +18,7 @@ const icons={
 }
 const icon=k=>`<svg viewBox="0 0 24 24" fill="${k==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`
 const menu={home:'Beranda',explore:'Jelajahi',library:'Koleksi',profile:'Profil'}
-const categories={terbaru:'Terbaru','order/popular':'Populer',movie:'Film',donghua:'Donghua','live-action':'Live action',tokusatsu:'Tokusatsu',upcoming:'Segera tayang'}
+const categories=drama?{all:'Semua'}:{terbaru:'Terbaru','order/popular':'Populer',movie:'Film',donghua:'Donghua','live-action':'Live action',tokusatsu:'Tokusatsu',upcoming:'Segera tayang'}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const link=(route,params={})=>'#'+route+'?'+new URLSearchParams(params)
 const arr=x=>Array.isArray(x)?x:[]
@@ -62,7 +67,7 @@ function cards(items,grid=false){
 function shelf(name,items,to){
   return clean(items).length?`<section><div class="heading"><h2>${name}</h2><a href="${to}">Semua ›</a></div>${cards(items)}</section>`:''
 }
-const storageKey='sea-anime-v1'
+const storageKey='sea-'+subject+'-v1'
 let library={saved:[],recent:[]}
 try{
   const old=JSON.parse(localStorage.getItem(storageKey))
@@ -89,7 +94,7 @@ let controller
 async function api(path,{q='',page=1}={}){
   const signal=controller.signal
   const params=new URLSearchParams({path,page,q})
-  const res=await fetch('/anime/api?'+params,{signal})
+  const res=await fetch(root+'/api?'+params,{signal})
   if(!res.ok)throw Error('Sumber sedang tidak tersedia.')
   const result=await res.json()
   if(result.stale)toast('Menampilkan katalog tersimpan.')
@@ -98,12 +103,20 @@ async function api(path,{q='',page=1}={}){
 function hero(items){
   return `<div class="hero">${items.map((a,i)=>`<a href="${routeOf(a)}" class="slide">
     ${img(a.banner||cover(a),true).replace('<img ','<img class="wash" ')}${img(a.banner||cover(a),i>0)}<div><span class="eyebrow">PILIHAN HARI INI　 /　0${i+1}</span>
-    <h1>${esc(title(a))}</h1><p>${info(a)}</p><span class="primary">${icon('play')} Lihat episode</span></div></a>`).join('')}</div>
+    <h1>${esc(title(a))}</h1><p>${info(a)}</p><span class="primary">${icon('play')} Lihat detail</span></div></a>`).join('')}</div>
     <div class="dots">${items.map((_,i)=>`<button data-slide="${i}" aria-label="Pilihan ${i+1}"></button>`).join('')}</div>`
 }
 async function home(){
   const signal=controller.signal
-  const {data}=await api('home').catch(error=>{if(signal.aborted)throw error;return api('terbaru')})
+  const {data}=await api('home').catch(error=>{if(signal.aborted)throw error;return api(drama?'all':'terbaru')})
+  if(drama){
+    const sections=arr(data.sections)
+    const picks=clean(data.featured).length?clean(data.featured):clean(sections[0]||data)
+    if(!picks.length)throw Error()
+    return hero(picks.slice(0,5))+shortcuts()+joinPanel()+
+      shelf('Lanjut nonton',library.recent.filter(a=>!library.progress.some(p=>p.id===a.resume&&p.done&&!p.at)),link('library',{tab:'recent'}))+
+      (sections.length?sections:[data]).map((items,i)=>shelf(['Wajib ditonton','Sedang populer','Drama pilihan'][i]||'Rekomendasi',items,'#explore')).join('')
+  }
   const latest=arr(data.latestEpisodes||data.latest_episodes||data)
   const featured=clean(data.featured).length?clean(data.featured):clean(latest)
   if(!featured.length)throw Error()
@@ -118,7 +131,7 @@ async function home(){
 const chips=(options,current,href)=>`<div class="chips">${Object.entries(options).map(([key,label])=>`<a href="${href(key)}" ${key===current?'aria-current="true"':''}>${esc(label)}</a>`).join('')}</div>`
 async function explore(p){
   const q=(p.get('q')||'').trim().slice(0,100)
-  const cat=Object.hasOwn(categories,p.get('cat'))?p.get('cat'):'terbaru'
+  const cat=Object.hasOwn(categories,p.get('cat'))?p.get('cat'):drama?'all':'terbaru'
   const page=Math.min(9999,Math.max(1,parseInt(p.get('page'))||1))
   const genre=slug(p.get('genre'))
   const [{data,pagination},genres]=await Promise.all([
@@ -135,7 +148,7 @@ async function explore(p){
     <small>Halaman ${page}</small>${more?`<a href="${link('explore',{cat,q,genre,page:page+1})}">Berikutnya →</a>`:''}</div>`
 }
 function shortcuts(){
-  return `<div class="shortcuts"><a href="#schedule">${icon('schedule')}Jadwal</a>
+  return `<div class="shortcuts">${drama?`<a href="#categories">${icon('explore')}Kategori</a>`:`<a href="#schedule">${icon('schedule')}Jadwal</a>`}
     <a href="#leaderboard">${icon('trophy')}Leaderboard</a></div>`
 }
 function durationLabel(seconds){
@@ -151,7 +164,7 @@ async function leaderboard(){
   return `${back}<section class="ranking"><div class="rankTitle">${icon('trophy')}
     <div><small>GLOBAL · SEPANJANG WAKTU</small><h1>Leaderboard</h1></div></div>
     <p>Top 50 · Minimal 1 detik aktif di pemutar internal.</p>
-    <div class="rankNote">${!auth?'Mode tamu · Buka .anime dari chat pribadi untuk masuk peringkat.':timeError?'Waktu belum tersinkron. Buka ulang .anime dari chat pribadi.':accountWatchMs<1000?'Akun terhubung · Belum ada 1 detik tercatat di server.':'Akun terhubung · '+watchLabel()}<button data-retry>Perbarui</button></div>
+    <div class="rankNote">${!auth?'Mode tamu · Buka .'+subject+' dari chat pribadi untuk masuk peringkat.':timeError?'Waktu belum tersinkron. Buka ulang .'+subject+' dari chat pribadi.':accountWatchMs<1000?'Akun terhubung · Belum ada 1 detik tercatat di server.':'Akun terhubung · '+watchLabel()}<button data-retry>Perbarui</button></div>
     <ol>${rows.map((r,i)=>`<li class="${r.mine?'mine':''}"><b>${i+1}</b>
     <div><strong>${profileLink(r.profile,r.name)}${r.mine?' · Kamu':''}</strong><small>Lv. ${levelOf(Math.floor(r.seconds/60))} · ${durationLabel(r.seconds)}</small></div>
     ${i<3?icon('trophy'):''}</li>`).join('')}</ol>
@@ -159,6 +172,10 @@ async function leaderboard(){
     <p class="hint">Nama disamarkan untuk profil privat. Pemutar eksternal tidak dihitung.</p></section>`
 }
 async function schedule(p){
+  if(drama){
+    const {data}=await api('genres')
+    return back+'<h1>Kategori drama</h1><div class="dramaGenres">'+data.map(g=>`<a href="${link('explore',{genre:g.slug})}">${esc(g.name)}</a>`).join('')+'</div>'
+  }
   const days=arr((await api('schedule')).data)
   const today=new Intl.DateTimeFormat('id-ID',{weekday:'long',timeZone:'Asia/Jakarta'}).format(new Date())
   const day=days.find(d=>d.day===(p.get('day')||today))||days[0]
@@ -187,8 +204,11 @@ const back=`<button class="back" data-back>${icon('back')} Kembali</button>`
 function episodes(list,active){
   const valid=arr(list).filter(e=>slug(e.slug))
   if(!valid.length)return '<p>Episode belum tersedia.</p>'
+  const locked=valid.filter(e=>e.locked).length
   return `<div class="heading"><h2>Episode <small>${valid.length}</small></h2><button data-sort>Balik urutan</button></div>
-    <div class="episodes">${valid.map(e=>`<a ${library.progress?.some(p=>p.id===e.slug&&p.done)?'class="finished" title="Selesai"':''} ${active===e.slug?'aria-current="true"':''} href="${link('watch',{id:e.slug})}">${esc(e.num??e.number??e.episode??e.title?.match(/Episode\s+([\d.]+)/i)?.[1]??e.title)}</a>`).join('')}</div>`
+    ${locked?`<p class="lockNote">${valid.length-locked} episode tersedia · ${locked} terkunci di DramaBox</p>`:''}
+    <div class="episodes">${valid.map(e=>e.locked?`<span class="locked" aria-label="Episode ${esc(e.num)} terkunci">${esc(e.num)} ${icon('lock')}</span>`:
+    `<a ${library.progress?.some(p=>p.id===e.slug&&p.done)?'class="finished" title="Selesai"':''} ${active===e.slug?'aria-current="true"':''} href="${link('watch',{id:e.slug})}">${esc(e.num??e.number??e.episode??e.title?.match(/Episode\s+([\d.]+)/i)?.[1]??e.title)}</a>`).join('')}</div>`
 }
 async function detail(id){
   const signal=controller.signal
@@ -204,7 +224,9 @@ async function detail(id){
     <p class="tags">${arr(a.genres).map(g=>esc(g.name||g)).join('　·　')}</p>
     ${a.synopsis?`<p class="synopsis">${esc(a.synopsis)}</p><button data-more>Baca selengkapnya</button>`:''}
     ${recent?`<p class="lastEpisode">Terakhir dibuka · Episode ${esc(recent.episode||'—')}${progress?.at?' · '+clock(progress.at):progress?.done?' · Selesai':''}</p>`:''}
-    ${episodes(a.episodes,recent?.resume)}`
+    ${episodes(a.episodes,recent?.resume)}
+    ${drama&&secure(a.official)?`<a class="official" href="${esc(secure(a.official))}" target="_blank" rel="noopener noreferrer">Lihat di DramaBox ↗</a>`:''}
+    ${drama?shelf('Drama serupa',a.related,'#explore'):''}`
 }
 const direct=url=>/\.(mp4|webm|m4v)(?:[?#]|$)/i.test(url)
 function sources(a){
@@ -239,12 +261,14 @@ function joinRoom(e){
 async function watch(id){
   const signal=controller.signal
   const {data:a}=await api('episode/'+id)
+  if(signal.aborted)return ''
   const series=slug(a.anime_slug||a.detail_slug||a.anime?.slug)
   if(!series||a.anime?.uncensored||!clean([{...a.anime,slug:series}]).length)throw Error()
   servers=sources(a)
   const prev=slug(a.prev_episode||a.prev?.slug),next=slug(a.next_episode||a.next?.slug)
   if(signal.aborted)return ''
-  episode={id,next,series,title:String(a.anime_title||a.anime?.title||a.title).slice(0,100),genres:arr(a.anime?.genres).map(g=>String(g.name||g).slice(0,30)).slice(0,6)}
+  if(drama)for(const server of servers)server.refreshable=true
+  episode={id,next,prev,series,title:String(a.anime_title||a.anime?.title||a.title).slice(0,100),genres:arr(a.anime?.genres).map(g=>String(g.name||g).slice(0,30)).slice(0,6)}
   current={slug:series,title:episode.title,poster:cover(a.anime||a)||cover(a),type:a.anime?.type}
   if(servers.length)remember('recent',{title:a.anime_title||a.anime?.title||a.title,slug:series,poster:cover(a.anime||a),resume:id,episode:a.episode})
   if(party&&!servers.length)throw Error()
@@ -256,10 +280,10 @@ async function watch(id){
     <details><summary>Pemutar${party.host?' & episode':''}</summary>
     <div id="tools"></div><div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${s.native?'Sinkron · ':''}${esc(s.label)}</button>`).join('')}</div>
     ${party.host?episodes(a.episode_list,id):''}</details></div>${partyBox()}</div>`
-  return `<a class="back" href="${link('detail',{id:series})}">${icon('back')} Detail anime</a>
+  return `<a class="back" href="${link('detail',{id:series})}">${icon('back')} Detail ${subject}</a>
     <div id="screen"></div><div id="tools"></div><h1>${esc(a.title)}</h1>
     <div class="reactions">${animeActions()}</div>
-    ${servers.length?`<details class="serverOptions"><summary>Server pemutar</summary><div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${s.native?'Simpan posisi · ':''}${esc(s.label)}</button>`).join('')}</div></details>`:'<p>Belum ada server yang tersedia.</p>'}
+    ${drama?'':servers.length?`<details class="serverOptions"><summary>Server pemutar</summary><div class="chips">${servers.map((s,i)=>`<button data-server="${i}">${s.native?'Simpan posisi · ':''}${esc(s.label)}</button>`).join('')}</div></details>`:'<p>Belum ada server yang tersedia.</p>'}
     <div class="pages">${prev?`<a href="${link('watch',{id:prev})}">← Sebelumnya</a>`:''}
     ${next?`<a class="primary" href="${link('watch',{id:next})}">Selanjutnya →</a>`:''}</div>
     ${partyBox()}${episodes(a.episode_list,id)}<section id="discussion"></section>`
@@ -318,6 +342,38 @@ function trackViewing(video,report){
   window.addEventListener('pagehide',stop,options)
   return ()=>{stop();events.abort()}
 }
+function dramaControls(video){
+  let start
+  video.addEventListener('touchstart',e=>{
+    const t=e.touches[0],box=video.getBoundingClientRect()
+    start=e.touches.length===1&&t.clientY<box.bottom-60?{x:t.clientX,y:t.clientY,at:Date.now()}:null
+  },{passive:true})
+  video.addEventListener('touchend',e=>{
+    if(!start||!episode||e.touches.length||Date.now()-start.at>650||party&&!party.host)return
+    const t=e.changedTouches[0],dy=t.clientY-start.y
+    if(Math.abs(dy)<75||Math.abs(t.clientX-start.x)>Math.abs(dy)*.6)return
+    const target=dy<0?episode.next:episode.prev
+    if(target)goEpisode(target)
+    else toast(dy<0?'Tidak ada episode berikutnya yang terbuka':'Tidak ada episode sebelumnya')
+  },{passive:true})
+}
+async function refreshDrama(video,server){
+  const signal=controller.signal
+  if(!server.retried){
+    server.retried=true
+    try{
+      const res=await fetch(root+'/api?path=episode/'+episode.id+'&refresh=1',{signal})
+      const next=sources((await res.json()).data)[0]
+      if(signal.aborted||video!==$('#screen video'))return
+      if(next?.native){
+        server.url=next.url
+        return play(servers.indexOf(server))
+      }
+    }catch{}
+  }
+  if(signal.aborted||video!==$('#screen video'))return
+  $(party?'#roomStatus':'#tools').innerHTML='Video belum bisa diputar. <button data-retry>Coba lagi</button>'
+}
 function play(i,backup=false){
   flush()
   const s=servers[i]
@@ -327,6 +383,7 @@ function play(i,backup=false){
   smartPlayer()
   const v=$('#screen video')
   if(v){
+    if(s.refreshable)dramaControls(v)
     v.stopViewing=trackViewing(v,(ms,active)=>reportViewing(ms,active?{series:episode.series,title:episode.title}:null))
     if(backup)$('#tools small').textContent='Jalur cadangan · Posisi tersimpan otomatis'
     if(s.backup&&!backup)setTimeout(()=>{
@@ -334,6 +391,7 @@ function play(i,backup=false){
     },10000)
     v.onerror=()=>{
       if(v!==$('#screen video'))return
+      if(s.refreshable)return refreshDrama(v,s)
       if(!backup&&s.backup&&v.error?.code!==3)return play(i,true)
       const next=servers.findIndex((item,k)=>k>i&&item.native)
       if(next>=0)return play(next)
@@ -360,7 +418,7 @@ function play(i,backup=false){
 }
 function collection(p){
   const key=['recent','liked'].includes(p.get('tab'))?p.get('tab'):'saved'
-  const empty={saved:'Tekan Koleksi di halaman anime untuk menyimpan judul.',liked:'Belum ada anime yang kamu sukai.',recent:'Episode yang kamu buka akan muncul di sini.'}
+  const empty={saved:'Tekan Koleksi di halaman '+subject+' untuk menyimpan judul.',liked:'Belum ada '+subject+' yang kamu sukai.',recent:'Episode yang kamu buka akan muncul di sini.'}
   return '<h1>Koleksi</h1>'+chips({saved:'Disimpan',liked:'Disukai',recent:'Riwayat'},key,tab=>link('library',{tab}))+
     (arr(library[key]).length?cards(library[key],true):`<p class="empty">${empty[key]}</p>`)+
     (auth?'':'<p class="hint">Tersimpan di perangkat ini.</p>')+
@@ -373,11 +431,11 @@ const clock=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`
 const device=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
 let deviceKey=device
 try{
-  deviceKey=sessionStorage.getItem('anime-device')||device
-  sessionStorage.setItem('anime-device',deviceKey)
+  deviceKey=sessionStorage.getItem(subject+'-device')||device
+  sessionStorage.setItem(subject+'-device',deviceKey)
 }catch{}
 async function post(path,body){
-  const r=await fetch('/anime/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(auth&&path!=='party'?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body),keepalive:path==='time'||(path==='profile'&&document.hidden&&new Blob([JSON.stringify(body)]).size<60000),signal:AbortSignal.timeout(10000)})
+  const r=await fetch(root+'/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(auth&&path!=='party'?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body),keepalive:path==='time'||(path==='profile'&&document.hidden&&new Blob([JSON.stringify(body)]).size<60000),signal:AbortSignal.timeout(10000)})
   if(!r.ok)throw Error(String(r.status))
   return r.json()
 }
@@ -397,21 +455,21 @@ function restoreCheckpoint(){
 async function loadProfile(){
   const login=location.hash.match(/^#login=([a-f0-9]{64})$/)?.[1]
   if(login)history.replaceState(null,'',location.pathname)
-  try{auth=login||sessionStorage.getItem('anime-profile')||''}catch{auth=login||''}
+  try{auth=login||sessionStorage.getItem(subject+'-profile')||''}catch{auth=login||''}
   if(auth){
     try{
       const result=await post('profile',{})
       version=result.version
       accountWatchMs=Number(result.watchMs)||0
       accountLook=result.look
-      if(result.resumeKey)resumeKey='sea-resume-'+result.resumeKey
+      if(result.resumeKey)resumeKey='sea-'+subject+'-resume-'+result.resumeKey
       publicId=result.publicId||''
       shareActivity=!!result.activity
       library=result.data||{saved:[],recent:[]}
-      try{sessionStorage.setItem('anime-profile',auth)}catch{}
+      try{sessionStorage.setItem(subject+'-profile',auth)}catch{}
     }catch{
       auth=''
-      toast('Profil belum terhubung. Buka .anime dari chat pribadi.')
+      toast('Profil belum terhubung. Buka .'+subject+' dari chat pribadi.')
     }
   }
   library.progress=arr(library.progress)
@@ -435,7 +493,7 @@ async function sync(){
     }
   }catch(e){
     broken=true
-    toast(e.message==='409'?'Profil terbuka di tempat lain. Muat ulang.':'Gagal sinkron. Buka ulang .anime.')
+    toast(e.message==='409'?'Profil terbuka di tempat lain. Muat ulang.':'Gagal sinkron. Buka ulang .'+subject+'.')
   }finally{syncing=false}
 }
 function publicPanel(){
@@ -446,13 +504,13 @@ function publicPanel(){
     '<button class="primary" data-publish="on">Aktifkan tautan</button>'}</div></section>`
 }
 async function viewer(id){
-  const res=await fetch('/anime/public/'+id,{signal:controller.signal})
+  const res=await fetch(root+'/public/'+id,{signal:controller.signal})
   if(res.status===404)return back+'<p class="empty">Tautan profil tidak aktif.</p>'
   if(!res.ok)throw Error()
   const {name,saved,done,look,xp}=await res.json()
   const status=auth?await post('community',{action:'status',id}).catch(()=>null):null
   return `${back}${portrait(look||{name})}
-    ${!auth?'<p>Kirim .anime lewat chat pribadi untuk mengikuti.</p>':status&&!status.mine?`<div class="heading"><span>${status.followers} pengikut</span>${followButton(id,status.following)}</div>`:''}
+    ${!auth?'<p>Kirim .'+subject+' lewat chat pribadi untuk mengikuti.</p>':status&&!status.mine?`<div class="heading"><span>${status.followers} pengikut</span>${followButton(id,status.following)}</div>`:''}
     ${levelBox(xp||0)}
     <div class="stats"><div><b>${done}</b>Episode selesai</div><div><b>${saved.length}</b>Disimpan</div></div>
     <h2>Koleksi</h2>${saved.map(a=>`<a class="favoriteRow" href="${routeOf(a)}">${esc(a.title||a.slug)} ${icon('play')}</a>`).join('')||'<p class="hint">Belum ada koleksi.</p>'}`
@@ -472,7 +530,7 @@ function monthly(month){
   }
   const date=new Date(month+'-01T12:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric'})
   const show=favorite(rows.map(p=>p.show)),genre=favorite(rows.flatMap(p=>arr(p.genres)))
-  const text=[`SeaAnime Wrapped · ${date}`,`${rows.length} episode selesai`,show&&'Paling sering ditonton · '+show,genre&&'Genre favorit · '+genre].filter(Boolean).join('\n')
+  const text=[`${brand} Wrapped · ${date}`,`${rows.length} episode selesai`,show&&'Paling sering ditonton · '+show,genre&&'Genre favorit · '+genre].filter(Boolean).join('\n')
   return {date,count:rows.length,show,genre,text}
 }
 function wrappedCard(selected){
@@ -480,7 +538,7 @@ function wrappedCard(selected){
   const months=[...new Set([now,...library.progress.map(p=>p.month).filter(m=>/^\d{4}-(0[1-9]|1[012])$/.test(m))])].sort().reverse()
   const month=months.includes(selected)?selected:now
   const {count,show,genre,date}=monthly(month)
-  return `<section class="wrapped"><div class="heading"><strong>SeaAnime Wrapped</strong>
+  return `<section class="wrapped"><div class="heading"><strong>${brand} Wrapped</strong>
     ${months.length===1?esc(date):`<select id="month" aria-label="Bulan">${months.map(m=>`<option value="${m}" ${m===month?'selected':''}>${monthly(m).date}</option>`).join('')}</select>`}</div>
     <b>${count}</b> episode selesai
     ${count?`<h2>${esc(show||'')}</h2><p>${genre?'Genre favorit · '+esc(genre):'Paling sering ditonton'}</p>
@@ -582,7 +640,7 @@ function profile(){
   }
   const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>esc(x[0]))
   return `<section class="socialProfile">${portrait(appearance(),true)}
-    <small>${auth&&!broken?'WhatsApp terhubung':broken?'Sinkronisasi terhenti':'Profil perangkat · Buka .anime dari chat pribadi untuk bergabung.'}</small>
+    <small>${auth&&!broken?'WhatsApp terhubung':broken?'Sinkronisasi terhenti':'Profil perangkat · Buka .'+subject+' dari chat pribadi untuk bergabung.'}</small>
     <div class="socialCounts"><span><b>${done}</b>Episode</span><span><b id="followers">—</b>Pengikut</span><a href="#friends"><b id="following">—</b>Mengikuti</a></div>
     ${levelBox(Math.floor((auth?accountWatchMs:library.guestWatchMs||0)/60000))}
     <div class="timeRow">Waktu tonton aktif <strong id="watchTime">${watchLabel()}</strong></div>
@@ -834,7 +892,7 @@ function suggest(){
   searchTimer=setTimeout(async()=>{
     const request=searchRequest=new AbortController()
     try{
-      const res=await fetch('/anime/api?path=search&q='+encodeURIComponent(q),{signal:request.signal})
+      const res=await fetch(root+'/api?path=search&q='+encodeURIComponent(q),{signal:request.signal})
       const items=clean((await res.json()).data).slice(0,5)
       if(request.signal.aborted)return
       box.innerHTML=items.map(a=>`<a href="${routeOf(a)}">${img(cover(a))}${esc(title(a))}</a>`).join('')+`<a href="${link('explore',{q})}">Cari “${esc(q)}” →</a>`
@@ -880,7 +938,7 @@ async function render(){
   $('input').value=(p.get('q')||'').slice(0,100)
   rememberQuery($('input').value)
   $('nav').innerHTML=Object.entries(menu).map(([key,name])=>`<a ${key===tab?'aria-current="page"':''} href="#${key}">${icon(key)}${name}</a>`).join('')
-  document.title=(menu[tab]||'Anime')+' · SeaAnime'
+  document.title=(menu[tab]||brand)+' · '+brand
   const shape=room||route==='watch'?'video':route==='detail'?'detail':tab
   main.innerHTML=`<div class="skeleton sk-${shape}" role="status" aria-label="Memuat">${'<i></i>'.repeat(7)}</div>`
   window.scrollTo(0,0)
@@ -892,7 +950,7 @@ async function render(){
       id=data.episode
     }
     const body=await (route==='rooms'?roomList():route==='friends'?friends():route==='viewer'?viewer(id):tab==='profile'?profile():(room||route==='watch')&&id?watch(id):route==='detail'&&id?detail(id):
-      tab==='explore'?explore(p):route==='schedule'?schedule(p):route==='leaderboard'?leaderboard():tab==='library'?collection(p):home())
+      tab==='explore'?explore(p):(route==='schedule'||route==='categories')?schedule(p):route==='leaderboard'?leaderboard():tab==='library'?collection(p):home())
     if(active.signal.aborted)return
     main.innerHTML=body
     if($('#discussion'))discussion(id)
@@ -923,6 +981,7 @@ async function render(){
     if($('[data-more]')&&$('.synopsis').scrollHeight<=$('.synopsis').clientHeight)$('[data-more]').remove()
   }catch(error){
     if(active.signal.aborted)return
+    if(drama&&route==='watch'){main.innerHTML=back+'<p class="empty">Episode tidak tersedia. Coba lagi atau buka judulnya di DramaBox.</p><button class="primary" data-retry>Coba lagi</button>';return}
     if(room && error.message==='404'){
       main.innerHTML='<div class="empty"><h2>Ruangan tidak tersedia</h2><p>Kode salah, ruangan penuh, atau sudah berakhir.</p><a href="#home">Ke beranda</a></div>'
       return
@@ -961,7 +1020,7 @@ main.onclick=e=>{
     }).catch(()=>{b.disabled=false;toast('Gagal memperbarui tautan')})
     return
   }
-  if('logout'in d){try{sessionStorage.removeItem('anime-profile');if(resumeKey)localStorage.removeItem(resumeKey)}catch{};location.reload();return}
+  if('logout'in d){try{sessionStorage.removeItem(subject+'-profile');if(resumeKey)localStorage.removeItem(resumeKey)}catch{};location.reload();return}
   if('finish'in d){
     const v=$('#screen video')
     if(v){v.pause();v.dataset.finished="1"}
@@ -1021,7 +1080,7 @@ function personRow(p,on){
     ${p.watch?`<a class="liveTitle" href="${link('detail',{id:p.watch.series})}">● Menonton ${esc(p.watch.title)}</a>`:''}</div>${followButton(p.id,on)}</div>`
 }
 async function friends(){
-  if(!auth)return back+'<p class="empty">Buka .anime dari chat pribadi untuk mengikuti teman.</p>'
+  if(!auth)return back+'<p class="empty">Buka .'+subject+' dari chat pribadi untuk mengikuti teman.</p>'
   const {following,suggestions}=await post('community',{action:'list'})
   const ordered=following.sort((a,b)=>Number(!!b.watch)-Number(!!a.watch))
   return `${back}<div class="heading"><h1>Teman</h1><button data-retry>Perbarui</button></div>
@@ -1053,7 +1112,7 @@ async function socialPreview(){
   }catch{box.textContent='Data teman belum tersedia.'}
 }
 async function roomList(){
-  const res=await fetch('/anime/rooms',{signal:controller.signal})
+  const res=await fetch(root+'/rooms',{signal:controller.signal})
   if(!res.ok)throw Error()
   const rows=await res.json()
   return `${back}<div class="heading"><h1>Ruangan publik</h1><button data-retry>Perbarui</button></div>
@@ -1067,7 +1126,7 @@ async function discussion(id){
     ${auth?`<form><button type="button" hidden data-cancel></button>
     <textarea maxlength="500" required placeholder="Tulis komentar…" aria-label="Komentar"></textarea>
     <div><label><input type="checkbox"> Spoiler</label><button class="primary">Kirim</button></div></form>`:
-    '<p>Buka .anime dari chat pribadi untuk berkomentar.</p>'}<div class="thread"></div>`
+    '<p>Buka .'+subject+' dari chat pribadi untuk berkomentar.</p>'}<div class="thread"></div>`
   const thread=box.querySelector('.thread'),form=box.querySelector('form')
   const cancel=box.querySelector('[data-cancel]')
   let parent=null,rows=[],request=0
@@ -1106,7 +1165,7 @@ async function discussion(id){
     if(!b||b.type==='submit'&&b.form)return
     const d=b.dataset
     if('refresh'in d)return refresh()
-    if(!auth)return toast('Buka .anime dari chat pribadi')
+    if(!auth)return toast('Buka .'+subject+' dari chat pribadi')
     if('cancel'in d){parent=null;cancel.hidden=true;return}
     if(d.reply){
       parent=d.reply

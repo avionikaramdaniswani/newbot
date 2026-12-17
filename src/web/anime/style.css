@@ -221,3 +221,20 @@ body:not(.inRoom) header[hidden]+main{padding-top:max(10px,env(safe-area-inset-t
 .editor fieldset i{width:clamp(33px,10vw,48px);height:clamp(33px,10vw,48px)}
 .editor fieldset i:has(.ornament){outline:none;background:#292c36}
 .editor fieldset i .ornament{width:148%;height:148%;inset:-24%}
+
+html[data-app=drama]{--ink:#120f16;--soft:#241d2a;--pop:#ff9ab7;--mute:#b7aebb;--line:#382e40}
+[data-app=drama] header{background:#120f16ed}
+[data-app=drama] .slide>img:not(.wash){object-position:center 24%}
+[data-app=drama] #screen{display:grid;place-items:center;background:radial-gradient(ellipse,#322236,#09080c 80%);border-radius:18px}
+[data-app=drama] #screen video{aspect-ratio:9/16;width:auto;max-width:100%;height:min(66dvh,calc((100vw - 32px)*1.77778));object-fit:contain;touch-action:pan-x pinch-zoom}
+[data-app=drama] #screen video:fullscreen{width:100%;height:100%;max-height:none}
+[data-app=drama] .episodes .finished{box-shadow:inset 0 0 0 1px #ff9ab770}
+.episodes .locked{display:flex;align-items:center;justify-content:center;gap:5px;color:var(--mute);border:1px solid var(--line);border-radius:10px}
+.locked svg{width:14px;height:14px}
+.lockNote{margin:0 0 14px;color:var(--mute);font-size:13px}
+.official{display:inline-flex;color:var(--pop);padding:10px 0}
+.dramaGenres{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr));gap:10px;margin-top:18px}
+.dramaGenres a{padding:16px 14px;display:flex;align-items:center;border-radius:14px;background:linear-gradient(125deg,#422531,var(--soft));font-weight:650}
+.dramaGenres a:nth-child(4n+2),.dramaGenres a:nth-child(4n+3){background:linear-gradient(125deg,#35294b,var(--soft))}
+.dramaGenres a:is(:hover,:focus-visible){outline:1px solid var(--pop)}
+@media(max-width:800px){[data-app=drama] .theater #screen video:not(:fullscreen){height:42dvh}}

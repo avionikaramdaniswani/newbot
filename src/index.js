@@ -1,5 +1,6 @@
 import { registerAnimeSocial } from './web/animeSocial.js'
 import { registerAnime } from './web/animeRoutes.js'
+import { registerDrama } from './web/dramaRoutes.js'
 import { registerTycoon } from './web/tycoonRoutes.js'
 import { registerTunas } from './web/tunasRoutes.js'
 import Fastify from 'fastify'
@@ -69,13 +70,15 @@ let writes = Promise.resolve()
 const catalog = db.collection('shop_catalog')
 const issueTycoon = await registerTycoon(app, db)
 const issueAnime = await registerAnimeSocial(app, db)
-const shop = createShop({ issueAnime, issueTycoon, getPublicUrl: () => publicUrl })
+const issueDrama = await registerAnimeSocial(app, db, 'drama')
+const shop = createShop({ issueAnime, issueDrama, issueTycoon, getPublicUrl: () => publicUrl })
 const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : null)
 await shopAccess.init()
 const banners = shopBanners(settings)
 const mlCheckout = createMlCheckout(mongo, db)
 mlCheckout.startStatusWorker(app)
 registerAnime(app)
+registerDrama(app)
 registerTunas(app)
 registerShopRoutes(app, flashSale.listShopItems, shopAccess, () => loadCatalog(catalog), banners, mlCheckout, settings)
 registerWebRoutes({
