@@ -1,3 +1,4 @@
+import {attack,idle} from './combat.js?v=1'
 import {stats,slots,rarity,price,cost,names,unlock} from './game.js?v=account6'
 import './sky.js?v=5'
 const $=id=>document.getElementById(id)
@@ -74,45 +75,10 @@ function render(){
     node.setPosition(x,y).setDepth(y)
     if(i>=5)sprite.setFrame('p'+a.art)
     sprite.setScale((boss?150:i<5?81:a.art===6?78:63)/sprite.height)
+    units[i].max=a.max
     fill.scaleX=a.hp/a.max
   })
   $('cards').innerHTML=s.party.map((a,i)=>'<button data-hero="'+i+'" class="'+(!a.hp?'faint':a.energy===100?'charged':'')+'"><img src="'+portraits[i]+'">'+(s.best<unlock[i]?'1-'+unlock[i]:names[i])+'<div class="bar"><i style="width:'+100*a.hp/a.max+'%"></i></div><div class="bar"><i class="energy" style="width:'+a.energy+'%"></i></div></button>').join('')
-}
-const wait=ms=>new Promise(done=>scene.time.delayedCall(ms/speed,done))
-async function animate(e){
-  const {node,sprite}=units[e.from],target=units[e.to]
-  const duration=e.ult?1200:e.heal?700:600
-  const x=node.x,y=node.y
-  node.setDepth(600)
-  const ranged=e.from>=2&&e.from<=4
-  const tween=(targets,props,ms)=>scene.tweens.add({targets,...props,duration:ms/speed})
-  const tint=e.heal?0x65ffab:e.ult?0xffc858:0xb477ff
-  if(ranged){
-    const shot=e.from===2?scene.add.rectangle(x,y-43,36,4,0xffdd94):scene.add.circle(x,y-43,e.ult?15:8,tint)
-    shot.setDepth(650).setRotation(Math.atan2(target.node.y-y,target.node.x-x))
-    tween(shot,{x:target.node.x,y:target.node.y-34},duration*.42)
-    tween(sprite,{y:-13},duration*.2)
-    await wait(duration*.42)
-    shot.destroy()
-    tween(sprite,{y:0},duration*.2)
-  }else{
-    if(e.from===1)sprite.setFrame('p1')
-    tween(node,{x:target.node.x+(e.from<5?-56:56),y:target.node.y},duration*.32)
-    await wait(duration*.32)
-    if(e.from===1)sprite.setFrame('p3')
-    await wait(duration*.1)
-  }
-  target.sprite.setTintFill(e.heal?0x75ffc1:0xffffff)
-  if(e.ult)scene.cameras.main.shake(120,.005)
-  const label=scene.add.text(target.node.x,target.node.y-76,(e.heal?'+':'−')+e.amount+(e.crit?'!':''),{font:'bold 22px Arial',color:e.heal?'#76ff98':e.from>=5?'#ff8989':'#ffe080',stroke:'#101620',strokeThickness:4}).setOrigin(.5).setDepth(700)
-  tween(label,{y:label.y-38,alpha:0},duration*.58)
-  await wait(duration*.14)
-  target.sprite.clearTint()
-  if(!e.remaining)target.node.setVisible(false)
-  if(e.from===1)sprite.setFrame('p0')
-  tween(node,{x,y},duration*.32)
-  await wait(duration*.44)
-  label.destroy()
 }
 function inventory(id){
   view='bag'
@@ -163,7 +129,7 @@ async function tick(){
     const event=next.event
     delete next.event
     if(action==='turn'&&event){
-      await animate(event)
+      await attack(scene,units,event,speed)
       if(event.win!==undefined){
         const item=event.item
         notice(event.win?(event.gold?'+'+event.gold+' emas':'Wave selesai')+(item?' · '+slots[item.type]+' '+rarity[item.rank]+(item.sold?' terjual':''):''):s.wave?'Menara selesai · Wave '+s.wave:'Kalah · Kembali berlatih')
@@ -359,4 +325,4 @@ async function boot(){
 boot().catch(err=>{clearTimeout(window.rpgTimer);window.rpgFail(err.message)})
 if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390,height:520,parent:'scene',transparent:true,pixelArt:true,
  scene:{preload(){this.load.on('loaderror',()=>window.rpgFail('Sprite gagal dimuat'));this.load.image('actors','/rpg/actors.webp');this.load.image('party','/rpg/party.webp')},create,
- update(t){units.forEach(({sprite},i)=>{if(!scene.tweens.isTweening(sprite))sprite.y=2*Math.sin(t/240+i)})}}})).catch(()=>window.rpgFail('Mesin game gagal dimuat'))
+ update(t){idle(units,t)}}})).catch(()=>window.rpgFail('Mesin game gagal dimuat'))
