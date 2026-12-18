@@ -13,15 +13,15 @@ export async function registerRpg(app,db){
   await games.createIndex({'state.record':-1})
   await games.createIndex({nicknameKey:1},{unique:true,sparse:true})
   await games.createIndex({'profile.playerId':1},{unique:true,sparse:true})
-  for(const file of ['actors','items','party','heroes','atlas0','atlas1','atlas2','atlas3']){
+  for(const file of ['actors','items','party','heroes','atlas0','atlas1','atlas2','atlas3','ink0','ink1','ink2','ink3']){
     let cache
     app.get('/rpg/'+file+'.webp',async (_,reply)=>{
-      cache??=sharp(fileURLToPath(new URL('./rpg/'+file+'.png',import.meta.url))).resize(file.startsWith('atlas')?1600:file==='heroes'?1200:file==='party'?512:888)
+      cache??=sharp(fileURLToPath(new URL('./rpg/'+file+'.png',import.meta.url))).resize(file.startsWith('ink')?1080:file.startsWith('atlas')?1600:file==='heroes'?1200:file==='party'?512:888)
         .webp({quality:90}).toBuffer().catch(error=>{cache=null;throw error})
       return reply.type('image/webp').header('Cache-Control','public, max-age=86400').send(await cache)
     })
   }
-  for(const file of ['index.html','style.css','play.js','game.js','heroes.js','combat.js','kael.js','sky.js','actors.png','items.png','vault.png','party.png','phaser.js']){
+  for(const file of ['index.html','style.css','play.js','game.js','heroes.js','figures.js','combat.js','kael.js','sky.js','actors.png','items.png','vault.png','party.png','phaser.js']){
     const path=file==='phaser.js'?createRequire(import.meta.url).resolve('phaser/dist/phaser.min.js'):new URL('./rpg/'+file,import.meta.url)
     const mime={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',png:'image/png'}[file.split('.').pop()]
     app.get(file==='index.html'?'/rpg':'/rpg/'+file,async (_,reply)=>reply.type(mime)

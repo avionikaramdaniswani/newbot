@@ -138,3 +138,40 @@ body:has(#account:not([hidden])) article{position:fixed;inset:0;margin:auto;max-
 @keyframes shine{45%,100%{background-position:0 0}}
 @keyframes breathe{to{transform:scale(1.035)}}
 @media(prefers-reduced-motion:reduce){.heroCard.tierUR,.heroCard.tierEX,.tierEX .heroArt:after,.heroSheet.tierEX .heroArt{animation:none}}
+.browsing article,.browsing #cards{display:none}
+.browsing footer{padding-top:0}
+.browsing nav{margin-top:0}
+#characters{min-height:0;flex:1;display:flex;flex-direction:column;background:#111725}
+.charTop{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 10px;color:#f0ca87}
+.charTop h1{margin:0;color:#fff1ce}
+.charTop button,.stage button{border:0;background:none;box-shadow:none;padding:3px 0}
+.charTop span{font-size:13px;color:#c9ccdb}
+#characters .filters{margin:2px 13px 10px}
+#characters .heroList{max-height:none;padding:4px 14px 22px;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 9px}
+#characters .heroCard{aspect-ratio:.71;display:block;text-align:left;border-radius:6px;background:#20293a;border:1px solid #404756;box-shadow:none}
+.inkFace{display:block;position:absolute;inset:0 0 30%;background-size:300% 300%}
+#characters .heroCard:after{display:none}
+#characters .heroName{font:700 clamp(12px,3.5vw,16px) system-ui;left:7px;bottom:3%;line-height:1.25}
+#characters .heroName em{font-size:9px;letter-spacing:.6px}
+#characters .requirement{right:0;top:auto;bottom:30%;border-radius:4px 0 0 0;font-size:9px;line-height:1.3;padding:2px 5px}
+#characters .badge{font:800 11px system-ui;padding:2px 6px}
+.dossier{overflow-y:auto;overscroll-behavior:contain;text-align:center;padding:8px 0 20px}
+.dossier h1{font-size:32px;margin:0 0 4px}
+.byline{color:var(--tone);font:italic 16px Georgia}
+.stage{display:flex;align-items:center;justify-content:space-between;position:relative;height:clamp(185px,31dvh,300px);isolation:isolate;background:radial-gradient(ellipse at 50% 65%,#39445c,transparent 65%)}
+.stage:after{content:'';position:absolute;bottom:10%;left:20%;width:60%;height:14%;border-radius:50%;background:#293044;box-shadow:0 6px #141a29,0 7px #78674b,0 14px #0c101b;z-index:-1;border:1px solid #b99560}
+.stage img{height:72%;max-width:72%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 5px 2px #0709127d)}
+.stage img.swordHero{height:100%;transform:translate(-5%, -4%)}
+.stage button{font:36px Georgia;width:50px;height:80px}
+#vitals{font-size:13px;color:var(--tone)}
+.statTitle{text-align:left;margin:22px 17px 8px;color:#b1bdcf;font-weight:600}
+#numbers{margin:0 16px;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#354051;border:1px solid #354051}
+#numbers div{display:flex;justify-content:space-between;padding:12px;background:#1b2435;color:#bcc9dc}
+#numbers b{color:#ffe2a8}
+.dossier p{margin:14px 17px;line-height:1.5;text-align:left}
+.story{color:#a9b3c6;font-family:Georgia;font-style:italic}
+@media(max-width:350px){#characters .heroList{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#characters .heroList{grid-auto-rows:max-content;align-content:start;flex:1;min-height:0;align-items:start}
+.stage img{position:absolute;left:50%;transform:translateX(-50%);bottom:15%;pointer-events:none}
+.stage img.swordHero{bottom:17%;height:auto;width:min(86%,33dvh);max-width:86%;transform:translate(-43%,28%)}
+.stage img.fieldPreview{bottom:10%}

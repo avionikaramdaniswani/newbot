@@ -46,6 +46,6 @@ const entries=[
 ]
 export const heroes=entries.map(([name,tier,role,element,title,lore],i)=>({
   name,tier,role,element,title,lore,
-  sheet:i<5?'heroes':'atlas'+Math.floor((i-5)/8),
-  tile:i<5?i:(i-5)%8
+  sheet:'ink'+Math.floor(i/9),
+  tile:i%9
 }))

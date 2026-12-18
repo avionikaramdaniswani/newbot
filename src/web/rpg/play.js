@@ -1,7 +1,8 @@
-import {heroes,tiers} from './heroes.js?v=1'
+import {previewSprite} from './figures.js'
+import {heroes,tiers} from './heroes.js?v=2'
 import {bakeKael} from './kael.js?v=1'
 import {attack,idle} from './combat.js?v=3'
-import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=gallery11'
+import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=ink12'
 import './sky.js?v=5'
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -113,55 +114,70 @@ const traits=[
   'Melontarkan sihir dengan daya serang dasar tertinggi di tim.',
   'Memulihkan rekan dengan persentase HP terendah. Jika tim sehat, Eira menyerang.'
 ]
+const idleFrames=[]
 let filter='Semua',galleryScroll=0,inspecting=0
-function artwork(i){
-  const {sheet,tile}=heroes[i]
-  const cols=i<5?3:4
-  return '<span class="heroArt" style="background-image:url(/rpg/'+sheet+'.webp);background-size:'+cols*100+'% 200%;background-position:'+tile%cols*100/(cols-1)+'% '+Math.floor(tile/cols)*100+'%"></span>'
-}
+const page=$('characters')
 function status(i){
   if(i>=unlock.length)return 'Pratinjau'
   return s.best>=unlock[i]?'Aktif':'Tahap 1-'+unlock[i]
 }
-function roster(){
-  if(!s)return notice('Memuat progres…')
-  view='char'
+function showCharacters(mode){
+  view=mode
+  page.hidden=false
+  document.querySelector('main').classList.add('browsing')
   activeTab('char')
+  page.scrollTop=0
+}
+function roster(){
+  if(!s||!ready)return notice('Memuat progres…')
+  showCharacters('char')
   const ids=heroes.map((_,i)=>i).filter(i=>filter==='Semua'||(filter==='Tim'?i<5:heroes[i].tier===filter))
-  $('heading').textContent='Hero · '+ids.length
   const tabs=['Semua','Tim',...Object.keys(tiers)].map(t=>'<button data-tier="'+t+'" aria-pressed="'+(t===filter)+'" style="--accent:'+(tiers[t]||'#ffda83')+'">'+t+'</button>').join('')
-  $('content').innerHTML='<div class="filters">'+tabs+'</div><div class="heroList">'+ids.map(i=>{
-    const {tier,name,role}=heroes[i]
-    return '<button class="heroCard tier'+tier+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'">'+artwork(i)+
+  page.innerHTML='<div class="charTop"><h1>Karakter</h1><span>'+ids.length+' hero</span></div><div class="filters">'+tabs+'</div><div class="heroList">'+ids.map(i=>{
+    const {tier,name,role,sheet,tile}=heroes[i]
+    const pos=tile%3*50+'% '+Math.floor(tile/3)*50+'%'
+    return '<button class="heroCard" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="inkFace" style="background-image:url(/rpg/'+sheet+'.webp);background-position:'+pos+'"></span>'+
       '<strong class="badge">'+tier+'</strong><span class="requirement">'+status(i)+'</span>'+
       '<span class="heroName">'+name+'<em>'+role+'</em></span></button>'
   }).join('')+'</div>'
-  if(!modal.open)modal.showModal()
-  modal.scrollTop=0
-  document.querySelector('.heroList').scrollTop=galleryScroll
+  page.querySelector('.heroList').scrollTop=galleryScroll
 }
 function updateVitals(){
-  if(inspecting>=5)return
-  const a=s.party[inspecting]
-  $('vitals').textContent=s.best<unlock[inspecting]?'Terbuka di Chapter 1 · Tahap '+unlock[inspecting]:'HP '+a.hp+'/'+a.max+'   ·   Energi '+a.energy+'/100'
+  const i=inspecting
+  const active=i<5
+  const role=heroes[i].role
+  const p=stats(s)
+  const a=s.party[i]
+  const [health,factor]={Tank:[1.45,.8],Fighter:[1,1.25],Archer:[.85,1.1],Mage:[.8,1.3],Healer:[.9,.9],Assassin:[.85,1.25]}[role]
+  const power=p.attack*(active?attackFactors[i]:factor)
+  const live=active&&s.best>=unlock[i]
+  $('vitals').textContent=live?'HP '+a.hp+'/'+a.max+'   ·   Energi '+a.energy+'/100':active?'Terbuka di Chapter 1 · Tahap '+unlock[i]:'Pratinjau · Belum bisa direkrut'
+  $('numbers').innerHTML=[['HP maks.',active?a.max:Math.round((90+s.level*10)*health)],['ATK',Math.round(power)],['DEF tim',p.defense],['Ultimate',Math.round(power*3)]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')
 }
 function inspect(i){
-  if(view==='char')galleryScroll=document.querySelector('.heroList').scrollTop
-  else {filter='Semua';galleryScroll=0}
-  view='hero'
+  if(view==='char')galleryScroll=page.querySelector('.heroList').scrollTop
+  else if(page.hidden){filter='Semua';galleryScroll=0}
+  showCharacters('hero')
   inspecting=i
-  activeTab('char')
   const {tier,name,role,element,title,lore}=heroes[i]
-  const power=i<5?stats(s).attack*attackFactors[i]:0
-  $('heading').textContent=name+' · '+tier
-  $('content').innerHTML='<div class="heroSheet tier'+tier+'" style="--accent:'+tiers[tier]+'">'+artwork(i)+
-    '<h2>'+title+'</h2><strong>'+role+' · '+element+'</strong><p>'+lore+'</p>'+
-    (i<5?'<strong id="vitals"></strong><p>'+traits[i]+'</p><div class="powers"><span>Dasar <b>'+Math.round(power)+'</b></span><span>Ultimate <b>'+Math.round(power*3)+'</b></span></div>':
-    '<p class="preview">Pratinjau · Belum bisa direkrut</p>')+
-    '<button data-roster="1">‹ Daftar hero</button></div>'
+  if(i===1&&!idleFrames.length)for(let k=0;k<8;k++)idleFrames.push(scene.textures.getBase64('kael','idle'+k))
+  const body=i===1?idleFrames[0]:i<5?portraits[i]:previewSprite(i,role)
+  page.style.setProperty('--tone',tiers[tier])
+  page.innerHTML='<div class="charTop"><button data-roster="1">‹ Karakter</button><span>'+tier+' · '+role+' · '+element+'</span></div>'+
+    '<div class="dossier"><h1>'+name+'</h1><div class="byline">'+title+'</div><div class="stage"><button data-cycle="-1" aria-label="Sebelumnya">‹</button><img class="'+(i===1?'swordHero':i>=5?'fieldPreview':'')+'" alt="'+name+'" src="'+body+'"><button data-cycle="1" aria-label="Berikutnya">›</button></div>'+
+    '<div id="vitals"></div><div class="statTitle">'+(i<5?'Statistik':'Estimasi berdasarkan role')+' · Lv. '+s.level+'</div><div id="numbers"></div>'+
+    (i<5?'<p>'+traits[i]+'</p>':'')+'<p class="story">'+lore+'</p></div>'
   updateVitals()
-  if(!modal.open)modal.showModal()
-  modal.scrollTop=0
+}
+page.onclick=e=>{
+  const d=e.target.closest('button')?.dataset
+  if(d?.tier){filter=d.tier;galleryScroll=0;roster()}
+  if(d?.roster)roster()
+  if(d?.member!==undefined)inspect(+d.member)
+  if(d?.cycle){
+    const ids=heroes.map((_,i)=>i).filter(i=>filter==='Semua'||(filter==='Tim'?i<5:heroes[i].tier===filter))
+    inspect(ids[(ids.indexOf(inspecting)+Number(d.cycle)+ids.length)%ids.length])
+  }
 }
 function schedule(ms=50){
   clearTimeout(timer)
@@ -200,7 +216,7 @@ async function tick(){
       }else towerMessage('Mode belum berubah. Coba lagi.')
     }
     if(view==='hero')updateVitals()
-    if(view==='char'&&event?.win)document.querySelectorAll('.heroList button').forEach(b=>b.querySelector('.requirement').textContent=status(+b.dataset.member))
+    if(!page.hidden&&event?.win)document.querySelectorAll('.heroList button').forEach(b=>b.querySelector('.requirement').textContent=status(+b.dataset.member))
     if(view==='tower')refreshTower()
     if(view==='bag'&&(action!=='turn'||event?.win))inventory(selected)
   }catch(err){
@@ -266,7 +282,7 @@ function activeTab(id){
     else button.removeAttribute('aria-current')
   })
 }
-$('fight').onclick=()=>{if(modal.open)modal.close();activeTab('fight')}
+$('fight').onclick=()=>{if(modal.open)modal.close();view='';page.hidden=true;document.querySelector('main').classList.remove('browsing');activeTab('fight')}
 $('char').onclick=()=>{filter='Semua';galleryScroll=0;roster()}
 $('tower').onclick=openTower
 $('tower').addEventListener('touchend',e=>{
@@ -283,12 +299,10 @@ $('cards').onclick=e=>{
 }
 $('bag').onclick=()=>{if(s)inventory(selected)}
 $('close').onclick=()=>modal.close()
-modal.onclose=()=>{view='';activeTab('fight')}
+modal.onclose=()=>{view=page.hidden?'':$('vitals')?'hero':'char';activeTab(page.hidden?'fight':'char');if(view==='hero')updateVitals()}
 $('content').onclick=e=>{
   const d=e.target.closest('button')?.dataset
-  if(d?.tier){filter=d.tier;galleryScroll=0;roster()}
-  if(d?.roster)roster()
-  if(d?.member!==undefined)inspect(+d.member)
+
   if(d?.id)inventory(+d.id)
   if(d?.act)send(d.act,selected)
 }
@@ -373,4 +387,11 @@ async function boot(){
 boot().catch(err=>{clearTimeout(window.rpgTimer);window.rpgFail(err.message)})
 if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390,height:520,parent:'scene',transparent:true,pixelArt:true,
  scene:{preload(){this.load.on('loaderror',()=>window.rpgFail('Sprite gagal dimuat'));this.load.image('actors','/rpg/actors.webp');this.load.image('party','/rpg/party.webp')},create,
- update(t){idle(units,t)}}})).catch(()=>window.rpgFail('Mesin game gagal dimuat'))
+ update(t){
+   idle(units,t)
+   if(view==='hero'&&inspecting===1){
+     const img=page.querySelector('.swordHero')
+     const src=idleFrames[Math.floor(t/148)%8]
+     if(img&&src&&img.src!==src)img.src=src
+   }
+ }}})).catch(()=>window.rpgFail('Mesin game gagal dimuat'))
