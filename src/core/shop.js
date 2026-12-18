@@ -7,7 +7,7 @@ export const shopItems = {
   malam: { kind: 'quote', name: 'Midnight', price: 60, bubble: '#27273d', ink: '#fff7ef', accent: '#ffc18f' }
 }
 
-export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama, issueCinema, issueDrakor }) {
+export function createShop({ getPublicUrl, issueRpg, issueTycoon, issueAnime, issueDrama, issueCinema, issueDrakor }) {
   return {
     async openAnime(socket, message, active, scope='anime') {
       if (!active()) return
@@ -38,33 +38,35 @@ export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama, 
         if (active()) await send({text:caption+'\n'+url})
       }
     },
-    async open(socket, message, active, blindBox = false, tycoon = false) {
+    async open(socket, message, active, blindBox = false, tycoon = false, rpg = false) {
       const chat = message.key.remoteJid
       const reply = text => active() && socket.sendMessage(chat, { text }, { quoted: message })
       const base = URL.canParse(getPublicUrl()) ? new URL(getPublicUrl()) : null
       if (base?.protocol !== 'https:') return reply('Alamat web SeaBot belum diatur oleh admin SeaBot.')
-      if (tycoon) {
+      if (tycoon || rpg) {
+        const name = rpg ? 'Mution Chronicles' : 'AI Tycoon'
+        const command = rpg ? '.rpg' : '.aity'
         const group = chat.endsWith('@g.us')
         const primary = group ? message.key.participant : chat
         const alternate = group ? message.key.participantAlt : message.key.remoteJidAlt
         const recipient = alternate?.endsWith('@s.whatsapp.net') ? alternate : primary
-        if (!recipient || !/@(lid|s\.whatsapp\.net)$/.test(recipient)) return reply('Kirim .aity lewat chat pribadi.')
-        const link = new URL('/aitycoon', base)
-        link.hash = await issueTycoon(recipient)
+        if (!recipient || !/@(lid|s\.whatsapp\.net)$/.test(recipient)) return reply('Kirim '+command+' lewat chat pribadi.')
+        const link = new URL(rpg ? '/rpg' : '/aitycoon', base)
+        link.hash = await (rpg ? issueRpg : issueTycoon)(recipient)
         if (!active()) return
-        const text = '*AI Tycoon* · Tautan pribadi berlaku 24 jam.'
+        const text = '*'+name+'* · Tautan pribadi berlaku 24 jam.'
         try {
           await socket.sendMessage(recipient, { text, nativeFlow: [
-            {text:'Main AI Tycoon',url:link.href,useWebview:true}
+            {text:'Main '+name,url:link.href,useWebview:true}
           ] })
         } catch {
           try {
             await socket.sendMessage(recipient, {text:text+'\n'+link.href})
           } catch {
-            return reply('Tautan gagal dikirim. Coba .aity di chat pribadi.')
+            return reply('Tautan gagal dikirim. Coba '+command+' di chat pribadi.')
           }
         }
-        if (group) await reply('Tombol AI Tycoon sudah dikirim ke chat pribadi.')
+        if (group) await reply('Tombol '+name+' sudah dikirim ke chat pribadi.')
         return
       }
       const url = new URL(blindBox ? '/blindbox?v=toko8-4' : '/shop', base)

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mution Chronicles</title>
+<link rel="stylesheet" href="/rpg/style.css">
+<main>
+<header><div class="face"></div><div class="info"><b id="level"></b><div class="bar"><i id="xp"></i></div></div><div class="money"><span class="icon i7"></span><b id="gold"></b></div><button id="full" aria-label="Layar penuh">⛶</button></header>
+<section><small id="run">MUTION CHRONICLES</small><h1>Ruang Batu Senja</h1><div id="path"></div></section>
+<article><div id="scene"></div><div id="enemy"><b id="name"></b><div class="bar"><i id="foe"></i><span id="life"></span></div></div><div id="chest" class="icon i4" hidden></div></article>
+<footer>
+<div class="row"><b id="health"></b><span id="stats"></span></div>
+<div class="bar"><i id="hp"></i></div>
+<div class="controls"><button id="bag"><span class="icon i1"></span>Tas</button><button id="skill"><span class="icon i0"></span><span id="cd">Tebasan</span></button><button id="heal"><span class="icon i6"></span><span id="count"></span></button></div>
+<button id="go" class="primary" disabled>Memuat dungeon…</button>
+</footer>
+</main>
+<dialog><div class="row"><h2 id="heading"></h2><button id="close" aria-label="Tutup">×</button></div><div id="content"></div></dialog>
+<div id="notice" hidden></div>
+<script src="/rpg/phaser.js"></script>
+<script type="module" src="/rpg/play.js"></script>
+</html>
