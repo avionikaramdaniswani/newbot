@@ -174,3 +174,15 @@ test('Kael atlas fits all poses with transparent padding and matching loops',asy
     }
   }
 })
+
+test('Hero gallery matches the party and uses 36 distinct portrait slots',async()=>{
+  const {heroes,tiers}=await import('../src/web/rpg/heroes.js')
+  const {names}=await import('../src/web/rpg/game.js')
+  assert.deepEqual(heroes.slice(0,5).map(h=>h.name),names)
+  assert.equal(heroes.length,36)
+  assert.equal(new Set(heroes.map(h=>h.name)).size,36)
+  assert.equal(new Set(heroes.map(h=>h.sheet+h.tile)).size,36)
+  assert.deepEqual(Object.keys(tiers).map(t=>heroes.filter(h=>h.tier===t).length),[8,8,7,6,5,2])
+  assert.deepEqual(['Fighter','Tank','Archer','Mage','Healer','Assassin'].map(r=>heroes.filter(h=>h.role===r).length),[7,6,5,7,5,6])
+  assert.ok(heroes.every(h=>h.lore&&h.title&&h.element))
+})

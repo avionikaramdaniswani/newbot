@@ -1,6 +1,7 @@
+import {heroes,tiers} from './heroes.js?v=1'
 import {bakeKael} from './kael.js?v=1'
 import {attack,idle} from './combat.js?v=3'
-import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=roster10'
+import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=gallery11'
 import './sky.js?v=5'
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -105,8 +106,6 @@ function inventory(id){
   if(!modal.open)modal.showModal()
 }
 
-const roles=['Tank','Fighter','Archer','Mage','Healer']
-const accents=['#89cdff','#ff9377','#badd86','#dca3ff','#83eed2']
 const traits=[
   'Berdiri paling depan dan menerima serangan pertama selama masih hidup.',
   'Menyerang musuh terdepan dengan tebasan pedang dari jarak dekat.',
@@ -114,40 +113,55 @@ const traits=[
   'Melontarkan sihir dengan daya serang dasar tertinggi di tim.',
   'Memulihkan rekan dengan persentase HP terendah. Jika tim sehat, Eira menyerang.'
 ]
+let filter='Semua',galleryScroll=0,inspecting=0
 function artwork(i){
-  return '<span class="heroArt" style="background-position:'+i%3*50+'% '+Math.floor(i/3)*100+'%"></span>'
+  const {sheet,tile}=heroes[i]
+  const cols=i<5?3:4
+  return '<span class="heroArt" style="background-image:url(/rpg/'+sheet+'.webp);background-size:'+cols*100+'% 200%;background-position:'+tile%cols*100/(cols-1)+'% '+Math.floor(tile/cols)*100+'%"></span>'
+}
+function status(i){
+  if(i>=unlock.length)return 'Pratinjau'
+  return s.best>=unlock[i]?'Aktif':'Tahap 1-'+unlock[i]
 }
 function roster(){
   if(!s)return notice('Memuat progres…')
   view='char'
   activeTab('char')
-  const p=stats(s)
-  $('heading').textContent='Hero · '+unlock.filter(n=>s.best>=n).length+'/5'
-  $('content').innerHTML='<div class="roster">'+names.map((name,i)=>{
-    const locked=s.best<unlock[i]
-    return '<button class="heroCard" data-member="'+i+'" style="--accent:'+accents[i]+'">'+artwork(i)+
-      (locked?'<span class="requirement">Tahap 1-'+unlock[i]+'</span>':'')+
-      '<span class="heroName">'+name+'<em>'+roles[i]+'</em></span></button>'
-  }).join('')+'<div class="partyStats"><strong>Tim · Lv. '+s.level+'</strong><span>ATK '+p.attack+'</span><span>DEF '+p.defense+'</span><span>EXP '+s.xp+'/100</span></div></div>'
+  const ids=heroes.map((_,i)=>i).filter(i=>filter==='Semua'||(filter==='Tim'?i<5:heroes[i].tier===filter))
+  $('heading').textContent='Hero · '+ids.length
+  const tabs=['Semua','Tim',...Object.keys(tiers)].map(t=>'<button data-tier="'+t+'" aria-pressed="'+(t===filter)+'" style="--accent:'+(tiers[t]||'#ffda83')+'">'+t+'</button>').join('')
+  $('content').innerHTML='<div class="filters">'+tabs+'</div><div class="heroList">'+ids.map(i=>{
+    const {tier,name,role}=heroes[i]
+    return '<button class="heroCard tier'+tier+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'">'+artwork(i)+
+      '<strong class="badge">'+tier+'</strong><span class="requirement">'+status(i)+'</span>'+
+      '<span class="heroName">'+name+'<em>'+role+'</em></span></button>'
+  }).join('')+'</div>'
   if(!modal.open)modal.showModal()
+  modal.scrollTop=0
+  document.querySelector('.heroList').scrollTop=galleryScroll
 }
-let inspecting=0
 function updateVitals(){
+  if(inspecting>=5)return
   const a=s.party[inspecting]
-  const locked=s.best<unlock[inspecting]
-  $('vitals').textContent=locked?'Terbuka di Chapter 1 · Tahap '+unlock[inspecting]:'HP '+a.hp+'/'+a.max+'   ·   Energi '+a.energy+'/100'
+  $('vitals').textContent=s.best<unlock[inspecting]?'Terbuka di Chapter 1 · Tahap '+unlock[inspecting]:'HP '+a.hp+'/'+a.max+'   ·   Energi '+a.energy+'/100'
 }
 function inspect(i){
+  if(view==='char')galleryScroll=document.querySelector('.heroList').scrollTop
+  else {filter='Semua';galleryScroll=0}
   view='hero'
   inspecting=i
   activeTab('char')
-  const power=stats(s).attack*attackFactors[i]
-  $('heading').textContent=names[i]+' · '+roles[i]
-  $('content').innerHTML='<div class="heroSheet" style="--accent:'+accents[i]+'">'+artwork(i)+
-    '<strong id="vitals"></strong><p>'+traits[i]+'</p><div class="powers"><span>Dasar <b>'+Math.round(power)+'</b></span><span>Ultimate <b>'+Math.round(power*3)+'</b></span></div>'+
-    '<button data-roster="1">‹ Semua hero</button></div>'
+  const {tier,name,role,element,title,lore}=heroes[i]
+  const power=i<5?stats(s).attack*attackFactors[i]:0
+  $('heading').textContent=name+' · '+tier
+  $('content').innerHTML='<div class="heroSheet tier'+tier+'" style="--accent:'+tiers[tier]+'">'+artwork(i)+
+    '<h2>'+title+'</h2><strong>'+role+' · '+element+'</strong><p>'+lore+'</p>'+
+    (i<5?'<strong id="vitals"></strong><p>'+traits[i]+'</p><div class="powers"><span>Dasar <b>'+Math.round(power)+'</b></span><span>Ultimate <b>'+Math.round(power*3)+'</b></span></div>':
+    '<p class="preview">Pratinjau · Belum bisa direkrut</p>')+
+    '<button data-roster="1">‹ Daftar hero</button></div>'
   updateVitals()
   if(!modal.open)modal.showModal()
+  modal.scrollTop=0
 }
 function schedule(ms=50){
   clearTimeout(timer)
@@ -186,7 +200,7 @@ async function tick(){
       }else towerMessage('Mode belum berubah. Coba lagi.')
     }
     if(view==='hero')updateVitals()
-    if(view==='char'&&event?.win)roster()
+    if(view==='char'&&event?.win)document.querySelectorAll('.heroList button').forEach(b=>b.querySelector('.requirement').textContent=status(+b.dataset.member))
     if(view==='tower')refreshTower()
     if(view==='bag'&&(action!=='turn'||event?.win))inventory(selected)
   }catch(err){
@@ -253,7 +267,7 @@ function activeTab(id){
   })
 }
 $('fight').onclick=()=>{if(modal.open)modal.close();activeTab('fight')}
-$('char').onclick=roster
+$('char').onclick=()=>{filter='Semua';galleryScroll=0;roster()}
 $('tower').onclick=openTower
 $('tower').addEventListener('touchend',e=>{
   if(e.changedTouches.length!==1)return
@@ -272,6 +286,7 @@ $('close').onclick=()=>modal.close()
 modal.onclose=()=>{view='';activeTab('fight')}
 $('content').onclick=e=>{
   const d=e.target.closest('button')?.dataset
+  if(d?.tier){filter=d.tier;galleryScroll=0;roster()}
   if(d?.roster)roster()
   if(d?.member!==undefined)inspect(+d.member)
   if(d?.id)inventory(+d.id)
