@@ -1,7 +1,6 @@
-import {showFigure} from './figures.js?v=14'
+import {showFigure,animateFigure} from './figures.js?v=15'
 import {heroes,tiers} from './heroes.js?v=3'
-import {bakeKael} from './kael.js?v=1'
-import {attack,idle} from './combat.js?v=3'
+import {attack,idle} from './combat.js?v=4'
 import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=ink12'
 import './sky.js?v=14'
 const $=id=>document.getElementById(id)
@@ -40,7 +39,6 @@ function notice(msg){
 function create(){
   if(!this.textures.exists('party')||!this.textures.exists('actors'))return window.rpgFail('Sprite gagal dimuat')
   scene=this
-  bakeKael(this)
   frames.forEach(([x,y,w,h],i)=>this.textures.get('actors').add('p'+i,0,...[x,y,w,h].map(v=>Math.round(v*888/1774))))
   const sheet=this.textures.get('party')
   const {width,height}=sheet.getSourceImage()
@@ -50,7 +48,6 @@ function create(){
     const frame=['h0','p0','h1','h2','h3'][i]||'p4'
     if(i<5)portraits.push(this.textures.getBase64(key,frame))
     const sprite=this.add.sprite(0,0,key,frame).setOrigin(.5,1)
-    if(i===1)sprite.setTexture('kael','idle0').setOrigin(48/112,74/104)
     const bar=this.add.rectangle(-21,4,42,4,0x080911).setOrigin(0)
     const fill=this.add.rectangle(-21,4,42,3,i<5?0x60ed97:0xf76356).setOrigin(0)
     const node=this.add.container(0,0,[this.add.ellipse(0,0,49,11,0x000000,.5),sprite,bar,fill]).setVisible(false)
@@ -79,7 +76,7 @@ function render(){
       (boss?[300,345]:s.mobs.length===2?[[294,268],[318,365]][i-5]:[[314,225],[265,320],[324,410]][i-5])
     node.setPosition(x,y).setDepth(y)
     if(i>=5)sprite.setFrame('p'+a.art)
-    sprite.setScale(i===1?1.55:(boss?150:i<5?81:a.art===6?78:63)/sprite.height)
+    sprite.setScale((boss?150:i<5?81:a.art===6?78:63)/sprite.height)
     units[i].max=a.max
     fill.scaleX=a.hp/a.max
   })
@@ -114,7 +111,7 @@ const traits=[
   'Melontarkan sihir dengan daya serang dasar tertinggi di tim.',
   'Memulihkan rekan dengan persentase HP terendah. Jika tim sehat, Eira menyerang.'
 ]
-const idleFrames=[]
+
 let filter='Semua',galleryScroll=0,inspecting=0
 const page=$('characters')
 function status(i){
@@ -161,14 +158,13 @@ function inspect(i){
   showCharacters('hero')
   inspecting=i
   const {tier,name,role,element,title,lore}=heroes[i]
-  if(i===1&&!idleFrames.length)for(let k=0;k<8;k++)idleFrames.push(scene.textures.getBase64('kael','idle'+k))
 
   page.style.setProperty('--tone',tiers[tier])
   page.innerHTML='<div class="charTop"><button data-roster="1">‹ Karakter</button><span>'+tier+' · '+role+' · '+element+'</span></div>'+
     '<div class="dossier"><h1>'+name+'</h1><div class="byline">'+title+'</div><div class="stage"><button data-cycle="-1" aria-label="Sebelumnya">‹</button><div class="figure"></div><button data-cycle="1" aria-label="Berikutnya">›</button></div>'+
     '<div id="vitals"></div><div class="statTitle">'+(i<5?'Statistik':'Estimasi berdasarkan role')+' · Lv. '+s.level+'</div><div id="numbers"></div>'+
     (i<5?'<p>'+traits[i]+'</p>':'')+'<p class="story">'+lore+'</p></div>'
-  showFigure(page.querySelector('.figure'),i,name,portraits,idleFrames)
+  showFigure(page.querySelector('.figure'),i,name,portraits)
   updateVitals()
 }
 page.onclick=e=>{
@@ -391,9 +387,5 @@ if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390
  scene:{preload(){this.load.on('loaderror',()=>window.rpgFail('Sprite gagal dimuat'));this.load.image('actors','/rpg/actors.webp');this.load.image('party','/rpg/party.webp')},create,
  update(t){
    idle(units,t)
-   if(view==='hero'&&inspecting===1&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-     const img=page.querySelector('.swordHero')
-     const src=idleFrames[Math.floor(t/148)%8]
-     if(img&&src&&img.src!==src)img.src=src
-   }
+   if(view==='hero')animateFigure(t)
  }}})).catch(()=>window.rpgFail('Mesin game gagal dimuat'))

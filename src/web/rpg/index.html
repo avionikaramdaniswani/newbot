@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mution Chronicles</title>
-<link rel="stylesheet" href="/rpg/style.css?v=field14">
+<link rel="stylesheet" href="/rpg/style.css?v=idle15">
 <main>
 <header><button class="face" id="profile" aria-label="Profil"></button><div class="info"><b id="level"></b><div class="bar"><i id="xp"></i></div></div><div class="money"><span class="icon i7"></span><b id="gold"></b></div><button id="full" aria-label="Layar penuh">⛶</button></header>
 <article><canvas id="sky" width="160" height="220"></canvas><button hidden id="retry">Coba lagi</button><div id="scene"></div><div id="run">Memuat…</div><button id="speed">1×</button><div id="notice" hidden></div></article>
@@ -44,6 +44,6 @@ window.rpgEngine=new Promise((resolve,reject)=>{
   script.onerror=()=>reject(Error('Mesin game gagal dimuat'))
   document.head.append(script)
 })
-import('/rpg/play.js?v=field14').catch(()=>rpgFail('Game gagal dimuat'))
+import('/rpg/play.js?v=idle15').catch(()=>rpgFail('Game gagal dimuat'))
 </script>
 </html>

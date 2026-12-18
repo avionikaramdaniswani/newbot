@@ -1,4 +1,3 @@
-import {frame} from './kael.js?v=1'
 const clamp=x=>Math.min(1,Math.max(0,x))
 const smooth=x=>x*x*(3-2*x)
 const out=x=>1-(1-x)**3
@@ -20,10 +19,6 @@ export function nextMotion(unit,random=Math.random){
 export function idle(units,time){
   units.forEach(({sprite,node,moving},i)=>{
     if(moving||!node.visible)return
-    if(i===1){
-      frame(sprite,'idle',(time%1180)/1180)
-      return
-    }
     const bat=sprite.frame.name==='p5'
     const wave=Math.sin(time/(bat?143:315)+i*1.7)
     sprite.y=bat?-11+wave*7:wave*1.6
@@ -151,23 +146,21 @@ export function attack(scene,units,e,speed){
   actor.moving=victim.moving=true
   node.setDepth(600)
   let hit=false
-  const ghosts=kael?Array.from({length:3},()=>scene.add.image(x,y,'kael','run0')
+  const ghosts=kael?Array.from({length:3},()=>scene.add.image(x,y,'actors','p1')
     .setOrigin(sprite.originX,sprite.originY).setScale(sprite.scaleX).setDepth(599).setAlpha(0)):[]
   const history=[]
   function swordMotion(t,travel,reaction){
-    const clip=e.ult?'ultimate':['cut','jump','cross'][motion]
-    const contact=e.ult?.54:[.52,.56,.5][motion]
-    const approach=e.ult?.08:leap?.12:.18
-    // Hold the contact pose briefly before following through.
-    const clock=t<impact?contact*clamp((t-approach)/(impact-approach)):
-      contact+(1-contact)*smooth(clamp((reaction-.08)/.89))
-    if(t<approach)frame(sprite,'run',t/approach)
-    else frame(sprite,clip,clock)
+    // Hand-painted frames share the same pixel scale and floor anchor.
+    const windup=leap?.20:.13
+    const pose=t<impact-windup?'p1':t<impact-.045?'p2':
+      reaction<.32?'p3':e.ult&&reaction<.46?'p2':
+      e.ult&&reaction<.66?'p3':'p0'
+    if(sprite.frame.name!==pose)sprite.setFrame(pose)
     const advance=smooth(clamp(t/(impact-.035)))
     const retreat=smooth(clamp((reaction-.32)/.68))
     node.x=x+(reach-x-12)*advance*(1-retreat)
     node.y=y+(ty-y)*advance*(1-retreat)+(sweep?Math.sin(advance*pi)*23:0)
-    sprite.angle=0
+    sprite.angle=pose==='p2'?-12:pose==='p3'?8*(1-reaction):0
     sprite.y=-(leap?58:6)*Math.sin(pi*advance)-19*Math.sin(pi*retreat)
     history.unshift({x:node.x,y:node.y+sprite.y,pose:sprite.frame.name})
     if(history.length>7)history.pop()
@@ -228,7 +221,6 @@ export function attack(scene,units,e,speed){
     const burst=out(reaction)
     const kick=Math.sin(pi*clamp(reaction*2.6))
     if(!e.heal){
-      if(e.to===1)frame(target,e.remaining?'hit':'down',reaction)
       target.x=dir*kick*(heavy?15:8)
       target.y=-(sweep?16:leap?5:0)*kick
       target.angle=dir*kick*10
@@ -255,9 +247,8 @@ export function attack(scene,units,e,speed){
         fx.destroy()
         text.destroy()
         ghosts.forEach(ghost=>ghost.destroy())
-        if(kael)frame(sprite,'idle',0)
-        if(e.to===1)frame(target,'idle',0)
-        node.setPosition(x,y).setDepth(y)
+        if(kael)sprite.setFrame('p0')
+          node.setPosition(x,y).setDepth(y)
         for(const u of [actor,victim]){
           u.sprite.setPosition(0,0).setAngle(0).setAlpha(1).clearTint()
           u.moving=false
