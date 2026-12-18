@@ -1,12 +1,30 @@
-import {fresh,migrate,step,stats,slots,rarity,price,cost,names,unlock} from './game.js'
+import {fresh,migrate,step,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=sky5'
+import './sky.js?v=5'
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
 if(typeof modal.showModal!=='function'){
   modal.showModal=()=>{modal.setAttribute('open','');modal.style.cssText='position:fixed;inset:0;margin:auto;z-index:10;height:fit-content'}
   modal.close=()=>{modal.removeAttribute('open');modal.onclose?.()}
 }
-const token=location.hash.slice(1)||sessionStorage.rpgKey
-if(token){sessionStorage.rpgKey=token;history.replaceState(null,'','/rpg')}
+let token=location.hash.slice(1)
+try{
+  token ||= sessionStorage.rpgKey
+  if(token){sessionStorage.rpgKey=token;history.replaceState(null,'','/rpg')}
+}catch{}
+let ready=false
+async function loadProgress(){
+  if(!token)return migrate(JSON.parse(localStorage.rpgGuest||'null')||fresh())
+  return request('enter')
+}
+async function request(action,id){
+  const controller=new AbortController()
+  const timeout=setTimeout(()=>controller.abort(),12000)
+  try{
+    const res=await fetch('/rpg/action',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,id,version:s?.version}),signal:controller.signal})
+    if(!res.ok)throw Error(res.status===401?'Buka ulang lewat .rpg':'Koneksi terputus')
+    return await res.json()
+  }finally{clearTimeout(timeout)}
+}
 let s,selected,timer,scene,toast,speed=1,busy=false,view='',queue=[]
 let switching=false
 const colors=['#dedacc','#66caff','#cd92ff','#ffbf45']
@@ -20,8 +38,9 @@ function notice(msg){
   toast=setTimeout(()=>$('notice').hidden=true,1800)
 }
 function create(){
+  if(!this.textures.exists('party')||!this.textures.exists('actors'))return window.rpgFail('Sprite gagal dimuat')
   scene=this
-  frames.forEach(([x,y,w,h],i)=>this.textures.get('actors').add('p'+i,0,x,y,w,h))
+  frames.forEach(([x,y,w,h],i)=>this.textures.get('actors').add('p'+i,0,...[x,y,w,h].map(v=>Math.round(v*888/1774))))
   const sheet=this.textures.get('party')
   const {width,height}=sheet.getSourceImage()
   for(let i=0;i<4;i++)sheet.add('h'+i,0,i%2*width/2,Math.floor(i/2)*height/2,width/2,height/2)
@@ -39,7 +58,8 @@ function create(){
     const dot=this.add.circle(Math.random()*390,120+Math.random()*400,1,i%2?0xffda71:0x81ffdf)
     this.tweens.add({targets:dot,y:'-=95',alpha:0,duration:1400+Math.random()*2800,repeat:-1})
   }
-  tick()
+  ready=true
+  begin()
 }
 function render(){
   const n=s.wave||s.stage
@@ -130,7 +150,7 @@ function inspect(i){
 }
 function schedule(ms=50){
   clearTimeout(timer)
-  if(!document.hidden&&!busy)timer=setTimeout(tick,ms)
+  if(ready&&s&&!document.hidden&&!busy)timer=setTimeout(tick,ms)
 }
 async function tick(){
   if(busy||document.hidden)return
@@ -145,13 +165,11 @@ async function tick(){
     }
     let next,event
     if(token){
-      const res=await fetch('/rpg/action',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,id,version:s?.version}),signal:AbortSignal.timeout(10000)})
-      if(!res.ok)throw Error(res.status===401?'Buka lagi lewat .rpg':'Koneksi terputus')
-      next=await res.json()
+      next=await request(action,id)
       event=next.event
       delete next.event
     }else{
-      next=migrate(JSON.parse(localStorage.rpgGuest||'null')||fresh())
+      next=JSON.parse(JSON.stringify(s))
       if(action!=='load')event=step(next,action,id)
       localStorage.rpgGuest=JSON.stringify(next)
     }
@@ -279,6 +297,22 @@ $('full').onclick=async()=>{
 document.onvisibilitychange=()=>{
   schedule()
 }
-new Phaser.Game({type:Phaser.CANVAS,width:390,height:520,parent:'scene',transparent:true,pixelArt:true,
- scene:{preload(){this.load.image('actors','/rpg/actors.png');this.load.image('party','/rpg/party.png')},create,
- update(t){units.forEach(({sprite},i)=>{if(!scene.tweens.isTweening(sprite))sprite.y=2*Math.sin(t/240+i)})}}})
+function begin(){
+  if(!ready||!s)return
+  render()
+  clearTimeout(window.rpgTimer)
+  $('retry').hidden=true
+  schedule()
+}
+async function boot(){
+  s=await loadProgress()
+  if(!token&&!s.wave){
+    step(s,'tower')
+    localStorage.rpgGuest=JSON.stringify(s)
+  }
+  begin()
+}
+boot().catch(err=>{clearTimeout(window.rpgTimer);window.rpgFail(err.message)})
+window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390,height:520,parent:'scene',transparent:true,pixelArt:true,
+ scene:{preload(){this.load.on('loaderror',()=>window.rpgFail('Sprite gagal dimuat'));this.load.image('actors','/rpg/actors.webp');this.load.image('party','/rpg/party.webp')},create,
+ update(t){units.forEach(({sprite},i)=>{if(!scene.tweens.isTweening(sprite))sprite.y=2*Math.sin(t/240+i)})}}})).catch(()=>window.rpgFail('Mesin game gagal dimuat'))

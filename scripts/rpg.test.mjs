@@ -96,3 +96,47 @@ test('Campaign defeat returns to previous stage and keeps unlocked heroes',()=>{
   assert.equal(s.stage,4)
   assert.ok(s.party[2].hp)
 })
+
+test('Private RPG session enters Infinite and resumes a turn without resetting',async t=>{
+  const {default:Fastify}=await import('fastify')
+  const {registerRpg}=await import('../src/web/rpgRoutes.js')
+  const app=Fastify()
+  t.after(()=>app.close())
+  const db={collection(){
+    let row
+    return {
+      async createIndex(){},
+      async insertOne(doc){row=doc},
+      async findOne(q){return q._id===row?._id?structuredClone(row):null},
+      async updateOne(q,change){
+        if(change.$setOnInsert)row??={_id:q._id,...change.$setOnInsert}
+        else if(row.state.version===q['state.version'])Object.assign(row,structuredClone(change.$set))
+        else return {modifiedCount:0}
+        return {modifiedCount:1}
+      }
+    }
+  }}
+  const issue=await registerRpg(app,db)
+  const token=await issue('test@lid')
+  async function call(action,version){
+    const res=await app.inject({method:'POST',url:'/rpg/action',headers:{authorization:'Bearer '+token},payload:{action,version}})
+    assert.equal(res.statusCode,200)
+    return res.json()
+  }
+  const first=await call('enter')
+  assert.equal(first.wave,1)
+  const hit=await call('turn',first.version)
+  const resumed=await call('enter')
+  assert.equal(resumed.cursor,1)
+  assert.deepEqual(resumed.mobs,hit.mobs)
+  assert.equal(resumed.version,hit.version)
+  const chapter=await call('tower',resumed.version)
+  assert.equal(chapter.wave,0)
+  assert.equal((await call('enter')).wave,1)
+  for(const name of ['actors','party','items']){
+    const response=await app.inject('/rpg/'+name+'.webp')
+    assert.equal(response.statusCode,200)
+    assert.equal(response.headers['content-type'],'image/webp')
+    assert.ok(response.rawPayload.length<500000)
+  }
+})

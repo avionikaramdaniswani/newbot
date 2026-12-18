@@ -3,7 +3,7 @@ body{margin:0;background:#05090f;color:#fff2cf;font:14px system-ui;display:grid;
 main{width:min(100%,510px);height:100vh;height:100dvh;display:flex;flex-direction:column;background:#101824;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow:hidden}
 header,.row,.money,.controls,button{display:flex;align-items:center;gap:9px}
 header{padding:10px 15px;border-bottom:1px solid #705b40;background:linear-gradient(#243345,#101620)}
-.face{width:46px;height:46px;background:#354659 url(actors.png) 7% 5%/760% auto;border:2px solid #d2aa65;border-radius:50%}
+.face{width:46px;height:46px;background:#354659 url(actors.webp) 7% 5%/760% auto;border:2px solid #d2aa65;border-radius:50%}
 .info{width:32%}
 .money{margin-left:auto;color:#ffda73}
 .money .icon{width:30px}
@@ -17,7 +17,7 @@ h1,h2{font: bold 24px Georgia;margin:4px 0 10px}
 #path i{background:#283343;border:1px solid #ae9466;width:11px;height:11px;transform:rotate(45deg)}
 #path .done{background:#46bbad}
 #path .now{background:#ffcd50;box-shadow:0 0 10px #ffb535}
-article{position:relative;flex:1;min-height:0;background:#061015 url(vault.png) center/cover;overflow:hidden}
+article{position:relative;flex:1;min-height:0;background:#061015 ;overflow:hidden}
 #scene,canvas{width:100%!important;height:100%!important}
 #enemy,#chest,#notice{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
 #enemy{top:6%;width:48%;text-shadow:0 2px 3px black;background:#071016cb;padding:6px 12px;border:1px solid #ac8657;border-radius:5px}
@@ -33,7 +33,7 @@ button{cursor:pointer;justify-content:center;border:1px solid #947855;background
 button:active{transform:translateY(2px)}
 button:disabled{cursor:default;filter:saturate(.5);color:#acb3c0}
 .controls button{flex:1;flex-direction:column;gap:2px;font-size:12px}
-.icon{display:block;width:40px;aspect-ratio:1;background:url(items.png) 0 0/400% 200%;image-rendering:pixelated}
+.icon{display:block;width:40px;aspect-ratio:1;background:url(items.webp) 0 0/400% 200%;image-rendering:pixelated}
 .i1{background-position:33.333% 0}.i2{background-position:66.667% 0}.i3{background-position:100% 0}.i4{background-position:0 100%}.i6{background-position:66.667% 100%}.i7{background-position:100% 100%}
 .primary{width:100%;background:linear-gradient(#ffdf84,#de8b2e);color:#38200d;border-color:#ffda7c;height:50px;font-size:17px;text-shadow:0 1px #ffda7c}
 dialog{width:min(94%,450px);border:2px solid #b68e54;border-radius:10px;color:inherit;max-height:90dvh}
@@ -75,3 +75,7 @@ nav [aria-current]{color:#ffda83;background:linear-gradient(#e5a53a21,transparen
 .member img{width:42px}
 .member span{margin-left:auto;font-size:12px;color:#ebce97}
 @media(max-height:680px){nav{margin:5px -6px 0}nav button{padding:5px 0}}
+
+#sky{position:absolute;inset:0;image-rendering:pixelated;pointer-events:none}
+#scene{position:relative}
+#retry{position:absolute;top:47%;left:50%;transform:translateX(-50%);z-index:4;width:max-content;max-width:85%}

@@ -3,10 +3,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mution Chronicles</title>
-<link rel="stylesheet" href="/rpg/style.css?v=arena3">
+<link rel="stylesheet" href="/rpg/style.css?v=sky5">
 <main>
 <header><div class="face"></div><div class="info"><b id="level"></b><div class="bar"><i id="xp"></i></div></div><div class="money"><span class="icon i7"></span><b id="gold"></b></div><button id="full" aria-label="Layar penuh">⛶</button></header>
-<article><div id="scene"></div><div id="run">Memuat…</div><button id="speed">1×</button><div id="notice" hidden></div></article>
+<article><canvas id="sky" width="160" height="220"></canvas><button hidden id="retry">Coba lagi</button><div id="scene"></div><div id="run">Memuat…</div><button id="speed">1×</button><div id="notice" hidden></div></article>
 <footer><div id="cards"></div><nav aria-label="Menu RPG">
 <button id="fight" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 3l4 1 13 14-2 2L4 7zM15 20l5-5M19 19l3 3M14 8l4-4 4-1-1 4-4 4M10 15l-5 5-2-2 5-5M4 15l5 5M5 19l-3 3"/></svg>Fight</button>
 <button id="char"><svg viewBox="0 0 24 24"><path d="M4 11V7l8-5 8 5v11l-6 4v-9l6-3M4 10l6 3v9l-6-4zM12 2v6"/></svg>Char</button>
@@ -15,6 +15,22 @@
 </nav></footer>
 </main>
 <dialog><div class="row"><h2 id="heading"></h2><button id="close" aria-label="Tutup">×</button></div><div id="content"></div></dialog>
-<script src="/rpg/phaser.js"></script>
-<script type="module" src="/rpg/play.js?v=arena3"></script>
+<script>
+const retry=document.getElementById('retry')
+retry.onclick=()=>location.reload()
+window.rpgFail=message=>{
+  document.getElementById('run').textContent='Belum tersambung'
+  retry.textContent=message+' · Coba lagi'
+  retry.hidden=false
+}
+window.rpgTimer=setTimeout(()=>rpgFail('Pemuatan terlalu lama'),15000)
+window.rpgEngine=new Promise((resolve,reject)=>{
+  const script=document.createElement('script')
+  script.src='/rpg/phaser.js?v=5'
+  script.onload=resolve
+  script.onerror=()=>reject(Error('Mesin game gagal dimuat'))
+  document.head.append(script)
+})
+import('/rpg/play.js?v=sky5').catch(()=>rpgFail('Game gagal dimuat'))
+</script>
 </html>
