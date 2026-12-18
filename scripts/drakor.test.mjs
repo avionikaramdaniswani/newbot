@@ -34,3 +34,26 @@ test('MutionK opens securely, handles empty DrakorID and plays available episode
   assert.equal((await get('detail/dk_example-2026')).unavailable,true)
   assert.equal((await get('episode/dk_valid_ep1')).next_episode,'dk_valid_ep2')
 })
+test('MutionK home separates ongoing and latest from Filmbox even when DrakorID returns empty',async t=>{
+  for(const populated of [true,false]){
+    const app=Fastify()
+    t.after(()=>app.close())
+    const requests=[]
+    await registerCinema(app,{key:'demo',request:async url=>{
+      requests.push(url)
+      const name=new URL(url).pathname.split('/').pop()
+      if(name==='home')return Response.json({data:{content_sections:[{section_id:'123',section_title:'K-Drama Terbaru',items:[{title:'Film',detailPath:'film',subjectType:2}]}]}})
+      if(name==='trending')return Response.json({data:{hari_ini:[]}})
+      return Response.json({data:{items:populated?[{url:'https://drakorid.to/nonton/'+name+'/',title:name}]:[]}})
+    }})
+    const get=async path=>(await app.inject('/drakor/api?path='+path)).json().data
+    const home=await get('home')
+    assert.equal(home.drakorEmpty,!populated)
+    assert.deepEqual(home.sections.map(g=>g.id),populated?['ongoing','terbaru','123']:['123'])
+    for(const id of ['ongoing','terbaru']){
+      assert.ok(requests.some(url=>url.endsWith('/'+id+'?page=1')))
+      assert.deepEqual((await get(id)).map(x=>x.slug),populated?['dk_'+id]:[])
+    }
+    assert.equal(requests.length,4)
+  }
+})

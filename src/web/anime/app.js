@@ -26,7 +26,7 @@ const icons={
 }
 const icon=k=>`<svg viewBox="0 0 24 24" fill="${k==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`
 const menu={home:'Beranda',explore:'Jelajahi',library:'Koleksi',profile:'Profil'}
-const categories=korean?{all:'Trending',ongoing:'Sedang tayang',terbaru:'Terbaru'}:cinema?{all:'Trending',movie:'Film'}:drama?{all:'Semua'}:{terbaru:'Terbaru','order/popular':'Populer',movie:'Film',donghua:'Donghua','live-action':'Live action',tokusatsu:'Tokusatsu',upcoming:'Segera tayang'}
+const categories=korean?{all:'Semua',ongoing:'Sedang tayang',terbaru:'Update terbaru'}:cinema?{all:'Trending',movie:'Film'}:drama?{all:'Semua'}:{terbaru:'Terbaru','order/popular':'Populer',movie:'Film',donghua:'Donghua','live-action':'Live action',tokusatsu:'Tokusatsu',upcoming:'Segera tayang'}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const link=(route,params={})=>'#'+route+'?'+new URLSearchParams(params)
 const arr=x=>Array.isArray(x)?x:[]
@@ -178,9 +178,14 @@ async function home(){
   if(cinema){
     const {data}=await api('home')
     const picks=clean(data.featured)
-    const rows=arr(data.sections).map(g=>shelf(esc(g.name),g.items,link('explore',{section:g.id}))).filter(Boolean)
+    const rows=arr(data.sections).map(g=>{
+      const target=korean&&['ongoing','terbaru'].includes(g.id)?{cat:g.id}:{section:g.id}
+      return shelf(esc(g.name),g.items,link('explore',target))
+    }).filter(Boolean)
+    const browse=korean?chips(categories,'',cat=>link('explore',{cat})):''
+    const note=korean&&data.drakorEmpty?'<p class="rankNote">Daftar DrakorID belum tersedia. Menampilkan koleksi Korea dari Filmbox.</p>':''
     const recent=arr(library.recent).filter(a=>!arr(library.progress).some(p=>p.id===a.resume&&p.done&&!p.at))
-    return (picks.length?hero(picks):'')+shortcuts()+
+    return (picks.length?hero(picks):'')+browse+shortcuts()+note+
       shelf('Lanjut nonton',recent,link('library',{tab:'recent'}))+
       (rows.shift()||'')+joinPanel()+rows.join('')
   }
@@ -232,13 +237,14 @@ async function explore(p){
   const options=arr(genres?.data).map(g=>({...g,slug:g.slug||g.value})).filter(g=>slug(g.slug)&&!/^(adult|hentai|erotica)$/i.test(g.slug))
   const filter=options.length?`<select aria-label="Genre"><option value="">Semua genre</option>${options.map(g=>`<option value="${g.slug}" ${genre===g.slug?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:''
 
+  const emptyKorea=korean&&!q&&cat!=='all'&&!arr(data).length
   const more=pagination?.has_next??pagination?.hasNext??(page<Number(pagination?.last_page||pagination?.total_pages||pagination?.totalPages||0)||arr(data).length>=18)
   return (q?`<h1>Hasil “${esc(q)}”</h1>`:`<div class="heading"><h1>Jelajahi</h1>${filter}</div>`+chips(categories,genre?'':cat,k=>link('explore',{cat:k})))+
     (cinema&&!korean&&q?chips({all:'Serial',movie:'Film'},cat,k=>link('explore',{q,cat:k})):'')+
     (korean&&q?'<a class="back" href="/cinema'+link('explore',{q})+'">Cari juga di Mutionema →</a>':'')+
-    (arr(data).length?cards(data,true):'<p class="empty">Tidak ada hasil. Coba judul lain.</p>')+
-    `<div class="pages">${page>1?`<a href="${link('explore',{cat,q,genre,page:page-1})}">← Kembali</a>`:''}
-    <small>Halaman ${page}</small>${more?`<a href="${link('explore',{cat,q,genre,page:page+1})}">Berikutnya →</a>`:''}</div>`
+    (emptyKorea?'<div class="empty"><p>DrakorID belum menampilkan judul di kategori ini.</p><a class="primary" href="#home">Lihat koleksi Korea</a></div>':arr(data).length?cards(data,true):'<p class="empty">Tidak ada hasil. Coba judul lain.</p>')+
+    (emptyKorea&&page===1?'':`<div class="pages">${page>1?`<a href="${link('explore',{cat,q,genre,page:page-1})}">← Kembali</a>`:''}
+    <small>Halaman ${page}</small>${more?`<a href="${link('explore',{cat,q,genre,page:page+1})}">Berikutnya →</a>`:''}</div>`)
 }
 function shortcuts(){
   return `<div class="shortcuts">${cinema?`<a href="#explore">${icon('explore')}Jelajahi</a>`:drama?`<a href="#categories">${icon('explore')}Kategori</a>`:`<a href="#schedule">${icon('schedule')}Jadwal</a>`}

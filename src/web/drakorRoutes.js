@@ -2,7 +2,7 @@ const list=v=>Array.isArray(v)?v:[]
 const valid=s=>typeof s==='string'&&/^[\w-]{1,190}$/.test(s)
 function cards(rows){
   return list(rows).flatMap(x=>{
-    const id=x.slug||x.id
+    const id=x?.slug||x?.url?.match?.(/\/nonton\/([\w-]+)/)?.[1]||x?.id
     if(!valid(id)||!x.title)return []
     return [{slug:'dk_'+id,title:x.title,poster:x.imageUrl||x.poster,type:'DrakorID'}]
   })
@@ -41,33 +41,36 @@ export function registerDrakor(app,{request,key,cinema,search,home}){
     if(typeof path!=='string'||typeof q!=='string'||q.length>100||typeof page!=='string'||!/^[1-9]\d{0,2}$/.test(page))return bad()
     try{
       if(path==='home'||path==='all'){
-        const [trends,films]=await Promise.all([api('trending').catch(()=>null),home().catch(()=>null)])
+        const [trends,films,ongoing,latest]=await Promise.all([
+          api('trending').catch(()=>null),home().catch(()=>null),
+          api('ongoing?page=1').catch(()=>null),api('terbaru?page=1').catch(()=>null)
+        ])
         const sections=[['hari_ini','Populer hari ini'],['minggu_ini','Populer minggu ini'],['bulan_ini','Populer bulan ini']]
           .map(([id,name])=>({id,name,items:cards(trends?.[id])})).filter(g=>g.items.length)
         const korean=list(films?.data?.sections).filter(g=>/k[- ]?drama|korea|drakor/i.test(g.name))
           .map(g=>({...g,name:g.name+' · Filmbox',items:g.items.map(x=>({...x,type:'Filmbox'}))}))
-        sections.unshift(...korean)
+        const updates=[['ongoing','Sedang tayang',ongoing],['terbaru','Update terbaru',latest]]
+        sections.unshift(...updates.map(([id,name,result])=>({id,name,items:cards(result?.items)})).filter(g=>g.items.length))
+        sections.push(...korean)
         if(!sections.length)return fail(503,'Katalog Korea belum tersedia. Coba lagi nanti.')
         if(path==='all')return {data:[...new Map(sections.flatMap(g=>g.items).map(x=>[x.slug,x])).values()],pagination:{has_next:false}}
-        return {data:{featured:sections[0].items.slice(0,5),sections}}
+        const featured=(korean[0]||sections[0]).items.slice(0,5)
+        return {data:{featured,sections,drakorEmpty:sections.length===korean.length}}
       }
       if(['search','ongoing','terbaru'].includes(path)){
         if(path==='search'&&!q.trim())return bad()
         const data=await api(path==='search'?'cari?'+new URLSearchParams({q,page}):path+'?page='+page)
         const items=cards(data.items)
-        if(!items.length&&page==='1'&&path!=='ongoing'){
+        if(!items.length&&page==='1'&&path==='search'){
           const trending=await api('trending').catch(()=>null)
           const picks=cards(Object.values(trending||{}).flat())
           const films=await home().catch(()=>null)
           const korean=list(films?.data?.sections).filter(g=>/k[- ]?drama|korea|drakor/i.test(g.name)).flatMap(g=>g.items)
-          if(path==='search'){
-            const term=q.trim().toLowerCase()
-            const found=await search(q.trim()).catch(()=>null)
-            const exact=list(found?.data).filter(x=>x.title.toLowerCase()===term).map(x=>({...x,type:'Filmbox'}))
-            const matches=[...exact,...korean,...picks].filter(x=>x.title.toLowerCase().includes(term))
-            return {data:[...new Map(matches.map(x=>[x.slug,x])).values()],pagination:{has_next:false}}
-          }
-          if(path==='terbaru'&&korean.length)return {data:korean,pagination:{has_next:false}}
+          const term=q.trim().toLowerCase()
+          const found=await search(q.trim()).catch(()=>null)
+          const exact=list(found?.data).filter(x=>x.title.toLowerCase()===term).map(x=>({...x,type:'Filmbox'}))
+          const matches=[...exact,...korean,...picks].filter(x=>x.title.toLowerCase().includes(term))
+          return {data:[...new Map(matches.map(x=>[x.slug,x])).values()],pagination:{has_next:false}}
         }
         return {data:items,pagination:{has_next:data.pagination?.hasNextPage??(items.length>=20)}}
       }
