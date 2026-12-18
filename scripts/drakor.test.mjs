@@ -1,0 +1,36 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import Fastify from 'fastify'
+import {registerAnime} from '../src/web/animeRoutes.js'
+import {registerCinema} from '../src/web/cinemaRoutes.js'
+import {createShop} from '../src/core/shop.js'
+test('MutionK opens securely, handles empty DrakorID and plays available episodes',async t=>{
+  const app=Fastify()
+  t.after(()=>app.close())
+  registerAnime(app)
+  const shop=createShop({getPublicUrl:()=> 'https://example.org',issueDrakor:async()=> 'secret'})
+  for(const remoteJid of ['1@g.us','2@s.whatsapp.net']){
+    let button
+    await shop.openAnime({sendMessage:async(_,msg)=>{button=msg.nativeFlow[0]}},{key:{remoteJid}},()=>true,'drakor')
+    assert.equal(button.url,'https://example.org/drakor'+(remoteJid.endsWith('@g.us')?'':'#login=secret'))
+    assert.equal(button.text,'Buka MutionK')
+  }
+  await registerCinema(app,{key:'demo',request:async(url,opts)=>{
+    let data={items:[]}
+    if(url.endsWith('/trending'))data={hari_ini:[{id:'example-2026',title:'Example'}]}
+    if(url.endsWith('/home'))data={content_sections:[{section_id:'123',section_title:'K-Drama Terbaru',items:[{title:'Hello',detailPath:'hello',subjectType:2}]}]}
+    if(url.includes('slug=valid'))data={title:'Test',episodes:[2,1]}
+    if(url.endsWith('/play')){
+      assert.deepEqual(JSON.parse(opts.body),{id:'valid',episode:'1',quality:'720'})
+      data={url:'https://example.org/video.mp4'}
+    }
+    return Response.json({data})
+  }})
+  assert.match((await app.inject('/app')).body,/href="\/drakor"/)
+  assert.match((await app.inject('/drakor')).body,/MutionK/)
+  const get=async p=>(await app.inject('/drakor/api?path='+p)).json().data
+  assert.equal((await get('home')).sections.length,2)
+  assert.equal((await get('search&q=Hello'))[0].slug,'hello')
+  assert.equal((await get('detail/dk_example-2026')).unavailable,true)
+  assert.equal((await get('episode/dk_valid_ep1')).next_episode,'dk_valid_ep2')
+})

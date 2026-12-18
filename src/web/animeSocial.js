@@ -16,7 +16,7 @@ export async function registerAnimeSocial(app,db,scope='anime',central){
   const sessions=db.collection(scope+'_sessions')
   const profiles=db.collection(scope+'_profiles')
   const rankings=central?.accounts||profiles
-  const others=['anime','drama','cinema'].filter(name=>name!==scope).map(name=>db.collection(name+'_profiles'))
+  const others=['anime','drama','cinema','drakor'].filter(name=>name!==scope).map(name=>db.collection(name+'_profiles'))
   const rooms=db.collection(scope+'_rooms')
   await profiles.createIndex({publicId:1},{unique:true,sparse:true})
   await profiles.createIndex({watchMs:-1,_id:1})

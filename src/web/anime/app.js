@@ -2,10 +2,11 @@ const $=q=>document.querySelector(q)
 const main=$('main')
 if(globalThis.innerWidth<450)$('header input').placeholder='Cari'
 const drama=document.documentElement?.dataset?.app==='drama'
-const cinema=document.documentElement?.dataset?.app==='cinema'
-const root=cinema?'/cinema':drama?'/drama':'/anime'
-const brand=cinema?'Mutionema':drama?'MuDrama':'Mutionime'
-const subject=cinema?'cinema':drama?'drama':'anime'
+const korean=document.documentElement?.dataset?.app==='drakor'
+const cinema=korean||document.documentElement?.dataset?.app==='cinema'
+const root=korean?'/drakor':cinema?'/cinema':drama?'/drama':'/anime'
+const brand=korean?'MutionK':cinema?'Mutionema':drama?'MuDrama':'Mutionime'
+const subject=korean?'drakor':cinema?'cinema':drama?'drama':'anime'
 const icons={
   arrow:'M9 5l7 7-7 7',
   wrapped:'M4 19V9m5 10V4m5 15v-7m5 7V6',
@@ -25,7 +26,7 @@ const icons={
 }
 const icon=k=>`<svg viewBox="0 0 24 24" fill="${k==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`
 const menu={home:'Beranda',explore:'Jelajahi',library:'Koleksi',profile:'Profil'}
-const categories=cinema?{all:'Trending',movie:'Film'}:drama?{all:'Semua'}:{terbaru:'Terbaru','order/popular':'Populer',movie:'Film',donghua:'Donghua','live-action':'Live action',tokusatsu:'Tokusatsu',upcoming:'Segera tayang'}
+const categories=korean?{all:'Trending',ongoing:'Sedang tayang',terbaru:'Terbaru'}:cinema?{all:'Trending',movie:'Film'}:drama?{all:'Semua'}:{terbaru:'Terbaru','order/popular':'Populer',movie:'Film',donghua:'Donghua','live-action':'Live action',tokusatsu:'Tokusatsu',upcoming:'Segera tayang'}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const link=(route,params={})=>'#'+route+'?'+new URLSearchParams(params)
 const arr=x=>Array.isArray(x)?x:[]
@@ -233,7 +234,8 @@ async function explore(p){
 
   const more=pagination?.has_next??pagination?.hasNext??(page<Number(pagination?.last_page||pagination?.total_pages||pagination?.totalPages||0)||arr(data).length>=18)
   return (q?`<h1>Hasil “${esc(q)}”</h1>`:`<div class="heading"><h1>Jelajahi</h1>${filter}</div>`+chips(categories,genre?'':cat,k=>link('explore',{cat:k})))+
-    (cinema&&q?chips({all:'Serial',movie:'Film'},cat,k=>link('explore',{q,cat:k})):'')+
+    (cinema&&!korean&&q?chips({all:'Serial',movie:'Film'},cat,k=>link('explore',{q,cat:k})):'')+
+    (korean&&q?'<a class="back" href="/cinema'+link('explore',{q})+'">Cari juga di Mutionema →</a>':'')+
     (arr(data).length?cards(data,true):'<p class="empty">Tidak ada hasil. Coba judul lain.</p>')+
     `<div class="pages">${page>1?`<a href="${link('explore',{cat,q,genre,page:page-1})}">← Kembali</a>`:''}
     <small>Halaman ${page}</small>${more?`<a href="${link('explore',{cat,q,genre,page:page+1})}">Berikutnya →</a>`:''}</div>`
@@ -312,6 +314,7 @@ async function detail(id){
   const signal=controller.signal
   const {data:a}=await api('detail/'+id)
   if(signal.aborted)return ''
+  if(korean&&a.unavailable)return back+'<div class="empty"><h2>'+esc(a.title)+'</h2><p>Episode belum tersedia di DrakorID.</p><a class="primary" href="/cinema'+link('explore',{q:a.title})+'">Cari di Mutionema</a></div>'
   if(!clean([a]).length)throw Error()
   current={title:a.title,slug:id,poster:cover(a),type:a.type,year:a.year}
   const recent=library.recent.find(x=>x.slug===id)
@@ -1284,7 +1287,7 @@ main.onclick=async e=>{
       await timeSync
       await account('logout')
       try{
-        for(const scope of ['anime','drama','cinema'])sessionStorage.removeItem(scope+'-profile')
+        for(const scope of ['anime','drama','cinema','drakor'])sessionStorage.removeItem(scope+'-profile')
         if(resumeKey)localStorage.removeItem(resumeKey)
       }catch{}
       location.reload()
@@ -1447,7 +1450,7 @@ function localCollection(key=storageKey){
 }
 function accountPanel(){
   if(!auth)return '<div class="waPanel"><strong>Mution ID</strong><small>Mode tamu · Tautkan akun untuk menyimpan progres.</small><button class="primary" data-link-wa>Tautkan WhatsApp</button></div>'
-  const pending=guestMs>0||['anime','drama','cinema'].some(scope=>{
+  const pending=guestMs>0||['anime','drama','cinema','drakor'].some(scope=>{
     const local=localCollection('sea-'+scope+'-v1')
     return ['saved','liked','recent','progress'].some(k=>arr(local[k]).length)||local.look&&!accountLook
   })
@@ -1517,7 +1520,7 @@ async function importGuest(button){
   try{
     await timeSync
     if(syncing||broken)throw Error('sync')
-    for(const scope of [subject,...['anime','drama','cinema'].filter(x=>x!==subject)]){
+    for(const scope of [subject,...['anime','drama','cinema','drakor'].filter(x=>x!==subject)]){
       const key='sea-'+scope+'-v1',local=localCollection(key)
       if(!Object.keys(local).length)continue
       const remote=await post('profile',{},'/'+scope)

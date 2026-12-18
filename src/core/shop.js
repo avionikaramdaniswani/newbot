@@ -7,7 +7,7 @@ export const shopItems = {
   malam: { kind: 'quote', name: 'Midnight', price: 60, bubble: '#27273d', ink: '#fff7ef', accent: '#ffc18f' }
 }
 
-export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama, issueCinema }) {
+export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama, issueCinema, issueDrakor }) {
   return {
     async openAnime(socket, message, active, scope='anime') {
       if (!active()) return
@@ -18,7 +18,7 @@ export function createShop({ getPublicUrl, issueTycoon, issueAnime, issueDrama, 
       }
       const [appName,issue]={
         app:['MUTION',issueAnime],anime:['Mutionime',issueAnime],
-        drama:['MuDrama',issueDrama],cinema:['Mutionema',issueCinema]
+        drama:['MuDrama',issueDrama],cinema:['Mutionema',issueCinema],drakor:['MutionK',issueDrakor]
       }[scope]
       const link = new URL('/'+scope, base)
       const jid = message.key.remoteJid

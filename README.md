@@ -25,10 +25,14 @@ Untuk mencoba lokal, gunakan Node.js 24, simpan konfigurasi yang sama dalam `.en
 
 Open /app from a browser or send .app or .mution in WhatsApp. Private launch links sign in once across all services. Group links contain no login token.
 
+### MutionK
+
+Open /drakor or send .drakor. DrakorID and Filmbox use the existing INDOCAST_API_KEY. The Korean catalog includes Filmbox picks alongside DrakorID trends. When DrakorID has no episodes, the detail page links to a title search in Mutionema.
+
 ### Mutionema
 
 Use `.cinema` in a group or private chat, or open `/cinema`. Set `INDOCAST_API_KEY` on the server for Filmbox.
-Mution ID is shared across all three apps. Home is cached for one hour. Trending and search results are cached for six hours and details for a day in MongoDB. Previously loaded data may be served for seven days on provider failure. Video links stay in memory for 90 seconds. Playback requires an accessible HTTPS source, with CORS support for HLS and subtitle requests.
+Mution ID is shared across all four apps. Home is cached for one hour. Trending and search results are cached for six hours and details for a day in MongoDB. Previously loaded data may be served for seven days on provider failure. Video links stay in memory for 90 seconds. Playback requires an accessible HTTPS source, with CORS support for HLS and subtitle requests.
 
 ### MuDrama
 
@@ -48,7 +52,7 @@ unlocked tracks concurrently using FFmpeg, with a 32 MiB limit per track.
 
 ### Mution ID accounts
 
-All three apps share a secure, HTTP-only session on the same HTTPS host. Private
+All four apps share a secure, HTTP-only session on the same HTTPS host. Private
 WhatsApp links use their remaining 24-hour lifetime. Verification by WhatsApp
 code creates a seven-day session isolated from the shop. The group links are
 public and carry no account credentials. No new environment variable is needed.

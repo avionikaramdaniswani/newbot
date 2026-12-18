@@ -9,8 +9,8 @@ header a{border:1px solid #35373e;background:#1a1b21;border-radius:24px;padding:
 header svg{color:#f5893d}
 main{background:#1a1b21;border:1px solid #2a2b32;border-radius:18px;padding:16px 6px 12px}
 h1{font-size:15px;margin:0 12px 10px;letter-spacing:-.3px}
-nav{display:grid;grid-template-columns:repeat(3,1fr)}
-nav a{display:grid;justify-items:center;gap:8px;padding:6px 0;border-radius:12px;font-size:clamp(12px,3.3vw,14px);font-weight:550;letter-spacing:-.25px}
+nav{display:grid;grid-template-columns:repeat(4,1fr)}
+nav a{display:grid;justify-items:center;gap:8px;padding:6px 0;border-radius:12px;font-size:clamp(10px,3vw,13px);font-weight:550;letter-spacing:-.25px}
 nav svg{width:clamp(48px,13vw,56px);aspect-ratio:1;border-radius:15px;box-shadow:0 3px 8px #0003}
 nav a:nth-child(2) svg{background:linear-gradient(140deg,#c34a76,#58203f)}
 nav a:nth-child(3) svg{background:linear-gradient(140deg,#eb954c,#803519)}

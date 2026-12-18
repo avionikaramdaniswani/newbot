@@ -1,3 +1,4 @@
+import {registerDrakor} from './drakorRoutes.js'
 import {createHash,randomBytes} from 'node:crypto'
 import {Readable} from 'node:stream'
 
@@ -39,6 +40,10 @@ function catalog(data){
   }
   visit(data)
   return [...found.values()]
+}
+function results(d){
+  const data=catalog(d)
+  return {data,pagination:{has_next:d.pager?.hasMore??(data.length>=24)}}
 }
 function details(data,slug){
   const x=data.subject||data.subjectDetail||data
@@ -176,7 +181,7 @@ export async function registerCinema(app,{db,request=fetch,key=process.env.INDOC
     return pending.get(id)
   }
   const detail=slug=>load('details',{detailPath:slug},d=>({data:details(d,slug)}),86400000)
-  app.get('/cinema/api',async({query},reply)=>{
+  async function cinema({query},reply){
     reply.header('Cache-Control','no-store')
     const {path,page='1',q=''}=query
     try{
@@ -189,10 +194,7 @@ export async function registerCinema(app,{db,request=fetch,key=process.env.INDOC
         const endpoint=search?'search':path==='movie'?'movie/trending':'trending'
         const params={page,perPage:'24'}
         if(search)Object.assign(params,{keyword:q.trim(),subjectType:path==='search-movie'?'1':'2'})
-        return await load(endpoint,params,d=>{
-          const data=catalog(d)
-          return {data,pagination:{has_next:d.pager?.hasMore??(data.length>=24)}}
-        },21600000)
+        return await load(endpoint,params,results,21600000)
       }
       if(path.startsWith('detail/')&&pathPattern.test(path.slice(7)))return await detail(path.slice(7))
       const match=/^episode\/([\w-]{1,205})-s(\d{1,3})e(\d{1,4})$/.exec(path)
@@ -208,5 +210,11 @@ export async function registerCinema(app,{db,request=fetch,key=process.env.INDOC
       const known=[400,404,429,502,503].includes(err.status)
       return reply.code(known?err.status:502).send({error:known?err.message:'Filmbox belum dapat dihubungi.'})
     }
+  }
+  app.get('/cinema/api',cinema)
+  registerDrakor(app,{
+    request,key,cinema,
+    search:keyword=>load('search',{page:'1',perPage:'24',keyword,subjectType:'2'},results,21600000),
+    home:()=>load('home',{},landing,3600000)
   })
 }

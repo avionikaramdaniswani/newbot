@@ -13,7 +13,7 @@ export function registerAnime(app,request=fetch){
   function serve(path,type,body,immutable=false){
     app.get(path,async (_,reply)=>reply.type(type+'; charset=utf-8')
       .header('Cache-Control',immutable?'public, max-age=31536000, immutable':'no-store').header('Referrer-Policy','no-referrer')
-      .header('Content-Security-Policy',path==='/cinema'?policy.replace('media-src ','media-src blob: ').replace('connect-src \'self\'','connect-src \'self\' blob: https://indocast.site https://*.hakunaymatata.com'):policy)
+      .header('Content-Security-Policy',['/cinema','/drakor'].includes(path)?policy.replace('media-src ','media-src blob: ').replace('connect-src \'self\'','connect-src \'self\' blob: https://indocast.site https://*.hakunaymatata.com'):policy)
       .send(body))
   }
   for(const [file,type] of [['app.js','text/javascript'],['style.css','text/css']]){
@@ -31,6 +31,8 @@ export function registerAnime(app,request=fetch){
   serve('/anime','text/html',html)
   serve('/drama','text/html',html.replace('<html lang="id">','<html lang="id" data-app="drama">')
     .replace('Mutionime','MuDrama').replace('</em>tionime','</em>Drama').replace('Cari anime','Cari drama').replace('Cari judul anime','Cari judul drama'))
+  serve('/drakor','text/html',html.replace('<html lang="id">','<html lang="id" data-app="drakor">')
+    .replace('Mutionime','MutionK').replace('</em>tionime','</em>tionK').replace('Cari anime','Cari drakor').replace('Cari judul anime','Cari drama Korea'))
   serve('/cinema','text/html',html.replace('<html lang="id">','<html lang="id" data-app="cinema">')
     .replace('Mutionime','Mutionema').replace('</em>tionime','</em>tionema').replace('Cari anime','Cari film dan serial').replace('Cari judul anime','Cari film atau serial'))
   serve('/cinema/hls.mjs','text/javascript',readFileSync(new URL(import.meta.resolve('hls.js')),'utf8'))
