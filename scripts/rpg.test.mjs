@@ -161,3 +161,16 @@ test('Attack motion cycles use all three styles without consecutive repeats',asy
     assert.ok(moves.every((m,i)=>m!==moves[i-1]))
   }
 })
+
+test('Kael atlas fits all poses with transparent padding and matching loops',async()=>{
+  const {pixels,clips}=await import('../src/web/rpg/kael.js')
+  for(const [clip,n] of Object.entries(clips)){
+    for(let i=0;i<n;i++){
+      const frame=pixels(clip,i)
+      assert.equal(frame.length,112*104*4)
+      assert.ok(frame.some(x=>x))
+      const edge=frame.some((v,j)=>v&&j%4===3&&([0,111].includes(Math.floor(j/4)%112)||j<448||j>=frame.length-448))
+      assert.equal(edge,false,clip+i)
+    }
+  }
+})

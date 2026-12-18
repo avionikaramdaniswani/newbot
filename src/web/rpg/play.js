@@ -1,4 +1,5 @@
-import {attack,idle} from './combat.js?v=2'
+import {bakeKael} from './kael.js?v=1'
+import {attack,idle} from './combat.js?v=3'
 import {stats,slots,rarity,price,cost,names,unlock} from './game.js?v=account6'
 import './sky.js?v=5'
 const $=id=>document.getElementById(id)
@@ -37,6 +38,7 @@ function notice(msg){
 function create(){
   if(!this.textures.exists('party')||!this.textures.exists('actors'))return window.rpgFail('Sprite gagal dimuat')
   scene=this
+  bakeKael(this)
   frames.forEach(([x,y,w,h],i)=>this.textures.get('actors').add('p'+i,0,...[x,y,w,h].map(v=>Math.round(v*888/1774))))
   const sheet=this.textures.get('party')
   const {width,height}=sheet.getSourceImage()
@@ -46,6 +48,7 @@ function create(){
     const frame=['h0','p0','h1','h2','h3'][i]||'p4'
     if(i<5)portraits.push(this.textures.getBase64(key,frame))
     const sprite=this.add.sprite(0,0,key,frame).setOrigin(.5,1)
+    if(i===1)sprite.setTexture('kael','idle0').setOrigin(48/112,74/104)
     const bar=this.add.rectangle(-21,4,42,4,0x080911).setOrigin(0)
     const fill=this.add.rectangle(-21,4,42,3,i<5?0x60ed97:0xf76356).setOrigin(0)
     const node=this.add.container(0,0,[this.add.ellipse(0,0,49,11,0x000000,.5),sprite,bar,fill]).setVisible(false)
@@ -74,7 +77,7 @@ function render(){
       (boss?[300,345]:s.mobs.length===2?[[294,268],[318,365]][i-5]:[[314,225],[265,320],[324,410]][i-5])
     node.setPosition(x,y).setDepth(y)
     if(i>=5)sprite.setFrame('p'+a.art)
-    sprite.setScale((boss?150:i<5?81:a.art===6?78:63)/sprite.height)
+    sprite.setScale(i===1?1.55:(boss?150:i<5?81:a.art===6?78:63)/sprite.height)
     units[i].max=a.max
     fill.scaleX=a.hp/a.max
   })
