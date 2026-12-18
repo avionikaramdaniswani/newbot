@@ -64,3 +64,14 @@ footer{padding:10px 12px}
 #content .portrait{width:110px}
 #content h2{font-size:20px}
 @media(max-height:680px){#cards img{height:38px}footer{padding:6px}nav{margin-top:5px}}
+#run{position:absolute;left:0;top:15px;background:#061421ae;border:1px solid #f5ce8066;border-left:none;border-radius:0 22px 22px 0;padding:9px 19px 9px 15px;font-size:13px;font-weight:700;color:#ffdf9c;backdrop-filter:blur(5px);text-shadow:0 1px 3px black}
+#speed{border-radius:50%;height:38px;width:38px;background:#07121aba;top:14px}
+footer{padding-bottom:0;background:#0d1722}
+nav{margin:10px -12px 0;padding:0 8px;background:#09111a;border-top:1px solid #a28c5a55;gap:0}
+nav button{border:0;background:none;box-shadow:none;border-radius:0;flex-direction:column;gap:3px;font-size:12px;color:#97a6b6;padding:10px 0}
+nav svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;pointer-events:none}
+nav [aria-current]{color:#ffda83;background:linear-gradient(#e5a53a21,transparent);box-shadow:inset 0 2px #edbc68}
+.member{width:100%;margin:8px 0;justify-content:flex-start}
+.member img{width:42px}
+.member span{margin-left:auto;font-size:12px;color:#ebce97}
+@media(max-height:680px){nav{margin:5px -6px 0}nav button{padding:5px 0}}

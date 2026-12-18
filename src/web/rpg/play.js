@@ -1,14 +1,18 @@
 import {fresh,migrate,step,stats,slots,rarity,price,cost,names,unlock} from './game.js'
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
+if(typeof modal.showModal!=='function'){
+  modal.showModal=()=>{modal.setAttribute('open','');modal.style.cssText='position:fixed;inset:0;margin:auto;z-index:10;height:fit-content'}
+  modal.close=()=>{modal.removeAttribute('open');modal.onclose?.()}
+}
 const token=location.hash.slice(1)||sessionStorage.rpgKey
 if(token){sessionStorage.rpgKey=token;history.replaceState(null,'','/rpg')}
 let s,selected,timer,scene,toast,speed=1,busy=false,view='',queue=[]
+let switching=false
 const colors=['#dedacc','#66caff','#cd92ff','#ffbf45']
 const frames=[[30,60,373,350],[463,80,329,325],[901,13,320,399],[1318,95,456,315],
   [43,558,332,308],[422,523,437,290],[879,505,356,354],[1268,443,490,429]]
 const units=[],portraits=[]
-const chapters=['Ruang Batu Senja','Gerbang Kabut','Lorong Kristal','Kuil Bayangan','Benteng Bara','Menara Sunyi','Ruang Arwah','Istana Es','Takhta Malam','Jurang Abadi']
 function notice(msg){
   clearTimeout(toast)
   $('notice').textContent=msg
@@ -42,11 +46,7 @@ function render(){
   $('level').textContent='Kael · Lv. '+s.level
   $('xp').style.width=s.xp+'%'
   $('gold').textContent=s.gold
-  $('run').textContent=s.wave?'MENARA  ·  REKOR '+s.record:'CHAPTER '+Math.ceil(n/50)+'  ·  '+((n-1)%50+1)+'/50'
-  $('title').textContent=s.wave?'Wave '+n:chapters[Math.floor((n-1)/50)]
-  $('path').innerHTML=Array.from({length:10},(_,i)=>'<i class="'+(i===(n-1)%10?'now':i<(n-1)%10?'done':'')+'"></i>').join('')
-  $('tower').textContent=s.wave?'Menara · '+s.wave:'Menara ∞'
-  $('bag').textContent='Tas · '+s.bag.length+'/32'
+  $('run').textContent=s.wave?'Menara · Wave '+n:'Chapter '+Math.ceil(n/50)+'  ·  '+((n-1)%50+1)+'/50'
   const all=[...s.party,...s.mobs]
   units.forEach(({node,sprite,fill},i)=>{
     const a=all[i]
@@ -100,6 +100,7 @@ async function animate(e){
 }
 function inventory(id){
   view='bag'
+  activeTab('bag')
   const a=s.bag.find(i=>i.id===id)||s.bag.at(-1)
   selected=a.id
   const equipped=s.gear.includes(a.id)
@@ -121,10 +122,11 @@ function inventory(id){
 
 function inspect(i){
   view='hero'
+  activeTab('char')
   const a=s.party[i],p=stats(s)
   $('heading').textContent=names[i]+' · '+['Tank','Fighter','Archer','Mage','Healer'][i]
   $('content').innerHTML='<img class="portrait" src="'+portraits[i]+'"><p>'+(s.best<unlock[i]?'Terbuka di tahap 1-'+unlock[i]:'HP '+a.hp+'/'+a.max+' · Energi '+a.energy+'/100')+'</p>ATK tim '+p.attack+' · DEF tim '+p.defense
-  modal.showModal()
+  if(!modal.open)modal.showModal()
 }
 function schedule(ms=50){
   clearTimeout(timer)
@@ -136,6 +138,11 @@ async function tick(){
   const [action,id]=queue.shift()||[s?'turn':'load']
   let delay=45
   try{
+    if(action==='tower'&&id!==!!s.wave){
+      switching=false
+      if(view==='tower')modal.close()
+      return
+    }
     let next,event
     if(token){
       const res=await fetch('/rpg/action',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,id,version:s?.version}),signal:AbortSignal.timeout(10000)})
@@ -156,10 +163,24 @@ async function tick(){
         delay=550
       }
     }
+    const changed=action==='tower'&&!!s.wave!==!!next.wave
     s=next
     render()
+    if(action==='tower'){
+      switching=false
+      if(changed){
+        if(view==='tower')modal.close()
+        notice(s.wave?'Menara Abadi · Wave 1':'Kembali ke chapter')
+      }else towerMessage('Mode belum berubah. Coba lagi.')
+    }
+    if(view==='tower')refreshTower()
     if(view==='bag'&&(action!=='turn'||event?.win))inventory(selected)
-  }catch(err){notice(err.message);delay=3500}
+  }catch(err){
+    if(action==='tower')switching=false
+    if(view==='tower')towerMessage(err.message)
+    else notice(err.message)
+    delay=3500
+  }
   finally{busy=false;schedule(queue.length?10:delay)}
 }
 function send(action,id){
@@ -167,13 +188,34 @@ function send(action,id){
   queue.push([action,id])
   schedule(1)
 }
-$('tower').onclick=async()=>{
-  if(!s)return
+function towerMessage(message){
+  if(view!=='tower')return notice(message)
+  $('towerStatus').textContent=message
+  $('switch').disabled=!s||switching
+  if(!switching&&s)$('switch').textContent=s.wave?'Akhiri percobaan':'Masuk Menara'
+}
+function refreshTower(){
+  if(!s||switching)return
+  $('record').textContent='Rekor pribadi · '+s.record+' wave'
+  if($('switch').disabled)towerMessage('')
+  $('switch').textContent=s.wave?'Akhiri percobaan':'Masuk Menara'
+}
+async function openTower(){
+  if(modal.open)return
   view='tower'
-  const leaving=!!s.wave
+  activeTab('tower')
   $('heading').textContent='Menara Abadi'
-  $('content').innerHTML='<p>Rekor pribadi · '+s.record+' wave</p><button class="primary" id="switch">'+(leaving?'Akhiri percobaan':'Masuk Menara')+'</button><h3>Top 10 Global</h3><div id="board"></div>'
-  $('switch').onclick=()=>{modal.close();if(leaving===!!s.wave)send('tower')}
+  $('content').innerHTML='<p id="record"></p><button class="primary" id="switch" disabled>Memuat progres…</button><p role="status" id="towerStatus"></p><h3>Top 10 Global</h3><div id="board"></div>'
+  refreshTower()
+  $('switch').onclick=()=>{
+    if(!s||switching)return
+    switching=true
+    $('switch').disabled=true
+    $('switch').textContent=s.wave?'Kembali ke chapter…':'Memasuki Menara…'
+    $('towerStatus').textContent=''
+    queue.push(['tower',!!s.wave])
+    schedule(1)
+  }
   modal.showModal()
   const board=$('board')
   if(!token){board.textContent='Buka lewat .rpg untuk ikut peringkat.';return}
@@ -190,6 +232,31 @@ $('tower').onclick=async()=>{
     })
   }catch{board.textContent='Peringkat belum tersedia.'}
 }
+function activeTab(id){
+  document.querySelectorAll('nav button').forEach(button=>{
+    if(button.id===id)button.setAttribute('aria-current','page')
+    else button.removeAttribute('aria-current')
+  })
+}
+$('fight').onclick=()=>{if(modal.open)modal.close();activeTab('fight')}
+$('char').onclick=()=>{
+  if(!s)return notice('Memuat progres…')
+  view='char'
+  const p=stats(s)
+  $('heading').textContent='Party · Lv. '+s.level
+  $('content').innerHTML='<p>ATK '+p.attack+' · DEF '+p.defense+' · EXP '+s.xp+'/100</p>'+names.map((name,i)=>
+    '<button class="member" data-member="'+i+'"><img src="'+portraits[i]+'">'+name+'<span>'+(s.best<unlock[i]?'Tahap 1-'+unlock[i]:['Tank','Fighter','Archer','Mage','Healer'][i])+'</span> ›</button>').join('')
+  modal.showModal()
+  activeTab('char')
+}
+$('tower').onclick=openTower
+$('tower').addEventListener('touchend',e=>{
+  if(e.changedTouches.length!==1)return
+  const touch=e.changedTouches[0]
+  if(!$('tower').contains(document.elementFromPoint(touch.clientX,touch.clientY)))return
+  e.preventDefault()
+  openTower()
+},{passive:false})
 $('speed').onclick=()=>{speed=speed%3+1;$('speed').textContent=speed+'×'}
 $('cards').onclick=e=>{
   const i=e.target.closest('button')?.dataset.hero
@@ -197,9 +264,10 @@ $('cards').onclick=e=>{
 }
 $('bag').onclick=()=>{if(s)inventory(selected)}
 $('close').onclick=()=>modal.close()
-modal.onclose=()=>{view=''}
+modal.onclose=()=>{view='';activeTab('fight')}
 $('content').onclick=e=>{
   const d=e.target.closest('button')?.dataset
+  if(d?.member!==undefined)inspect(+d.member)
   if(d?.id)inventory(+d.id)
   if(d?.act)send(d.act,selected)
 }

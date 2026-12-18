@@ -3,14 +3,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mution Chronicles</title>
-<link rel="stylesheet" href="/rpg/style.css">
+<link rel="stylesheet" href="/rpg/style.css?v=arena3">
 <main>
 <header><div class="face"></div><div class="info"><b id="level"></b><div class="bar"><i id="xp"></i></div></div><div class="money"><span class="icon i7"></span><b id="gold"></b></div><button id="full" aria-label="Layar penuh">⛶</button></header>
-<section><small id="run">MUTION CHRONICLES</small><h1 id="title">Ruang Batu Senja</h1><div id="path"></div></section>
-<article><div id="scene"></div><button id="speed">1×</button><div id="notice" hidden></div></article>
-<footer><div id="cards"></div><nav><button id="tower">Menara</button><button id="bag">Tas</button></nav></footer>
+<article><div id="scene"></div><div id="run">Memuat…</div><button id="speed">1×</button><div id="notice" hidden></div></article>
+<footer><div id="cards"></div><nav aria-label="Menu RPG">
+<button id="fight" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 3l4 1 13 14-2 2L4 7zM15 20l5-5M19 19l3 3M14 8l4-4 4-1-1 4-4 4M10 15l-5 5-2-2 5-5M4 15l5 5M5 19l-3 3"/></svg>Fight</button>
+<button id="char"><svg viewBox="0 0 24 24"><path d="M4 11V7l8-5 8 5v11l-6 4v-9l6-3M4 10l6 3v9l-6-4zM12 2v6"/></svg>Char</button>
+<button id="bag"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="16" rx="4"/><path d="M9 6V4a3 2 0 0 1 6 0v2M4 12h16M10 12v3h4v-3"/></svg>Bag</button>
+<button id="tower"><svg viewBox="0 0 24 24"><path d="M7 3h10v6a5 6 0 0 1-10 0zM7 5H2q0 7 6 7M17 5h5q0 7-6 7M12 15v6M7 21h10"/></svg>Event</button>
+</nav></footer>
 </main>
 <dialog><div class="row"><h2 id="heading"></h2><button id="close" aria-label="Tutup">×</button></div><div id="content"></div></dialog>
 <script src="/rpg/phaser.js"></script>
-<script type="module" src="/rpg/play.js"></script>
+<script type="module" src="/rpg/play.js?v=arena3"></script>
 </html>
