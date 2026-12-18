@@ -151,3 +151,13 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
     assert.ok(response.rawPayload.length<500000)
   }
 })
+
+test('Attack motion cycles use all three styles without consecutive repeats',async()=>{
+  const {nextMotion}=await import('../src/web/rpg/combat.js')
+  for(const random of [()=>0,()=>.99,Math.random]){
+    const unit={}
+    const moves=Array.from({length:60},()=>nextMotion(unit,random))
+    for(let i=0;i<moves.length;i+=3)assert.equal(new Set(moves.slice(i,i+3)).size,3)
+    assert.ok(moves.every((m,i)=>m!==moves[i-1]))
+  }
+})

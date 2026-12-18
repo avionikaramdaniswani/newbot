@@ -1,4 +1,4 @@
-import {attack,idle} from './combat.js?v=1'
+import {attack,idle} from './combat.js?v=2'
 import {stats,slots,rarity,price,cost,names,unlock} from './game.js?v=account6'
 import './sky.js?v=5'
 const $=id=>document.getElementById(id)

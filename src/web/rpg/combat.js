@@ -5,6 +5,16 @@ const pi=Math.PI
 const palette=[0x54dfff,0xff9a39,0xb3fa63,0xc17aff,0x59ffc0]
 const white=0xfffbe2
 
+// Shuffle in sets of three, including across the boundary between sets.
+export function nextMotion(unit,random=Math.random){
+  if(!unit.moves?.length)unit.moves=[0,1,2]
+  const choices=unit.moves.filter(m=>m!==unit.lastMove)
+  const move=choices[Math.floor(random()*choices.length)]
+  unit.moves.splice(unit.moves.indexOf(move),1)
+  unit.lastMove=move
+  return move
+}
+
 // The shadow stays on the ground, including during jumps and knockback.
 export function idle(units,time){
   units.forEach(({sprite,node,moving},i)=>{
@@ -24,12 +34,14 @@ export function attack(scene,units,e,speed){
   const enemy=e.from>=5,dir=enemy?-1:1
   const color=palette[e.from]??0xff5367
   const heavy=e.ult||e.crit
-  const duration=(e.ult?1200:e.heal?700:640)/speed
-  const impact=e.ult?.54:.46
+  const motion=nextMotion(actor)
+  const leap=motion===1
+  const sweep=motion===2
+  const duration=(e.ult?1200:e.heal?760:[580,790,690][motion])/speed
+  const impact=e.ult?.54:[.43,.56,.49][motion]
   const x=node.x,y=node.y,tx=victim.node.x,ty=victim.node.y
   const mid=ty-target.displayHeight*.48
   const reach=tx-dir*(target.displayWidth*.27+27)
-  const self=actor===victim
   const fx=scene.add.graphics().setDepth(650)
   const text=scene.add.text(tx,mid,(e.heal?'+':'−')+e.amount+(e.crit?'!':''),{
     font:'bold '+(heavy?26:20)+'px Arial',color:e.heal?'#8effba':enemy?'#ff9c94':heavy?'#ffcf42':'#fff6cc',
@@ -58,9 +70,9 @@ export function attack(scene,units,e,speed){
       line(...point(u),...point(u+.06),6*width+1,white)
     }
   }
-  function projectile(p){
-    const ax=x+29,ay=y-55
-    const arc=e.from===2?35:16
+  function projectile(p,lane=0){
+    const ax=x+29,ay=y-55-(leap?24:0)
+    const arc=leap?78:sweep?lane*42:6
     const pos=u=>[ax+(tx-ax)*u,ay+(mid-ay)*u-4*arc*u*(1-u)]
     const [px,py]=pos(p)
     for(let i=1;i<=12;i++){
@@ -75,7 +87,60 @@ export function attack(scene,units,e,speed){
       const c=Math.cos(angle),s=Math.sin(angle)
       line(px,py,px-c*29,py-s*29,3,white)
       for(const side of [-1,1])line(px,py,px-c*9+s*side*5,py-s*9-c*side*5,3,color)
-    }else glow(px,py,e.ult?11:6)
+    }else glow(px,py,lane?4:e.ult?11:6)
+  }
+  function channel(p){
+    if(e.heal){
+      // Vines spiral up, descending motes, or a growing protection circle.
+      for(let i=0;i<8;i++){
+        const a=i*pi/4+p*3
+        const r=leap?26:sweep?36*p:19
+        const px=tx+Math.cos(a)*r
+        const py=ty+Math.sin(a)*r*.33-(leap?100*(1-p):sweep?3:72*p)
+        line(px-3,py,px+3,py,2,white)
+        line(px,py-3,px,py+3,2,color)
+      }
+      fx.lineStyle(2,color,p).strokeEllipse(tx,ty,68*p,19*p)
+    }else if(e.from===3&&leap){
+      // A lightning strike from above the marked target.
+      fx.lineStyle(2,color,p).strokeEllipse(tx,ty,70,17)
+      const bolt=out(clamp((p-.46)/.54))
+      for(let i=0;i<10*bolt;i++){
+        const a=mid-120+i*12
+        const dx=j=>j===10?0:Math.sin(j*17+Math.floor(p*9))*12
+        line(tx+dx(i),a,tx+dx(i+1),a+12,8,color,.7)
+        line(tx+dx(i),a,tx+dx(i+1),a+12,2,white)
+      }
+    }else if(e.from===4&&sweep){
+      const end=x+29+(tx-x-29)*out(p)
+      const h=y-55+(mid-y+55)*out(p)
+      line(x+29,y-55,end,h,11,color,.45)
+      line(x+29,y-55,end,h,3,white)
+      glow(end,h,6)
+    }else{
+      projectile(p)
+      if(sweep||e.ult){projectile(p,-1);projectile(p,1)}
+    }
+  }
+  function cleave(p){
+    const fade=Math.sin(pi*p)
+    if(leap){
+      const r=out(p)*54
+      fx.lineStyle(3,color,1-p).strokeEllipse(tx,ty,r*2,r*.6)
+      for(const side of [-1,1]){
+        for(let i=0;i<4;i++){
+          const px=tx+side*(i+1)*11
+          const top=ty-((4-i)*12)*fade
+          fx.fillStyle(color,.75*fade).fillTriangle(px-5,ty,px+5,ty,px+side*6,top)
+        }
+      }
+    }else if(sweep){
+      for(const d of [-1,1]){
+        const span=out(p)*43
+        line(tx-span,mid-d*span*.66,tx+span,mid+d*span*.66,9,color,fade*.65)
+        line(tx-span,mid-d*span*.66,tx+span,mid+d*span*.66,2,white,fade)
+      }
+    }
   }
   actor.moving=victim.moving=true
   node.setDepth(600)
@@ -83,32 +148,36 @@ export function attack(scene,units,e,speed){
   const pose=frame=>{if(e.from===1&&sprite.frame.name!==frame)sprite.setFrame(frame)}
   function draw(t){
     fx.clear()
-    const wind=impact*.39
+    const wind=impact*[.35,.26,.48][motion]
     const charge=smooth(clamp(t/wind))
     const travel=clamp((t-wind)/(impact-wind))
     const reaction=clamp((t-impact)/(1-impact))
-    const back=smooth(clamp((reaction-.19)/.74))
-    const lunge=(1-Math.cos(pi*travel))/2
+    const back=smooth(clamp((reaction-(leap?.22:.11))/(leap?.74:.85)))
+    const lunge=leap?travel:out(travel)
     const lean=charge*(1-travel)
     if(!ranged){
-      node.x=x+(reach-x)*lunge*(1-back)-dir*10*lean
-      node.y=y+(ty-y)*lunge*(1-back)
-      sprite.y=-Math.sin(pi*travel)*15-Math.sin(pi*back)*9
-      sprite.angle=dir*(-10*lean+9*lunge*(1-back))
-      pose(t<wind?'p2':travel<.75?'p1':reaction<.38?'p3':'p0')
+      const arc=Math.sin(pi*travel)
+      const retreat=Math.sin(pi*back)
+      node.x=x+(reach-x)*lunge*(1-back)-dir*(sweep?18:8)*lean
+      node.y=y+(ty-y)*lunge*(1-back)+(sweep?28*arc-22*retreat:0)
+      sprite.y=-arc*(leap?64:7)-retreat*(leap?14:24)
+      sprite.angle=dir*((leap?-26:-10)*lean+13*lunge*(1-back)-8*retreat)
+      pose(leap&&travel<.83?'p2':travel<.7?'p1':reaction<.36?'p3':'p0')
       if(travel>0&&reaction<.2){
         for(let j=0;j<4;j++){
           const px=node.x-dir*(12+j*5),py=node.y-20-j*8
           line(px,py,px-dir*(18+j*6),py+2,2,color,.65)
         }
       }
-      if(t>impact-.09&&t<impact+.26)slash((t-impact+.09)/.35,dir)
+      if(t>impact-.09&&t<impact+.26&&!sweep)slash((t-impact+.09)/.35,leap?-dir:dir)
+      if(reaction>0&&reaction<.8)cleave(reaction/.8)
       if(e.ult&&t>impact&&t<impact+.34)slash((t-impact)/.34,-dir)
     }else{
-      sprite.y=-charge*(1-back)*(e.from===2?4:11)
-      sprite.angle=-8*lean+6*travel*(1-back)
+      sprite.y=-charge*(1-back)*(leap?25:e.from===2?4:11)
+      sprite.x=(sweep?-9:5)*charge*(1-back)
+      sprite.angle=-(leap?16:8)*lean+6*travel*(1-back)
       if(t<wind)glow(x+27,y-52,6*charge)
-      else if(t<impact&&!self)projectile(travel)
+      else if(t<impact)channel(travel)
     }
     if(e.ult&&t<impact){
       const r=40*(1-charge)+12
@@ -129,6 +198,7 @@ export function attack(scene,units,e,speed){
     const kick=Math.sin(pi*clamp(reaction*2.6))
     if(!e.heal){
       target.x=dir*kick*(heavy?15:8)
+      target.y=-(sweep?16:leap?5:0)*kick
       target.angle=dir*kick*10
       if(reaction<.19)target.setTintFill(white)
       else target.clearTint()
