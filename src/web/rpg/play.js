@@ -1,9 +1,9 @@
-import {previewSprite} from './figures.js'
+import {showFigure} from './figures.js?v=14'
 import {heroes,tiers} from './heroes.js?v=3'
 import {bakeKael} from './kael.js?v=1'
 import {attack,idle} from './combat.js?v=3'
 import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=ink12'
-import './sky.js?v=5'
+import './sky.js?v=14'
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
 if(typeof modal.showModal!=='function'){
@@ -162,12 +162,13 @@ function inspect(i){
   inspecting=i
   const {tier,name,role,element,title,lore}=heroes[i]
   if(i===1&&!idleFrames.length)for(let k=0;k<8;k++)idleFrames.push(scene.textures.getBase64('kael','idle'+k))
-  const body=i===1?idleFrames[0]:i<5?portraits[i]:previewSprite(i,role)
+
   page.style.setProperty('--tone',tiers[tier])
   page.innerHTML='<div class="charTop"><button data-roster="1">‹ Karakter</button><span>'+tier+' · '+role+' · '+element+'</span></div>'+
-    '<div class="dossier"><h1>'+name+'</h1><div class="byline">'+title+'</div><div class="stage"><button data-cycle="-1" aria-label="Sebelumnya">‹</button><img class="'+(i===1?'swordHero':i>=5?'fieldPreview':'')+'" alt="'+name+'" src="'+body+'"><button data-cycle="1" aria-label="Berikutnya">›</button></div>'+
+    '<div class="dossier"><h1>'+name+'</h1><div class="byline">'+title+'</div><div class="stage"><button data-cycle="-1" aria-label="Sebelumnya">‹</button><div class="figure"></div><button data-cycle="1" aria-label="Berikutnya">›</button></div>'+
     '<div id="vitals"></div><div class="statTitle">'+(i<5?'Statistik':'Estimasi berdasarkan role')+' · Lv. '+s.level+'</div><div id="numbers"></div>'+
     (i<5?'<p>'+traits[i]+'</p>':'')+'<p class="story">'+lore+'</p></div>'
+  showFigure(page.querySelector('.figure'),i,name,portraits,idleFrames)
   updateVitals()
 }
 page.onclick=e=>{
@@ -390,7 +391,7 @@ if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390
  scene:{preload(){this.load.on('loaderror',()=>window.rpgFail('Sprite gagal dimuat'));this.load.image('actors','/rpg/actors.webp');this.load.image('party','/rpg/party.webp')},create,
  update(t){
    idle(units,t)
-   if(view==='hero'&&inspecting===1){
+   if(view==='hero'&&inspecting===1&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
      const img=page.querySelector('.swordHero')
      const src=idleFrames[Math.floor(t/148)%8]
      if(img&&src&&img.src!==src)img.src=src

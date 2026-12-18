@@ -129,13 +129,7 @@ body:has(#account:not([hidden])) article{position:fixed;inset:0;margin:auto;max-
 .heroList .requirement{font-size:10px;right:3px;top:3px;color:#f9eed6}
 .heroSheet h2,.heroSheet strong{color:var(--accent)}
 #content .preview{color:#b5bcd0;font-size:12px}
-.heroCard.tierUR{animation:ember 2.7s infinite alternate}
-.heroCard.tierEX{animation:prism 4s infinite alternate}
-.tierEX .heroArt:after{content:'';display:block;height:100%;background:linear-gradient(115deg,transparent 35%,#ffeaca38 48%,#8ffaff44 51%,transparent 65%) 100% 0/350% 100%;animation:shine 5s infinite}
 .heroSheet.tierEX .heroArt{animation:breathe 5s ease-in-out infinite alternate}
-@keyframes ember{to{box-shadow:inset 0 0 14px #ff644199,0 0 5px #ff6655}}
-@keyframes prism{0%{border-color:#a6fff4;box-shadow:0 0 5px #61d6ff}50%{border-color:#efabff;box-shadow:0 0 5px #bb5fff}100%{border-color:#ffe99e;box-shadow:0 0 5px #ff9361}}
-@keyframes shine{45%,100%{background-position:0 0}}
 @keyframes breathe{to{transform:scale(1.035)}}
 @media(prefers-reduced-motion:reduce){.heroCard.tierUR,.heroCard.tierEX,.tierEX .heroArt:after,.heroSheet.tierEX .heroArt{animation:none}}
 .browsing article,.browsing #cards{display:none}
@@ -152,9 +146,6 @@ body:has(#account:not([hidden])) article{position:fixed;inset:0;margin:auto;max-
 .dossier h1{font-size:32px;margin:0 0 4px}
 .byline{color:var(--tone);font:italic 16px Georgia}
 .stage{display:flex;align-items:center;justify-content:space-between;position:relative;height:clamp(185px,31dvh,300px);isolation:isolate;background:radial-gradient(ellipse at 50% 65%,#39445c,transparent 65%)}
-.stage:after{content:'';position:absolute;bottom:10%;left:20%;width:60%;height:14%;border-radius:50%;background:#293044;box-shadow:0 6px #141a29,0 7px #78674b,0 14px #0c101b;z-index:-1;border:1px solid #b99560}
-.stage img{height:72%;max-width:72%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 5px 2px #0709127d)}
-.stage img.swordHero{height:100%;transform:translate(-5%, -4%)}
 .stage button{font:36px Georgia;width:50px;height:80px}
 #vitals{font-size:13px;color:var(--tone)}
 .statTitle{text-align:left;margin:22px 17px 8px;color:#b1bdcf;font-weight:600}
@@ -165,6 +156,19 @@ body:has(#account:not([hidden])) article{position:fixed;inset:0;margin:auto;max-
 .story{color:#a9b3c6;font-family:Georgia;font-style:italic}
 @media(max-width:350px){#characters .heroList{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #characters .heroList{grid-auto-rows:max-content;align-content:start;flex:1;min-height:0;align-items:start}
-.stage img{position:absolute;left:50%;transform:translateX(-50%);bottom:15%;pointer-events:none}
-.stage img.swordHero{bottom:17%;height:auto;width:min(86%,33dvh);max-width:86%;transform:translate(-43%,28%)}
-.stage img.fieldPreview{bottom:10%}
+.heroCard .heroArt{filter:saturate(.8) contrast(.94) sepia(.08) brightness(.98)}
+.heroCard .heroArt:before{content:"";position:absolute;inset:0;background:linear-gradient(145deg,#fff1cf1a,transparent 55%,#25182733);mix-blend-mode:soft-light}
+.heroCard{border-color:color-mix(in srgb,var(--accent) 60%,#262032)}
+.heroCard:after{background:linear-gradient(transparent 50%,#14131f99 73%,#0e101c)}
+.stage{margin:10px 0 0;height:clamp(205px,35dvh,315px);background:#111725}
+.figure{position:absolute;inset:0;background-size:100% 159%;background-position:center top;image-rendering:pixelated;isolation:isolate;mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent)}
+.figure:before{content:"";position:absolute;inset:0;background:linear-gradient(#15152a40,transparent 38%,#0f112538)}
+.figure:after{content:"";position:absolute;left:50%;bottom:14%;width:33%;height:7%;transform:translateX(-50%);border-radius:50%;background:#0706179c;z-index:-1}
+.figure img{position:absolute;bottom:17%;left:50%;height:63%;max-width:68%;transform:translateX(-50%);object-fit:contain;object-position:center bottom;filter:drop-shadow(0 3px 0 #0b0b1566)}
+.figure .swordHero{height:auto;width:min(92%,35dvh);max-width:none;transform:translate(-43%,28%)}
+.stage button{z-index:1;background:#0d1424be;border:1px solid #ffdb8f55;width:38px;height:46px;font:28px Georgia;margin:0 12px}
+.figure button{position:absolute;top:45%;left:50%;transform:translateX(-50%);width:max-content;font:14px system-ui;padding:10px}
+@media(prefers-reduced-motion:no-preference){
+ .figure .fieldHero{animation:stance 1.9s ease-in-out infinite}
+ @keyframes stance{50%{translate:0 -2px}}
+}

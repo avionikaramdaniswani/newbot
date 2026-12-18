@@ -13,6 +13,25 @@ export async function registerRpg(app,db){
   await games.createIndex({'state.record':-1})
   await games.createIndex({nicknameKey:1},{unique:true,sparse:true})
   await games.createIndex({'profile.playerId':1},{unique:true,sparse:true})
+  // Serve a single transparent sprite so opening a profile never loads the full atlas.
+  const sprites=new Map()
+  async function figure(index){
+    const file=new URL('./rpg/fighter'+Math.floor(index/8)+'.png',import.meta.url)
+    const source=sharp(fileURLToPath(file))
+    const {width,height}=await source.metadata()
+    const x=index%4,y=Math.floor(index%8/4)
+    const left=Math.round(width*x/4),top=Math.round(height*y/2)
+    const tile=await source.extract({left,top,width:Math.round(width*(x+1)/4)-left,
+      height:Math.round(height*(y+1)/2)-top}).png().toBuffer()
+    return sharp(tile).trim({threshold:25}).resize({height:224}).webp({quality:94}).toBuffer()
+  }
+  app.get('/rpg/figure/:file',async (req,reply)=>{
+    const match=/^([5-9]|[12]\d|3[0-5])\.webp$/.exec(req.params.file)
+    if(!match)return reply.code(404).send()
+    const index=Number(match[1])-5
+    if(!sprites.has(index))sprites.set(index,figure(index).catch(err=>{sprites.delete(index);throw err}))
+    return reply.type('image/webp').header('Cache-Control','public, max-age=86400').send(await sprites.get(index))
+  })
   for(const file of ['actors','items','party','heroes','atlas0','atlas1','atlas2','atlas3','ink0','ink1','ink2','ink3']){
     let cache
     app.get('/rpg/'+file+'.webp',async (_,reply)=>{

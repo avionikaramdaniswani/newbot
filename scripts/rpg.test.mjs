@@ -144,6 +144,17 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
   const chapter=await call('tower',resumed.version)
   assert.equal(chapter.wave,0)
   assert.equal((await call('enter')).wave,1)
+  const {default:sharp}=await import('sharp')
+  const unique=new Set()
+  for(let i=5;i<36;i++){
+    const response=await app.inject('/rpg/figure/'+i+'.webp')
+    assert.equal(response.statusCode,200,'sprite '+i)
+    const info=await sharp(response.rawPayload).metadata()
+    assert.ok(info.hasAlpha&&info.height===224&&info.width>75,'sprite '+i)
+    unique.add(response.rawPayload.toString('base64'))
+  }
+  assert.equal(unique.size,31)
+  assert.equal((await app.inject('/rpg/figure/36.webp')).statusCode,404)
   for(const name of ['actors','party','items']){
     const response=await app.inject('/rpg/'+name+'.webp')
     assert.equal(response.statusCode,200)
