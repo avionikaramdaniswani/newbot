@@ -1,5 +1,5 @@
 import {previewSprite} from './figures.js'
-import {heroes,tiers} from './heroes.js?v=2'
+import {heroes,tiers} from './heroes.js?v=3'
 import {bakeKael} from './kael.js?v=1'
 import {attack,idle} from './combat.js?v=3'
 import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=ink12'
@@ -135,8 +135,9 @@ function roster(){
   const tabs=['Semua','Tim',...Object.keys(tiers)].map(t=>'<button data-tier="'+t+'" aria-pressed="'+(t===filter)+'" style="--accent:'+(tiers[t]||'#ffda83')+'">'+t+'</button>').join('')
   page.innerHTML='<div class="charTop"><h1>Karakter</h1><span>'+ids.length+' hero</span></div><div class="filters">'+tabs+'</div><div class="heroList">'+ids.map(i=>{
     const {tier,name,role,sheet,tile}=heroes[i]
-    const pos=tile%3*50+'% '+Math.floor(tile/3)*50+'%'
-    return '<button class="heroCard" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="inkFace" style="background-image:url(/rpg/'+sheet+'.webp);background-position:'+pos+'"></span>'+
+    const cols=sheet==='heroes'?3:4
+    const pos=(tile%cols)*100/(cols-1)+'% '+Math.floor(tile/cols)*100+'%'
+    return '<button class="heroCard tier'+tier+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="background-size:'+cols*100+'% 200%;background-image:url(/rpg/'+sheet+'.webp);background-position:'+pos+'"></span>'+
       '<strong class="badge">'+tier+'</strong><span class="requirement">'+status(i)+'</span>'+
       '<span class="heroName">'+name+'<em>'+role+'</em></span></button>'
   }).join('')+'</div>'
