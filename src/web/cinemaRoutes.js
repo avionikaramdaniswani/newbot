@@ -213,7 +213,7 @@ export async function registerCinema(app,{db,request=fetch,key=process.env.INDOC
   }
   app.get('/cinema/api',cinema)
   registerDrakor(app,{
-    request,key,cinema,
+    request,key,cinema,store,
     search:keyword=>load('search',{page:'1',perPage:'24',keyword,subjectType:'2'},results,21600000),
     home:()=>load('home',{},landing,3600000)
   })

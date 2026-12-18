@@ -10,8 +10,9 @@ function cards(rows){
 function titleOf(slug){
   return slug.replace(/-\d{4}$/,'').replaceAll('-',' ').replace(/\b\w/g,c=>c.toUpperCase())
 }
-export function registerDrakor(app,{request,key,cinema,search,home}){
+export function registerDrakor(app,{request,key,cinema,search,home,store}){
   const cache=new Map(),pending=new Map()
+  const periods=[['hari_ini','Populer hari ini'],['minggu_ini','Populer minggu ini'],['bulan_ini','Populer bulan ini']]
   async function api(path,body){
     const id=JSON.stringify([path,body])
     const prior=cache.get(id)
@@ -19,15 +20,48 @@ export function registerDrakor(app,{request,key,cinema,search,home}){
     if(pending.has(id))return pending.get(id)
     async function load(){
       if(!key?.trim())throw Error()
-      const res=await request('https://indocast.site/api/drakorid/'+path,{
-        headers:{'x-api-key':key.trim(),Accept:'application/json','Content-Type':'application/json'},
-        redirect:'error',signal:AbortSignal.timeout(9500),
-        ...(body?{method:'POST',body:JSON.stringify(body)}:{})})
-      if(!res.ok)throw Error(String(res.status))
-      const {data}=await res.json()
-      if(!data)throw Error()
+      const trends=path==='trending'
+      const saved=trends&&store?await store.findOne({_id:'drakorid:trending'}).catch(()=>null):null
+      if(saved?.fresh>Date.now())return saved.value
+      async function read(){
+        const res=await request('https://indocast.site/api/drakorid/'+path,{
+          headers:{'x-api-key':key.trim(),Accept:'application/json','Content-Type':'application/json'},
+          redirect:'error',signal:AbortSignal.timeout(9500),
+          ...(body?{method:'POST',body:JSON.stringify(body)}:{})})
+        if(!res.ok)throw Error(String(res.status))
+        const result=await res.json()
+        const data=result.data??(trends?result:null)
+        if(!data)throw Error()
+        return data
+      }
+      let data
+      if(trends){
+        let reason='empty'
+        for(let attempt=0;attempt<2;attempt++){
+          try{
+            const raw=await read()
+            const groups=raw.trending||raw
+            const values=Object.fromEntries(periods.map(([k])=>[k,list(groups[k]?.items||groups[k])]))
+            if(Object.values(values).some(rows=>cards(rows).length)){
+              data=values
+              if(store)await store.updateOne({_id:'drakorid:trending'},{$set:{
+                value:data,fresh:Date.now()+600000,expires:new Date(Date.now()+86400000)
+              }},{upsert:true}).catch(()=>{})
+              break
+            }
+            reason='empty'
+          }catch(err){
+            reason=err.message==='429'?'quota':'failed'
+            if(/^4/.test(err.message)||err.name==='TimeoutError')break
+          }
+        }
+        if(!data){
+          app.log.warn({reason},'DrakorID trending unavailable')
+          data=saved?.expires>Date.now()?{...saved.value,stale:true}:{reason}
+        }
+      }else data=await read()
       if(cache.size>=200)cache.delete(cache.keys().next().value)
-      cache.set(id,{data,until:Date.now()+(body?60000:600000)})
+      cache.set(id,{data,until:Date.now()+(body||data.reason||data.stale||data.items?.length===0?60000:600000)})
       return data
     }
     pending.set(id,load().finally(()=>pending.delete(id)))
@@ -45,7 +79,7 @@ export function registerDrakor(app,{request,key,cinema,search,home}){
           api('trending').catch(()=>null),home().catch(()=>null),
           api('ongoing?page=1').catch(()=>null),api('terbaru?page=1').catch(()=>null)
         ])
-        const sections=[['hari_ini','Populer hari ini'],['minggu_ini','Populer minggu ini'],['bulan_ini','Populer bulan ini']]
+        const sections=periods
           .map(([id,name])=>({id,name,items:cards(trends?.[id])})).filter(g=>g.items.length)
         const korean=list(films?.data?.sections).filter(g=>/k[- ]?drama|korea|drakor/i.test(g.name))
           .map(g=>({...g,name:g.name+' · Filmbox',items:g.items.map(x=>({...x,type:'Filmbox'}))}))
@@ -54,8 +88,8 @@ export function registerDrakor(app,{request,key,cinema,search,home}){
         sections.push(...korean)
         if(!sections.length)return fail(503,'Katalog Korea belum tersedia. Coba lagi nanti.')
         if(path==='all')return {data:[...new Map(sections.flatMap(g=>g.items).map(x=>[x.slug,x])).values()],pagination:{has_next:false}}
-        const featured=(korean[0]||sections[0]).items.slice(0,5)
-        return {data:{featured,sections,drakorEmpty:sections.length===korean.length}}
+        const featured=sections[0].items.slice(0,5)
+        return {stale:!!trends?.stale,data:{featured,sections,drakorReason:trends?.reason||(!trends?'failed':undefined),drakorEmpty:sections.length===korean.length}}
       }
       if(['search','ongoing','terbaru'].includes(path)){
         if(path==='search'&&!q.trim())return bad()

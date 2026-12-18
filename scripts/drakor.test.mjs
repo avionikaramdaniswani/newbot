@@ -54,6 +54,27 @@ test('MutionK home separates ongoing and latest from Filmbox even when DrakorID 
       assert.ok(requests.some(url=>url.endsWith('/'+id+'?page=1')))
       assert.deepEqual((await get(id)).map(x=>x.slug),populated?['dk_'+id]:[])
     }
-    assert.equal(requests.length,4)
+    assert.equal(requests.length,5)
   }
+})
+
+test('MutionK retries empty trending, restores the last valid snapshot after a restart',async t=>{
+  let saved,calls=0
+  const store={createIndex:async()=>{},findOne:async({_id})=>_id==='drakorid:trending'?saved:null,
+    updateOne:async({_id},update)=>{if(_id==='drakorid:trending')saved=update.$set}}
+  for(const offline of [false,true]){
+    const app=Fastify()
+    t.after(()=>app.close())
+    await registerCinema(app,{db:{collection:()=>store},key:'demo',request:async url=>{
+      if(!url.endsWith('/trending'))return Response.json({data:{items:[]}})
+      if(offline)return Response.json({},{status:503})
+      const rows=++calls===1?[]:[{id:'abc-2026',title:'ABC'}]
+      return Response.json({data:{hari_ini:rows}})
+    }})
+    const result=(await app.inject('/drakor/api?path=home')).json()
+    assert.equal(result.data.featured[0].title,'ABC')
+    assert.equal(result.stale,offline)
+    saved.fresh=0
+  }
+  assert.equal(calls,2)
 })

@@ -183,7 +183,8 @@ async function home(){
       return shelf(esc(g.name),g.items,link('explore',target))
     }).filter(Boolean)
     const browse=korean?chips(categories,'',cat=>link('explore',{cat})):''
-    const note=korean&&data.drakorEmpty?'<p class="rankNote">Daftar DrakorID belum tersedia. Menampilkan koleksi Korea dari Filmbox.</p>':''
+    const reason={quota:'Kuota DrakorID habis.',failed:'Trending DrakorID gagal dimuat.',empty:'DrakorID belum mengirim judul.'}
+    const note=korean&&data.drakorEmpty?'<p class="rankNote">'+(reason[data.drakorReason]||reason.failed)+' Coba muat ulang sebentar lagi.</p>':''
     const recent=arr(library.recent).filter(a=>!arr(library.progress).some(p=>p.id===a.resume&&p.done&&!p.at))
     return (picks.length?hero(picks):'')+browse+shortcuts()+note+
       shelf('Lanjut nonton',recent,link('library',{tab:'recent'}))+
