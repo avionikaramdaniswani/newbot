@@ -1,6 +1,6 @@
 import {bakeKael} from './kael.js?v=1'
 import {attack,idle} from './combat.js?v=3'
-import {stats,slots,rarity,price,cost,names,unlock} from './game.js?v=account6'
+import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=roster10'
 import './sky.js?v=5'
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -105,12 +105,48 @@ function inventory(id){
   if(!modal.open)modal.showModal()
 }
 
+const roles=['Tank','Fighter','Archer','Mage','Healer']
+const accents=['#89cdff','#ff9377','#badd86','#dca3ff','#83eed2']
+const traits=[
+  'Berdiri paling depan dan menerima serangan pertama selama masih hidup.',
+  'Menyerang musuh terdepan dengan tebasan pedang dari jarak dekat.',
+  'Membidik musuh terdepan dengan panah dari barisan belakang.',
+  'Melontarkan sihir dengan daya serang dasar tertinggi di tim.',
+  'Memulihkan rekan dengan persentase HP terendah. Jika tim sehat, Eira menyerang.'
+]
+function artwork(i){
+  return '<span class="heroArt" style="background-position:'+i%3*50+'% '+Math.floor(i/3)*100+'%"></span>'
+}
+function roster(){
+  if(!s)return notice('Memuat progres…')
+  view='char'
+  activeTab('char')
+  const p=stats(s)
+  $('heading').textContent='Hero · '+unlock.filter(n=>s.best>=n).length+'/5'
+  $('content').innerHTML='<div class="roster">'+names.map((name,i)=>{
+    const locked=s.best<unlock[i]
+    return '<button class="heroCard" data-member="'+i+'" style="--accent:'+accents[i]+'">'+artwork(i)+
+      (locked?'<span class="requirement">Tahap 1-'+unlock[i]+'</span>':'')+
+      '<span class="heroName">'+name+'<em>'+roles[i]+'</em></span></button>'
+  }).join('')+'<div class="partyStats"><strong>Tim · Lv. '+s.level+'</strong><span>ATK '+p.attack+'</span><span>DEF '+p.defense+'</span><span>EXP '+s.xp+'/100</span></div></div>'
+  if(!modal.open)modal.showModal()
+}
+let inspecting=0
+function updateVitals(){
+  const a=s.party[inspecting]
+  const locked=s.best<unlock[inspecting]
+  $('vitals').textContent=locked?'Terbuka di Chapter 1 · Tahap '+unlock[inspecting]:'HP '+a.hp+'/'+a.max+'   ·   Energi '+a.energy+'/100'
+}
 function inspect(i){
   view='hero'
+  inspecting=i
   activeTab('char')
-  const a=s.party[i],p=stats(s)
-  $('heading').textContent=names[i]+' · '+['Tank','Fighter','Archer','Mage','Healer'][i]
-  $('content').innerHTML='<img class="portrait" src="'+portraits[i]+'"><p>'+(s.best<unlock[i]?'Terbuka di tahap 1-'+unlock[i]:'HP '+a.hp+'/'+a.max+' · Energi '+a.energy+'/100')+'</p>ATK tim '+p.attack+' · DEF tim '+p.defense
+  const power=stats(s).attack*attackFactors[i]
+  $('heading').textContent=names[i]+' · '+roles[i]
+  $('content').innerHTML='<div class="heroSheet" style="--accent:'+accents[i]+'">'+artwork(i)+
+    '<strong id="vitals"></strong><p>'+traits[i]+'</p><div class="powers"><span>Dasar <b>'+Math.round(power)+'</b></span><span>Ultimate <b>'+Math.round(power*3)+'</b></span></div>'+
+    '<button data-roster="1">‹ Semua hero</button></div>'
+  updateVitals()
   if(!modal.open)modal.showModal()
 }
 function schedule(ms=50){
@@ -149,6 +185,8 @@ async function tick(){
         notice(s.wave?'Menara Abadi · Wave 1':'Kembali ke chapter')
       }else towerMessage('Mode belum berubah. Coba lagi.')
     }
+    if(view==='hero')updateVitals()
+    if(view==='char'&&event?.win)roster()
     if(view==='tower')refreshTower()
     if(view==='bag'&&(action!=='turn'||event?.win))inventory(selected)
   }catch(err){
@@ -215,16 +253,7 @@ function activeTab(id){
   })
 }
 $('fight').onclick=()=>{if(modal.open)modal.close();activeTab('fight')}
-$('char').onclick=()=>{
-  if(!s)return notice('Memuat progres…')
-  view='char'
-  const p=stats(s)
-  $('heading').textContent='Party · Lv. '+s.level
-  $('content').innerHTML='<p>ATK '+p.attack+' · DEF '+p.defense+' · EXP '+s.xp+'/100</p>'+names.map((name,i)=>
-    '<button class="member" data-member="'+i+'"><img src="'+portraits[i]+'">'+name+'<span>'+(s.best<unlock[i]?'Tahap 1-'+unlock[i]:['Tank','Fighter','Archer','Mage','Healer'][i])+'</span> ›</button>').join('')
-  modal.showModal()
-  activeTab('char')
-}
+$('char').onclick=roster
 $('tower').onclick=openTower
 $('tower').addEventListener('touchend',e=>{
   if(e.changedTouches.length!==1)return
@@ -243,6 +272,7 @@ $('close').onclick=()=>modal.close()
 modal.onclose=()=>{view='';activeTab('fight')}
 $('content').onclick=e=>{
   const d=e.target.closest('button')?.dataset
+  if(d?.roster)roster()
   if(d?.member!==undefined)inspect(+d.member)
   if(d?.id)inventory(+d.id)
   if(d?.act)send(d.act,selected)

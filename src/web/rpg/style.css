@@ -97,3 +97,25 @@ nav [aria-current]{color:#ffda83;background:linear-gradient(#e5a53a21,transparen
 body:has(#account:not([hidden])) :is(header,footer,#speed,#run){visibility:hidden}
 body:has(#account:not([hidden])) article{position:fixed;inset:0;margin:auto;max-width:510px}
 #profile{background-image:none}
+.roster{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.heroCard,.partyStats{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1;border-radius:10px;border:1px solid var(--accent,#695a48);padding:0;background:#131a2b}
+.heroArt{display:block;aspect-ratio:1;width:100%;background:#161b2a url(heroes.webp) 0 0/300% 200% no-repeat}
+.heroCard .heroArt{position:absolute;inset:0;z-index:-2;transition:transform .25s}
+.heroCard:active .heroArt{transform:scale(1.05)}
+.heroCard:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 46%,#080a15b0 74%,#080b16)}
+.heroName{position:absolute;bottom:7px;left:10px;text-align:left;font:bold 21px Georgia;color:#fff5df;text-shadow:0 2px 4px #000}
+.heroName em{display:block;font:600 11px system-ui;letter-spacing:1px;text-transform:uppercase;color:var(--accent)}
+.requirement{position:absolute;right:5px;top:5px;background:#101523dd;padding:3px 7px;border-radius:5px;font:600 10px system-ui;color:#ffe3a3}
+.partyStats{display:flex;flex-direction:column;justify-content:center;gap:4px;color:#ccd7ec;background:linear-gradient(#0f1628a8,#0b101eda),url(heroes.webp) 100% 100%/300% 200%}
+.partyStats strong{font:bold 17px Georgia;color:#ffda83;margin-bottom:5px}
+.heroSheet{margin-top:12px}
+.heroSheet .heroArt{width:min(100%,38dvh);margin:0 auto 12px;border:1px solid var(--accent);border-radius:12px}
+#vitals{color:var(--accent)}
+.heroSheet p{color:#d7dfec;font-size:14px;margin:8px auto}
+.powers{display:flex;justify-content:space-evenly;margin:14px 0;color:#aabbd3}
+.powers b{color:#ffe4ac;margin-left:5px}
+.heroSheet button{width:100%;padding:11px}
+@media(max-height:700px){.roster{max-width:48dvh;margin:12px auto 0}}
+.heroCard .heroArt{inset:-2%;width:104%}
+.heroSheet{overflow:hidden}
+.heroSheet .heroArt{clip-path:inset(2% round 10px)}

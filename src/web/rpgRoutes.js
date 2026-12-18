@@ -13,10 +13,10 @@ export async function registerRpg(app,db){
   await games.createIndex({'state.record':-1})
   await games.createIndex({nicknameKey:1},{unique:true,sparse:true})
   await games.createIndex({'profile.playerId':1},{unique:true,sparse:true})
-  for(const file of ['actors','items','party']){
+  for(const file of ['actors','items','party','heroes']){
     let cache
     app.get('/rpg/'+file+'.webp',async (_,reply)=>{
-      cache??=sharp(fileURLToPath(new URL('./rpg/'+file+'.png',import.meta.url))).resize(file==='party'?512:888)
+      cache??=sharp(fileURLToPath(new URL('./rpg/'+file+'.png',import.meta.url))).resize(file==='heroes'?1200:file==='party'?512:888)
         .webp({quality:90}).toBuffer().catch(error=>{cache=null;throw error})
       return reply.type('image/webp').header('Cache-Control','public, max-age=86400').send(await cache)
     })

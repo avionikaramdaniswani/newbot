@@ -3,6 +3,7 @@ export const rarity=['Biasa','Langka','Epik','Legenda']
 export const price=item=>10*(1+item.rank)+5*item.plus
 export const cost=item=>20*(1+item.plus)
 export const names=['Bram','Kael','Lyra','Nyx','Eira']
+export const attackFactors=[.8,1.25,1.1,1.3,.9]
 export const unlock=[1,1,5,15,30]
 export function stats(s){
   const power=s.gear.map(id=>s.bag.find(i=>i.id===id)?.power||0)
@@ -83,7 +84,7 @@ function turn(s,random){
   const target=all[to]
   const heal=from===4&&to<5
   const crit=hero&&!heal&&random()<.12
-  const damage=hero?Math.round(p.attack*[.8,1.25,1.1,1.3,.9][from]*(ult?3:1)*(crit?1.6:1)):Math.max(2,actor.atk-p.defense)
+  const damage=hero?Math.round(p.attack*attackFactors[from]*(ult?3:1)*(crit?1.6:1)):Math.max(2,actor.atk-p.defense)
   const amount=heal?Math.min(target.max-target.hp,damage):Math.min(target.hp,damage)
   target.hp+=heal?amount:-amount
   const event={from,to,amount,ult,crit,heal,remaining:target.hp}
