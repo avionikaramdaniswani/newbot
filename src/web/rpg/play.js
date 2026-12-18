@@ -1,4 +1,4 @@
-import {fresh,migrate,step,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=sky5'
+import {stats,slots,rarity,price,cost,names,unlock} from './game.js?v=account6'
 import './sky.js?v=5'
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -12,15 +12,11 @@ try{
   if(token){sessionStorage.rpgKey=token;history.replaceState(null,'','/rpg')}
 }catch{}
 let ready=false
-async function loadProgress(){
-  if(!token)return migrate(JSON.parse(localStorage.rpgGuest||'null')||fresh())
-  return request('enter')
-}
-async function request(action,id){
+async function request(action,id,details={}){
   const controller=new AbortController()
   const timeout=setTimeout(()=>controller.abort(),12000)
   try{
-    const res=await fetch('/rpg/action',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,id,version:s?.version}),signal:controller.signal})
+    const res=await fetch('/rpg/action',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,id,version:s?.version,...details}),signal:controller.signal})
     if(!res.ok)throw Error(res.status===401?'Buka ulang lewat .rpg':'Koneksi terputus')
     return await res.json()
   }finally{clearTimeout(timeout)}
@@ -63,7 +59,7 @@ function create(){
 }
 function render(){
   const n=s.wave||s.stage
-  $('level').textContent='Kael · Lv. '+s.level
+  $('level').textContent=profile.nickname+' · Lv. '+s.level
   $('xp').style.width=s.xp+'%'
   $('gold').textContent=s.gold
   $('run').textContent=s.wave?'Menara · Wave '+n:'Chapter '+Math.ceil(n/50)+'  ·  '+((n-1)%50+1)+'/50'
@@ -150,7 +146,7 @@ function inspect(i){
 }
 function schedule(ms=50){
   clearTimeout(timer)
-  if(ready&&s&&!document.hidden&&!busy)timer=setTimeout(tick,ms)
+  if(ready&&s&&!expired&&!document.hidden&&!busy)timer=setTimeout(tick,ms)
 }
 async function tick(){
   if(busy||document.hidden)return
@@ -163,16 +159,9 @@ async function tick(){
       if(view==='tower')modal.close()
       return
     }
-    let next,event
-    if(token){
-      next=await request(action,id)
-      event=next.event
-      delete next.event
-    }else{
-      next=JSON.parse(JSON.stringify(s))
-      if(action!=='load')event=step(next,action,id)
-      localStorage.rpgGuest=JSON.stringify(next)
-    }
+    const next=await request(action,id)
+    const event=next.event
+    delete next.event
     if(action==='turn'&&event){
       await animate(event)
       if(event.win!==undefined){
@@ -298,21 +287,76 @@ document.onvisibilitychange=()=>{
   schedule()
 }
 function begin(){
-  if(!ready||!s)return
+  if(!ready||expired)return
+  if(registering){editProfile();return}
+  if(!s)return
+  displayAvatar()
   render()
   clearTimeout(window.rpgTimer)
   $('retry').hidden=true
   schedule()
 }
+let profile,registering=false,expired=false,avatar=1
+function locked(){
+  expired=true
+  clearTimeout(timer)
+  clearTimeout(window.rpgTimer)
+  if(modal.open)modal.close()
+  $('account').hidden=false
+  $('fields').hidden=true
+  $('accountTitle').textContent='Masuk lewat WhatsApp'
+  $('accountInfo').textContent='Ketik .rpg di grup atau chat pribadi bot, lalu buka tombol Main Mution Chronicles.'
+}
+function displayAvatar(){
+  $('profile').style.backgroundImage='url('+portraits[profile.avatar]+')'
+}
+function editProfile(){
+  clearTimeout(window.rpgTimer)
+  $('retry').hidden=true
+  $('account').hidden=false
+  $('cancel').hidden=registering
+  $('accountTitle').textContent=registering?'Pilih identitasmu':'Profil pemain'
+  $('accountInfo').textContent=registering?'':('ID '+profile.playerId+' · Bergabung '+new Date(profile.joined).toLocaleDateString('id-ID'))
+  $('save').textContent=registering?'Start Adventure':'Simpan'
+  $('nickname').value=profile?.nickname||''
+  avatar=profile?.avatar??1
+  $('avatars').innerHTML=portraits.map((url,i)=>'<button type="button" aria-label="'+names[i]+'" aria-pressed="'+(i===avatar)+'"><img src="'+url+'"></button>').join('')
+  Array.from($('avatars').children).forEach((button,i)=>button.onclick=()=>{
+    $('avatars').children[avatar].setAttribute('aria-pressed','false')
+    avatar=i
+    button.setAttribute('aria-pressed','true')
+  })
+  $('hint').textContent='3–16 karakter · huruf, angka, atau _'
+}
+$('profile').onclick=()=>{if(profile&&ready)editProfile()}
+$('cancel').onclick=()=>$('account').hidden=true
+$('identity').onsubmit=async e=>{
+  e.preventDefault()
+  $('fields').disabled=true
+  try{
+    const data=await request(registering?'register':'profile',null,{nickname:$('nickname').value,avatar})
+    if(registering){
+      s=data
+      profile=data.profile
+      registering=false
+      begin()
+    }else{
+      profile=data
+      displayAvatar()
+      render()
+    }
+    $('account').hidden=true
+  }catch(err){$('hint').textContent=err.message}
+  finally{$('fields').disabled=false}
+}
 async function boot(){
-  s=await loadProgress()
-  if(!token&&!s.wave){
-    step(s,'tower')
-    localStorage.rpgGuest=JSON.stringify(s)
-  }
+  if(!token)return locked()
+  const data=await request('enter')
+  if(data.register)registering=true
+  else {s=data;profile=data.profile}
   begin()
 }
 boot().catch(err=>{clearTimeout(window.rpgTimer);window.rpgFail(err.message)})
-window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390,height:520,parent:'scene',transparent:true,pixelArt:true,
+if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390,height:520,parent:'scene',transparent:true,pixelArt:true,
  scene:{preload(){this.load.on('loaderror',()=>window.rpgFail('Sprite gagal dimuat'));this.load.image('actors','/rpg/actors.webp');this.load.image('party','/rpg/party.webp')},create,
  update(t){units.forEach(({sprite},i)=>{if(!scene.tweens.isTweening(sprite))sprite.y=2*Math.sin(t/240+i)})}}})).catch(()=>window.rpgFail('Mesin game gagal dimuat'))

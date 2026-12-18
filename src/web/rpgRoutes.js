@@ -1,4 +1,4 @@
-import {createHash,randomBytes} from 'node:crypto'
+import {createHash,randomBytes,randomInt} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {readFile} from 'node:fs/promises'
 import sharp from 'sharp'
@@ -11,6 +11,8 @@ export async function registerRpg(app,db){
   const games=db.collection('rpg_games')
   await sessions.createIndex({expires:1},{expireAfterSeconds:0})
   await games.createIndex({'state.record':-1})
+  await games.createIndex({nicknameKey:1},{unique:true,sparse:true})
+  await games.createIndex({'profile.playerId':1},{unique:true,sparse:true})
   for(const file of ['actors','items','party']){
     let cache
     app.get('/rpg/'+file+'.webp',async (_,reply)=>{
@@ -32,26 +34,48 @@ export async function registerRpg(app,db){
     const session=token && await sessions.findOne({_id:hash(token),expires:{$gt:new Date()}})
     if(!session)return reply.code(401).send({})
     const _id=session.player
-    const {action,version,id}=req.body||{}
+    const {action,version,id,nickname,avatar}=req.body||{}
+    let game=await games.findOne({_id})
+    if(!game&&action!=='register')return {register:true}
+    const editing=action==='profile'
+    if(!game?.profile||editing){
+      const legacy=game&&!game.profile&&!editing
+      if(!legacy&&(typeof nickname!=='string'||!/^[a-zA-Z0-9_]{3,16}$/.test(nickname)||
+        !Number.isInteger(avatar)||avatar<0||avatar>4))return reply.code(400).send({error:'Periksa nickname dan avatar.'})
+      for(let attempt=0;attempt<5;attempt++){
+        const playerId=game?.profile?.playerId??randomInt(10000000,100000000)
+        const profile={playerId,nickname:legacy?'Ksatria_'+playerId:nickname,avatar:legacy?1:avatar,
+          joined:game?.profile?.joined??new Date()}
+        const fields={profile,nicknameKey:profile.nickname.toLowerCase()}
+        try{
+          if(!game)await games.insertOne({_id,...fields,state:fresh()})
+          else await games.updateOne(legacy?{_id,profile:{$exists:false}}:{_id},{$set:fields})
+          break
+        }catch(err){
+          if(err.code!==11000)throw err
+          if(err.keyPattern?._id)break
+          if(!legacy&&err.keyPattern?.nicknameKey)return reply.code(409).send({error:'Nickname sudah dipakai.'})
+          if(attempt===4)throw err
+        }
+      }
+      game=await games.findOne({_id})
+    }
+    if(editing)return game.profile
     if(action==='board'){
-      const leaders=await games.find({'state.record':{$gt:0}},{projection:{'state.record':1}})
+      const leaders=await games.find({'state.record':{$gt:0}},{projection:{'state.record':1,'profile.nickname':1}})
         .sort({'state.record':-1}).limit(10).toArray()
-      return leaders.map(row=>({name:row._id===_id?'Kamu':'Ksatria '+hash(row._id).slice(0,6).toUpperCase(),wave:row.state.record}))
+      return leaders.map(row=>({name:(row.profile?.nickname??'Ksatria '+hash(row._id).slice(0,6).toUpperCase())+(row._id===_id?' (Kamu)':''),wave:row.state.record}))
     }
-    if(action==='load'||action==='enter'){
-      await games.updateOne({_id},{$setOnInsert:{state:fresh()}},{upsert:true})
-    }
-    const game=await games.findOne({_id})
-    if(!game)return reply.code(409).send({})
     const {state}=game
-    if(!state.party||action==='enter'){
+    const enter=action==='enter'||action==='register'
+    if(!state.party||enter){
       const legacy=!state.party
       const previous=state.version
       migrate(state)
-      if(action==='enter'&&!state.wave)step(state,'tower')
-      else if(!legacy)return state
+      if(enter&&!state.wave)step(state,'tower')
+      else if(!legacy)return {...state,profile:game.profile}
       await games.updateOne({_id,'state.version':previous},{$set:{state}})
-      return (await games.findOne({_id})).state
+      return {...(await games.findOne({_id})).state,profile:game.profile}
     }
     if(action==='load'||state.version!==version)return state
     const strike=action==='turn'

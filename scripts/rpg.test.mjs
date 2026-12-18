@@ -109,7 +109,8 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
       async insertOne(doc){row=doc},
       async findOne(q){return q._id===row?._id?structuredClone(row):null},
       async updateOne(q,change){
-        if(change.$setOnInsert)row??={_id:q._id,...change.$setOnInsert}
+        if(change.$set.nicknameKey==='taken')throw Object.assign(Error(),{code:11000,keyPattern:{nicknameKey:1}})
+        if(change.$set.profile)Object.assign(row,structuredClone(change.$set))
         else if(row.state.version===q['state.version'])Object.assign(row,structuredClone(change.$set))
         else return {modifiedCount:0}
         return {modifiedCount:1}
@@ -118,15 +119,25 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
   }}
   const issue=await registerRpg(app,db)
   const token=await issue('test@lid')
-  async function call(action,version){
-    const res=await app.inject({method:'POST',url:'/rpg/action',headers:{authorization:'Bearer '+token},payload:{action,version}})
-    assert.equal(res.statusCode,200)
+  async function call(action,version,fields={},code=200){
+    const res=await app.inject({method:'POST',url:'/rpg/action',headers:{authorization:'Bearer '+token},payload:{action,version,...fields}})
+    assert.equal(res.statusCode,code)
     return res.json()
   }
-  const first=await call('enter')
+  assert.equal((await app.inject({method:'POST',url:'/rpg/action',payload:{action:'enter'}})).statusCode,401)
+  assert.deepEqual(await call('enter'),{register:true})
+  await call('register',null,{nickname:'a!',avatar:2},400)
+  await call('register',null,{nickname:'Valid',avatar:5},400)
+  const first=await call('register',null,{nickname:'Player_1',avatar:3})
+  assert.equal(first.profile.nickname,'Player_1')
+  assert.equal(first.profile.avatar,3)
+  await call('profile',null,{nickname:'TaKen',avatar:0},409)
+  const updated=await call('profile',null,{nickname:'Player_2',avatar:0})
+  assert.equal(updated.playerId,first.profile.playerId)
   assert.equal(first.wave,1)
   const hit=await call('turn',first.version)
   const resumed=await call('enter')
+  assert.equal(resumed.profile.nickname,'Player_2')
   assert.equal(resumed.cursor,1)
   assert.deepEqual(resumed.mobs,hit.mobs)
   assert.equal(resumed.version,hit.version)
