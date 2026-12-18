@@ -1,106 +1,111 @@
-import {fresh,step,stats,enemies,slots,rarity,price,cost} from './game.js'
+import {fresh,migrate,step,stats,slots,rarity,price,cost,names,unlock} from './game.js'
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
 const token=location.hash.slice(1)||sessionStorage.rpgKey
 if(token){sessionStorage.rpgKey=token;history.replaceState(null,'','/rpg')}
-let s,busy=false,paused=false,selected,timer,scene,hero,monster,shadow,toast
+let s,selected,timer,scene,toast,speed=1,busy=false,view='',queue=[]
 const colors=['#dedacc','#66caff','#cd92ff','#ffbf45']
 const frames=[[30,60,373,350],[463,80,329,325],[901,13,320,399],[1318,95,456,315],
   [43,558,332,308],[422,523,437,290],[879,505,356,354],[1268,443,490,429]]
+const units=[],portraits=[]
+const chapters=['Ruang Batu Senja','Gerbang Kabut','Lorong Kristal','Kuil Bayangan','Benteng Bara','Menara Sunyi','Ruang Arwah','Istana Es','Takhta Malam','Jurang Abadi']
 function notice(msg){
   clearTimeout(toast)
   $('notice').textContent=msg
   $('notice').hidden=false
-  toast=setTimeout(()=>$('notice').hidden=true,3000)
+  toast=setTimeout(()=>$('notice').hidden=true,1800)
 }
 function create(){
   scene=this
   frames.forEach(([x,y,w,h],i)=>this.textures.get('actors').add('p'+i,0,x,y,w,h))
-  for(const x of [26,364]){
-    const light=this.add.circle(x,70,25,0xff9824,.16).setBlendMode('ADD')
-    this.tweens.add({targets:light,scale:1.4,alpha:.05,duration:320,yoyo:true,repeat:-1})
+  const sheet=this.textures.get('party')
+  const {width,height}=sheet.getSourceImage()
+  for(let i=0;i<4;i++)sheet.add('h'+i,0,i%2*width/2,Math.floor(i/2)*height/2,width/2,height/2)
+  for(let i=0;i<8;i++){
+    const key=i===1||i>=5?'actors':'party'
+    const frame=['h0','p0','h1','h2','h3'][i]||'p4'
+    if(i<5)portraits.push(this.textures.getBase64(key,frame))
+    const sprite=this.add.sprite(0,0,key,frame).setOrigin(.5,1)
+    const bar=this.add.rectangle(-21,4,42,4,0x080911).setOrigin(0)
+    const fill=this.add.rectangle(-21,4,42,3,i<5?0x60ed97:0xf76356).setOrigin(0)
+    const node=this.add.container(0,0,[this.add.ellipse(0,0,49,11,0x000000,.5),sprite,bar,fill]).setVisible(false)
+    units.push({node,sprite,fill})
   }
   for(let i=0;i<32;i++){
-    const dot=this.add.circle(Math.random()*390,120+Math.random()*240,1,i%2?0xffda71:0x81ffdf)
+    const dot=this.add.circle(Math.random()*390,120+Math.random()*400,1,i%2?0xffda71:0x81ffdf)
     this.tweens.add({targets:dot,y:'-=95',alpha:0,duration:1400+Math.random()*2800,repeat:-1})
   }
-  this.add.ellipse(90,278,85,17,0x000000,.55)
-  shadow=this.add.ellipse(291,278,79,16,0x000000,.55)
-  hero=this.add.sprite(90,278,'actors','p0').setOrigin(.5,1).setScale(.32)
-  monster=this.add.sprite(291,278,'actors','p4').setOrigin(.5,1)
-  this.tweens.add({targets:hero,y:275,duration:650,yoyo:true,repeat:-1})
-  act('load')
+  tick()
 }
-function popup(x,y,text,color){
-  const label=scene.add.text(x,y,text,{font:'bold 23px Arial',color,stroke:'#0a0f18',strokeThickness:4}).setOrigin(.5)
-  scene.tweens.add({targets:label,y:y-40,alpha:0,delay:250,duration:660,onComplete:()=>label.destroy()})
-}
-function animate(before,skill){
-  const after=s
-  const wait=(ms,fn)=>scene.time.delayedCall(ms,fn)
-  hero.setFrame('p1')
-  scene.tweens.add({targets:hero,x:161,duration:180})
-  wait(180,()=>hero.setFrame('p2'))
-  wait(320,()=>{
-    hero.setFrame('p3').setX(200)
-    if(skill)scene.cameras.main.flash(145,90,211,255)
-    monster.setTintFill(0xffffff)
-    scene.tweens.add({targets:monster,x:305,duration:80,yoyo:true})
-    popup(283,148,'−'+(before.foe-after.foe),skill?'#71faff':'#ffe799')
-  })
-  wait(435,()=>{
-    monster.clearTint()
-    if(!after.foe && s===after)showMonster()
-    scene.tweens.add({targets:hero,x:90,duration:170,onComplete:()=>hero.setFrame('p0')})
-  })
-  if(after.foe)wait(620,()=>{
-    scene.tweens.add({targets:monster,x:180,duration:130,yoyo:true})
-    wait(130,()=>{
-      hero.setTint(0xff6251)
-      popup(90,166,'−'+(before.hp-after.hp),'#ff8680')
-      wait(120,()=>hero.clearTint())
-    })
-  })
-}
-function showMonster(){
-  const i=s.floor
-  const alive=!['loot','chest'].includes(s.phase)
-  shadow.visible=monster.visible=alive
-  monster.setFrame('p'+[4,5,6,6,7][i]).setScale([.25,.28,.3,.34,.34][i])
-  if(i===3)monster.setTint(0xafa2ff)
-  else monster.clearTint()
-  $('enemy').hidden=!alive
-  $('chest').hidden=s.phase!=='chest'
-}
-function render(delay=false){
-  const p=stats(s),fight=s.phase==='fight'
+function render(){
+  const n=s.wave||s.stage
   $('level').textContent='Kael · Lv. '+s.level
   $('xp').style.width=s.xp+'%'
   $('gold').textContent=s.gold
-  $('run').textContent='PUTARAN '+s.run+'   •   TAHAP '+(s.floor+1)+'/5'
-  $('path').innerHTML=enemies.map((_,i)=>'<i class="'+(i===s.floor?'now':i<s.floor?'done':'')+'"></i>').join('')
-  $('health').textContent='HP '+s.hp+' / '+p.max
-  $('hp').style.width=100*s.hp/p.max+'%'
-  $('stats').textContent='ATK '+p.attack+'   /   DEF '+p.defense
-  $('name').textContent=enemies[s.floor]
-  const hp=s.phase==='ready'?p.enemy:s.foe
-  $('life').textContent=hp+' / '+p.enemy
-  $('foe').style.width=100*hp/p.enemy+'%'
-  $('go').disabled=false
-  $('go').textContent={ready:'Mulai pertarungan',fight:paused?'Lanjutkan':'Jeda  ·  Serangan otomatis',dead:'Kalah  ·  Coba lagi',chest:'Buka peti  ·  +'+25*(1+s.floor)+' emas',loot:s.floor===4?'Mulai putaran berikutnya':'Tahap berikutnya'}[s.phase]
-  $('cd').textContent=s.cd?'Tunggu '+s.cd+' giliran':'Tebasan ×3'
-  $('skill').disabled=!fight||paused||!!s.cd
-  $('count').textContent='Ramuan ×'+s.potions
-  $('heal').disabled=!fight||paused||!s.potions||s.hp===p.max
-  if(!delay)showMonster()
+  $('run').textContent=s.wave?'MENARA  ·  REKOR '+s.record:'CHAPTER '+Math.ceil(n/50)+'  ·  '+((n-1)%50+1)+'/50'
+  $('title').textContent=s.wave?'Wave '+n:chapters[Math.floor((n-1)/50)]
+  $('path').innerHTML=Array.from({length:10},(_,i)=>'<i class="'+(i===(n-1)%10?'now':i<(n-1)%10?'done':'')+'"></i>').join('')
+  $('tower').textContent=s.wave?'Menara · '+s.wave:'Menara ∞'
+  $('bag').textContent='Tas · '+s.bag.length+'/32'
+  const all=[...s.party,...s.mobs]
+  units.forEach(({node,sprite,fill},i)=>{
+    const a=all[i]
+    node.setVisible(!!a?.hp)
+    if(!a)return
+    const boss=a.art===7
+    const [x,y]=[[135,270],[140,363],[47,222],[47,318],[49,411]][i]||
+      (boss?[300,345]:s.mobs.length===2?[[294,268],[318,365]][i-5]:[[314,225],[265,320],[324,410]][i-5])
+    node.setPosition(x,y).setDepth(y)
+    if(i>=5)sprite.setFrame('p'+a.art)
+    sprite.setScale((boss?150:i<5?81:a.art===6?78:63)/sprite.height)
+    fill.scaleX=a.hp/a.max
+  })
+  $('cards').innerHTML=s.party.map((a,i)=>'<button data-hero="'+i+'" class="'+(!a.hp?'faint':a.energy===100?'charged':'')+'"><img src="'+portraits[i]+'">'+(s.best<unlock[i]?'1-'+unlock[i]:names[i])+'<div class="bar"><i style="width:'+100*a.hp/a.max+'%"></i></div><div class="bar"><i class="energy" style="width:'+a.energy+'%"></i></div></button>').join('')
+}
+const wait=ms=>new Promise(done=>scene.time.delayedCall(ms/speed,done))
+async function animate(e){
+  const {node,sprite}=units[e.from],target=units[e.to]
+  const duration=e.ult?1200:e.heal?700:600
+  const x=node.x,y=node.y
+  node.setDepth(600)
+  const ranged=e.from>=2&&e.from<=4
+  const tween=(targets,props,ms)=>scene.tweens.add({targets,...props,duration:ms/speed})
+  const tint=e.heal?0x65ffab:e.ult?0xffc858:0xb477ff
+  if(ranged){
+    const shot=e.from===2?scene.add.rectangle(x,y-43,36,4,0xffdd94):scene.add.circle(x,y-43,e.ult?15:8,tint)
+    shot.setDepth(650).setRotation(Math.atan2(target.node.y-y,target.node.x-x))
+    tween(shot,{x:target.node.x,y:target.node.y-34},duration*.42)
+    tween(sprite,{y:-13},duration*.2)
+    await wait(duration*.42)
+    shot.destroy()
+    tween(sprite,{y:0},duration*.2)
+  }else{
+    if(e.from===1)sprite.setFrame('p1')
+    tween(node,{x:target.node.x+(e.from<5?-56:56),y:target.node.y},duration*.32)
+    await wait(duration*.32)
+    if(e.from===1)sprite.setFrame('p3')
+    await wait(duration*.1)
+  }
+  target.sprite.setTintFill(e.heal?0x75ffc1:0xffffff)
+  if(e.ult)scene.cameras.main.shake(120,.005)
+  const label=scene.add.text(target.node.x,target.node.y-76,(e.heal?'+':'−')+e.amount+(e.crit?'!':''),{font:'bold 22px Arial',color:e.heal?'#76ff98':e.from>=5?'#ff8989':'#ffe080',stroke:'#101620',strokeThickness:4}).setOrigin(.5).setDepth(700)
+  tween(label,{y:label.y-38,alpha:0},duration*.58)
+  await wait(duration*.14)
+  target.sprite.clearTint()
+  if(!e.remaining)target.node.setVisible(false)
+  if(e.from===1)sprite.setFrame('p0')
+  tween(node,{x,y},duration*.32)
+  await wait(duration*.44)
+  label.destroy()
 }
 function inventory(id){
+  view='bag'
   const a=s.bag.find(i=>i.id===id)||s.bag.at(-1)
   selected=a.id
   const equipped=s.gear.includes(a.id)
   const diff=a.power-(s.bag.find(i=>i.id===s.gear[a.type])?.power||0)
   const icon=i=>'<span class="icon i'+i.type+'"></span>'
-  $('heading').textContent=(s.phase==='loot'?'Hasil peti':'Tas '+s.bag.length+'/32')+' · '+s.gold+' emas'
+  $('heading').textContent=('Tas '+s.bag.length+'/32')+' · '+s.gold+' emas'
   $('content').style.setProperty('--tier',colors[a.rank])
   $('content').innerHTML='<div class="grid">'+s.bag.slice().reverse().map(i=>
     '<button data-id="'+i.id+'" class="'+(i===a?'chosen':'')+'" style="--tier:'+colors[i.rank]+'">'+icon(i)+(s.gear.includes(i.id)?'Dipakai':'+'+i.plus)+'</button>').join('')+
@@ -108,78 +113,104 @@ function inventory(id){
     (equipped?' · Dipakai':' · Selisih '+(diff>0?'+':'')+diff)+'</p><div class="row">'+
     (equipped?'':'<button data-act="equip">Pakai</button><button data-act="sell">Jual +'+price(a)+'</button>')+
     '<button data-act="upgrade" '+(a.plus>=10||s.gold<cost(a)?'disabled':'')+'>'+(a.plus>=10?'Maksimal':'Tempa +2 · '+cost(a)+' emas')+'</button></div>'
+  $('content').insertAdjacentHTML('beforeend','<p><label>Jual otomatis <select id="filter">'+['Saat tas penuh','Biasa','≤ Langka','≤ Epik'].map((name,i)=>'<option value="'+(i-1)+'">'+name+'</option>').join('')+'</select></label></p><small>Saat penuh, semua drop baru dijual.</small>')
+  $('filter').value=s.sellRank??-1
+  $('filter').onchange=e=>send('filter',Number(e.target.value))
   if(!modal.open)modal.showModal()
 }
-function schedule(){
-  clearTimeout(timer)
-  if(s.phase==='fight'&&!paused&&!modal.open&&!document.hidden)timer=setTimeout(()=>act('hit'),1380)
+
+function inspect(i){
+  view='hero'
+  const a=s.party[i],p=stats(s)
+  $('heading').textContent=names[i]+' · '+['Tank','Fighter','Archer','Mage','Healer'][i]
+  $('content').innerHTML='<img class="portrait" src="'+portraits[i]+'"><p>'+(s.best<unlock[i]?'Terbuka di tahap 1-'+unlock[i]:'HP '+a.hp+'/'+a.max+' · Energi '+a.energy+'/100')+'</p>ATK tim '+p.attack+' · DEF tim '+p.defense
+  modal.showModal()
 }
-let pending
-async function act(action,id){
-  if(busy){
-    if(['heal','skill','open','start'].includes(action))pending=action
-    return
-  }
-  if(action==='open'&&s.bag.length>=32){notice('Tas penuh. Jual satu barang dulu.');return}
-  busy=true
+function schedule(ms=50){
   clearTimeout(timer)
-  const before=s
+  if(!document.hidden&&!busy)timer=setTimeout(tick,ms)
+}
+async function tick(){
+  if(busy||document.hidden)return
+  busy=true
+  const [action,id]=queue.shift()||[s?'turn':'load']
+  let delay=45
   try{
+    let next,event
     if(token){
       const res=await fetch('/rpg/action',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,id,version:s?.version}),signal:AbortSignal.timeout(10000)})
       if(!res.ok)throw Error(res.status===401?'Buka lagi lewat .rpg':'Koneksi terputus')
-      s=await res.json()
+      next=await res.json()
+      event=next.event
+      delete next.event
     }else{
-      const next=JSON.parse(localStorage.rpgGuest||'null')||fresh()
-      if(action!=='load')step(next,action,id)
+      next=migrate(JSON.parse(localStorage.rpgGuest||'null')||fresh())
+      if(action!=='load')event=step(next,action,id)
       localStorage.rpgGuest=JSON.stringify(next)
-      s=next
     }
-    const strike=['skill','hit'].includes(action)&&s.version===before.version+1&&s.foe<before.foe
-    render(strike)
-    if(strike){
-      animate(before,action==='skill')
-      await new Promise(resolve=>scene.time.delayedCall(910,resolve))
-      showMonster()
+    if(action==='turn'&&event){
+      await animate(event)
+      if(event.win!==undefined){
+        const item=event.item
+        notice(event.win?(event.gold?'+'+event.gold+' emas':'Wave selesai')+(item?' · '+slots[item.type]+' '+rarity[item.rank]+(item.sold?' terjual':''):''):s.wave?'Menara selesai · Wave '+s.wave:'Kalah · Kembali berlatih')
+        delay=550
+      }
     }
-    if(action==='heal')popup(88,170,'+'+(s.hp-before.hp),'#8eff90')
-    if(action==='open'||modal.open)inventory(action==='open'?s.serial:selected)
-    schedule()
-  }catch(e){
-    pending=null
-    paused=true
-    if(s)render()
-    else {$('go').disabled=false;$('go').textContent='Muat ulang'}
-    notice(e.message)
-  }finally{
-    busy=false
-    const queued=pending
-    pending=null
-    if(queued&&!paused&&!modal.open)act(queued)
-  }
+    s=next
+    render()
+    if(view==='bag'&&(action!=='turn'||event?.win))inventory(selected)
+  }catch(err){notice(err.message);delay=3500}
+  finally{busy=false;schedule(queue.length?10:delay)}
 }
-$('go').onclick=()=>{
-  if(!s)return location.reload()
-  if(s.phase==='fight'){paused=!paused;render();schedule();return}
-  paused=false
-  act({ready:'start',dead:'start',chest:'open',loot:'next'}[s.phase])
+function send(action,id){
+  if(!s||queue.length)return
+  queue.push([action,id])
+  schedule(1)
 }
-$('chest').onclick=()=>$('go').click()
-$('bag').onclick=()=>{if(s){clearTimeout(timer);inventory(selected)}}
+$('tower').onclick=async()=>{
+  if(!s)return
+  view='tower'
+  const leaving=!!s.wave
+  $('heading').textContent='Menara Abadi'
+  $('content').innerHTML='<p>Rekor pribadi · '+s.record+' wave</p><button class="primary" id="switch">'+(leaving?'Akhiri percobaan':'Masuk Menara')+'</button><h3>Top 10 Global</h3><div id="board"></div>'
+  $('switch').onclick=()=>{modal.close();if(leaving===!!s.wave)send('tower')}
+  modal.showModal()
+  const board=$('board')
+  if(!token){board.textContent='Buka lewat .rpg untuk ikut peringkat.';return}
+  board.textContent='Memuat…'
+  try{
+    const res=await fetch('/rpg/action',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'board'})})
+    if(!res.ok)throw Error()
+    const list=await res.json()
+    board.textContent=list.length?'':'Belum ada rekor.'
+    list.forEach(({name,wave},i)=>{
+      const row=document.createElement('p')
+      row.textContent=(i+1)+'. '+name+' · '+wave+' wave'
+      board.append(row)
+    })
+  }catch{board.textContent='Peringkat belum tersedia.'}
+}
+$('speed').onclick=()=>{speed=speed%3+1;$('speed').textContent=speed+'×'}
+$('cards').onclick=e=>{
+  const i=e.target.closest('button')?.dataset.hero
+  if(i!==undefined)inspect(+i)
+}
+$('bag').onclick=()=>{if(s)inventory(selected)}
 $('close').onclick=()=>modal.close()
-modal.onclose=schedule
+modal.onclose=()=>{view=''}
 $('content').onclick=e=>{
   const d=e.target.closest('button')?.dataset
   if(d?.id)inventory(+d.id)
-  if(d?.act)act(d.act,selected)
+  if(d?.act)send(d.act,selected)
 }
-$('heal').onclick=()=>act('heal')
-$('skill').onclick=()=>act('skill')
 $('full').onclick=async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen()
   else await document.documentElement.requestFullscreen()}catch{notice('Layar penuh tidak didukung WebView ini')}
 }
-document.onvisibilitychange=()=>{if(s)schedule()}
-new Phaser.Game({type:Phaser.CANVAS,width:390,height:390,parent:'scene',transparent:true,pixelArt:true,
- scene:{preload(){this.load.image('actors','/rpg/actors.png')},create,
- update(t){if(monster)monster.y=s?.floor===1?242+8*Math.sin(t/230):278+2*Math.sin(t/230)}}})
+
+document.onvisibilitychange=()=>{
+  schedule()
+}
+new Phaser.Game({type:Phaser.CANVAS,width:390,height:520,parent:'scene',transparent:true,pixelArt:true,
+ scene:{preload(){this.load.image('actors','/rpg/actors.png');this.load.image('party','/rpg/party.png')},create,
+ update(t){units.forEach(({sprite},i)=>{if(!scene.tweens.isTweening(sprite))sprite.y=2*Math.sin(t/240+i)})}}})

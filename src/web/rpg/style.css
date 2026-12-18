@@ -48,3 +48,19 @@ dialog::backdrop{background:#030813bd}
 #notice{position:fixed;bottom:26%;background:#070e19;padding:12px;width:max-content;max-width:85%;z-index:3;border:1px solid #b68e54;border-radius:8px}
 @media(max-height:730px){section{padding:5px}h1{font-size:20px}header,footer{padding:7px 14px}.controls{margin:7px 0}.controls button{flex-direction:row}.controls .icon{width:26px}.primary{height:42px}}
 [hidden]{display:none!important}
+#cards{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+#cards button{min-width:0;display:block;padding:4px;font-size:12px;background:linear-gradient(#283b50,#101725);border-color:#b59964}
+#cards img{display:block;width:100%;aspect-ratio:1;object-fit:contain;image-rendering:pixelated}
+#cards .bar{height:6px;margin-top:3px;border:0}
+#cards .energy{background:#44b5ff}
+#cards .faint{opacity:.5;filter:grayscale(1)}
+#cards .charged{box-shadow:0 0 9px #40cfff;border-color:#70ecff}
+#speed{position:absolute;right:12px;top:12px;width:44px}
+nav{display:flex;gap:8px;margin-top:10px}
+nav button{flex:1}
+footer{padding:10px 12px}
+#notice{position:absolute;bottom:6%;pointer-events:none}
+#content{line-height:1.6}
+#content .portrait{width:110px}
+#content h2{font-size:20px}
+@media(max-height:680px){#cards img{height:38px}footer{padding:6px}nav{margin-top:5px}}
