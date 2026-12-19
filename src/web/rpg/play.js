@@ -1,4 +1,4 @@
-import {showFigure,animateFigure} from './figures.js?v=chibi1'
+import {showFigure,animateFigure} from './figures.js?v=chibiHD2'
 import {heroes,tiers} from './heroes.js?v=chibi1'
 import {attack,idle} from './combat.js?v=ur3'
 import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=ur3'

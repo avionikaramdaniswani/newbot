@@ -9,7 +9,6 @@ const speeds={Tank:3150,Fighter:2200,Archer:2460,Mage:2900,Healer:3200,Assassin:
 let manifest
 async function showChibi(host,hero){
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=256
   canvas.className='idleCanvas'
   canvas.style.cssText='width:auto!important;height:90%!important;bottom:5%;image-rendering:auto;pointer-events:auto;cursor:pointer'
   canvas.setAttribute('role','button')
@@ -17,6 +16,22 @@ async function showChibi(host,hero){
   canvas.tabIndex=0
   host.replaceChildren(canvas)
   const ctx=canvas.getContext('2d')
+  // Scale directly from the source frame to physical pixels, including after rotation.
+  function sizePreview(){
+    const cssSize=Math.max(1,Math.round(host.clientHeight*.9))
+    const pixels=Math.min(1024,Math.round(cssSize*(window.devicePixelRatio||1)))
+    canvas.style.setProperty('width',cssSize+'px','important')
+    canvas.style.setProperty('height',cssSize+'px','important')
+    canvas.style.left=Math.round((host.clientWidth-cssSize)/2)+'px'
+    canvas.style.bottom=Math.round((host.clientHeight-cssSize)/2)+'px'
+    canvas.style.transform='none'
+    if(canvas.width!==pixels||canvas.height!==pixels){
+      canvas.width=canvas.height=pixels
+      ctx.imageSmoothingEnabled=true
+      ctx.imageSmoothingQuality='high'
+      frame=-1
+    }
+  }
   const actions=['attack_1','attack_2','attack_3','ultimate','run','hit','death','victory']
   let turn=0,busy=true,animations,idle
   async function load(action){
@@ -48,7 +63,15 @@ async function showChibi(host,hero){
     frame=-1
     draw(start)
   }
+  let previousHeight,previousWidth,previousScale
   function draw(now){
+    if(!canvas.isConnected)return
+    if(previousHeight!==host.clientHeight||previousWidth!==host.clientWidth||previousScale!==window.devicePixelRatio){
+      previousHeight=host.clientHeight
+      previousWidth=host.clientWidth
+      previousScale=window.devicePixelRatio
+      sizePreview()
+    }
     const n=Math.floor(Math.max(0,now-start)*clip.fps/1000)
     if(clip!==idle&&n>=clip.frames){
       busy=false
@@ -58,8 +81,8 @@ async function showChibi(host,hero){
     if(frame===i)return
     frame=i
     const {img,columns,frameWidth:w,frameHeight:h}=clip
-    ctx.clearRect(0,0,256,256)
-    ctx.drawImage(img,i%columns*w,Math.floor(i/columns)*h,w,h,0,0,256,256)
+    ctx.clearRect(0,0,canvas.width,canvas.height)
+    ctx.drawImage(img,i%columns*w,Math.floor(i/columns)*h,w,h,0,0,canvas.width,canvas.height)
   }
   current={draw}
   play(idle)
