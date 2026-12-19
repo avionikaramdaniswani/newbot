@@ -1,6 +1,6 @@
 import {heroes} from './heroes.js?v=ur3'
 
-let backdrop,current
+let current
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const colors={Api:'#ffad59',Air:'#86deff',Cahaya:'#ffdf92',Es:'#cafaff',Petir:'#c5b5ff',
   Kegelapan:'#ca99ff',Bumi:'#efbd73',Angin:'#bcffb1',Divine:'#ffbfe5',Void:'#a68aff'}
@@ -8,8 +8,7 @@ const speeds={Tank:3150,Fighter:2200,Archer:2460,Mage:2900,Healer:3200,Assassin:
 
 export function showFigure(host,index,name,portraits){
   current=null
-  backdrop??=document.getElementById('sky').toDataURL()
-  host.style.backgroundImage='url('+backdrop+')'
+  host.style.backgroundImage='url(/rpg/lantern-forest.png)'
   const {pack}=heroes[index]
   if(pack){
     const figure=document.createElement('div')

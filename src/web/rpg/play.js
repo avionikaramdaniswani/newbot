@@ -1,8 +1,8 @@
-import {showFigure,animateFigure} from './figures.js?v=ur3'
+import {showFigure,animateFigure} from './figures.js?v=forest1'
 import {heroes,tiers} from './heroes.js?v=ur3'
 import {attack,idle} from './combat.js?v=ur3'
 import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=ur3'
-import './sky.js?v=14'
+
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
 if(typeof modal.showModal!=='function'){
@@ -77,8 +77,8 @@ function render(){
     node.setVisible(!!a?.hp)
     if(!a)return
     const boss=a.art===7
-    const [x,y]=[[135,270],[140,363],[47,222],[47,318],[49,411]][i]||
-      (boss?[300,345]:s.mobs.length===2?[[294,268],[318,365]][i-5]:[[314,225],[265,320],[324,410]][i-5])
+    const [x,y]=[[135,338],[140,420],[47,303],[47,380],[49,457]][i]||
+      (boss?[300,386]:s.mobs.length===2?[[294,337],[318,420]][i-5]:[[314,303],[265,380],[324,457]][i-5])
     node.setPosition(x,y).setDepth(y)
     if(i>=5)sprite.setFrame('p'+a.art)
     sprite.setScale((boss?150:units[i].pack?113:i<5?81:a.art===6?78:63)/sprite.height)
