@@ -333,16 +333,16 @@ header{gap:7px;padding:8px 11px}
 #hallNote:not(:empty){position:sticky;bottom:0;padding:10px;background:#192639;text-align:center;color:#ffdf96}
 @media(prefers-reduced-motion:reduce){.havenMap i{animation:none;transform:translate(-50%,-50%)}}
 
-.traveller{position:absolute;top:39%;left:38%;width:5%;pointer-events:none;animation:walkLane 16s linear infinite}
-.traveller+.traveller{top:59%;left:40%;animation-delay:-9s;width:6%}
+.traveller{position:absolute;top:39%;left:43%;width:5%;pointer-events:none;animation:walkLane 16s linear infinite}
+.traveller+.traveller{top:59%;left:42%;animation-delay:-9s;width:6%}
 .traveller .boots{transform-origin:8px 16px;animation:walkStep .48s steps(1) infinite}
 @keyframes walkStep{50%{transform:scaleX(-1)}}
 @keyframes walkLane{
   0%,100%{transform:translate(0,0)}
-  25%{transform:translate(200%,-38%)}
-  49.99%{transform:translate(370%,0)}
-  50%{transform:translate(370%,0) scaleX(-1)}
-  75%{transform:translate(200%,-38%) scaleX(-1)}
+  25%{transform:translate(95%,-25%)}
+  49.99%{transform:translate(185%,0)}
+  50%{transform:translate(185%,0) scaleX(-1)}
+  75%{transform:translate(95%,-25%) scaleX(-1)}
   99.99%{transform:translate(0,0) scaleX(-1)}
 }
 @media(prefers-reduced-motion:reduce){.traveller,.traveller .boots{animation:none}}
@@ -364,7 +364,7 @@ header{gap:7px;padding:8px 11px}
 #summonRoom{width:min(100%,510px);height:100dvh;max-height:100dvh;max-width:100%;padding:0;border:0;border-radius:0;background:#05091d;overflow:hidden;color:#fff6dd;line-height:1.25}
 #summonRoom::backdrop{background:#040817}
 #starStage{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:stretch;height:100%;padding:calc(10px + env(safe-area-inset-top)) 15px calc(12px + env(safe-area-inset-bottom));background:none;overflow:hidden;text-shadow:0 2px 6px #020820}
-#starStage:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 44%,#04072455 64%,#080e22 89%),url(/rpg/hd/Detail/stars.webp) center/100% 100%;z-index:-2}
+#starStage:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 50%,#101f3015 66%,#0b1829e6 90%),url(/rpg/hd/Detail/summon-forest.webp) center/100% 100%;z-index:-2}
 .starBar,.starTabs,.starActions{display:flex;align-items:center;gap:9px}
 .starBar button,.starTabs button{background:#050c22bb;box-shadow:none;border-color:#e2c68a70;border-radius:20px;min-height:36px}
 .starBar [data-back]{padding:6px 10px}
@@ -380,7 +380,7 @@ header{gap:7px;padding:8px 11px}
 #starFigure:before,#starFigure:after,#prize:after,#prize:before{display:none}
 #starFigure canvas,#prize canvas{filter:drop-shadow(0 0 10px var(--glow,#abcbff))}
 .starField i,.ritual i{position:absolute;bottom:8%;width:4px;height:4px;transform:rotate(45deg);background:white;box-shadow:0 0 8px 2px var(--glow);animation:starFloat 3.6s linear infinite;pointer-events:none;z-index:2}
-.starFoot{background:linear-gradient(transparent,#060c24ee 40%);margin:0 -15px;padding:0 16px}
+.starFoot{background:linear-gradient(transparent,#0c1929c9 65%);margin:0 -15px;padding:0 16px}
 #starHero{font:700 clamp(24px,4dvh,34px) Georgia;text-shadow:0 2px 5px #050619,0 0 14px #050619}
 #starHero b{color:var(--glow);font:italic 700 20px Georgia}
 #starHero small{display:block;color:white;margin:3px 0;font:600 12px system-ui;letter-spacing:1px}

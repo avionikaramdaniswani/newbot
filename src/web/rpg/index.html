@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mution Chronicles</title>
-<link rel="stylesheet" href="/rpg/style.css?v=star1">
+<link rel="stylesheet" href="/rpg/style.css?v=forest1">
 <main>
 <header><button class="face" id="profile" aria-label="Profil"></button><button class="info" id="accountLevel"><b id="level"></b><span id="accountCP"></span><span class="bar"><i id="xp"></i></span></button><div class="money"><span class="icon i7"></span><b id="gold"></b></div><button id="gems" aria-label="Gems dan summon"><svg viewBox="0 0 20 18" shape-rendering="crispEdges"><path fill="#63caff" d="M1 6 5 1H15L19 6 10 17Z"/><path fill="#e6ffff" d="M1 6 5 1H10L6 6Z"/><path fill="#5171ec" d="M1 6H6L10 17ZM14 6H19L10 17Z"/><path fill="#acfaff" d="M6 6H14L10 17Z"/></svg><b id="gemCount">0</b></button></header>
 <article><img id="sky" src="/rpg/lantern-forest.png" alt="" fetchpriority="high"><button hidden id="retry">Coba lagi</button><div id="buffs"></div><div id="scene"></div><button id="run">Memuat…</button><button id="resonance" aria-label="Elemental Resonance" aria-haspopup="dialog" hidden></button><button id="speed">1×</button><div id="ultimate" hidden></div><div id="notice" hidden></div></article>
@@ -44,6 +44,6 @@ window.rpgEngine=new Promise((resolve,reject)=>{
   script.onerror=()=>reject(Error('Mesin game gagal dimuat'))
   document.head.append(script)
 })
-import('/rpg/play.js?v=star1').catch(()=>rpgFail('Game gagal dimuat'))
+import('/rpg/play.js?v=forest1').catch(()=>rpgFail('Game gagal dimuat'))
 </script>
 </html>

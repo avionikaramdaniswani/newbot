@@ -7,23 +7,23 @@ const places=[
   ['forge','Forge',23,52,43,24],
   ['merchant','Merchant',78,52,41,24]
 ]
-const map='/rpg/hd/Detail/haven.webp'
+const map='/rpg/hd/Detail/haven-forest.webp'
 const available=(pass,i)=>pass?.wins>=passGoal(i)&&!pass.claimed.includes(i)
 // Two small travellers on the paths above and below the fountain.
 function traveller(coat){
-  return '<svg aria-hidden="true" class="traveller" viewBox="0 0 16 20" shape-rendering="crispEdges">'+
+  return '<svg aria-hidden="true" class="traveller" viewBox="0 0 16 20">'+
     '<ellipse cx="8" cy="18" rx="6" ry="1.5" fill="#25143888"/>'+
-    '<path class="boots" fill="#291d39" d="M5 14h3v5H4v-2h1zM9 14h3v3H9z"/>'+
-    '<path fill="#201836" d="M5 1h6v2h2v3h2v4h-3v2h1v4H3v-5h2V9H2V5h1V3h2z"/>'+
-    '<path fill="'+coat+'" d="M5 3h6v2h2v2H6v3H3V5h2zM5 10h5v5H3v-2h2z"/>'+
-    '<path fill="#ffcf8e" d="M8 7h6v3H8zM5 10h7v2H5zM5 4h4v1H5z"/>'+
-    '<path fill="#342039" d="M11 7h1v2h-1zM7 12h2v3H7z"/></svg>'
+    '<path class="boots" stroke="#382133" stroke-width="3" stroke-linecap="round" d="M6 15 5 18M10 15l1 1"/>'+
+    '<path fill="'+coat+'" stroke="#442638" d="M5 10Q2 4 7 2Q13 0 15 8L12 10Q10 13 13 16Q6 18 2 15Q5 13 5 10Z"/>'+
+    '<ellipse cx="10.5" cy="8" rx="4.5" ry="3.5" fill="#ffd29e" stroke="#5b342d"/>'+
+    '<path fill="#503040" d="M5 8Q7 1 14 5L15 7L12 6L12 7L9 6L7 9Z"/>'+
+    '<circle cx="12" cy="8.5" r=".8" fill="#352038"/><path stroke="#ffe18d" stroke-width="1.5" d="M5 11Q9 13 12 11"/></svg>'
 }
 export const gateFor={pool:'summon',pass:'claimPass',forge:'upgrade',merchant:'buyScroll'}
 export function town(){
   const buttons=places.map(([id,label,x,y,w,h])=>
     '<button data-place="'+id+'" style="left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%"><span>'+label+'</span></button>').join('')
-  const lights=[[21,30],[50,22],[50,49],[20,67],[84,67],[36,79],[63,79]].map(([x,y],i)=>
+  const lights=[[22.6,30.4],[50,24],[50,46],[20.5,66.5],[84,61],[36.5,77],[63,77],[15,10],[89,10],[42,33],[58,33]].map(([x,y],i)=>
     '<i style="left:'+x+'%;top:'+y+'%;animation-delay:-'+i*.41+'s"></i>').join('')
   return '<div class="havenMap"><img src="'+map+'" alt="Kota Haven" fetchpriority="high">'+lights+traveller('#e74e46')+traveller('#399aa8')+buttons+'<h1>Haven</h1></div>'
 }

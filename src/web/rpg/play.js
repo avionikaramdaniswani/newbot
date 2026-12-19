@@ -1,5 +1,5 @@
 import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=star1'
-import {gateFor,town,building,refreshHaven} from './haven.js?v=star1'
+import {gateFor,town,building,refreshHaven} from './haven.js?v=forest1'
 import {showFigure,animateFigure} from './figures.js?v=tower2'
 import {heroes,tiers} from './heroes.js?v=tower2'
 import {attack,idle,prepareClip} from './combat.js?v=tower2'
