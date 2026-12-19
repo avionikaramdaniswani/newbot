@@ -15,10 +15,21 @@ export function nextMotion(unit,random=Math.random){
   return move
 }
 
+function poseVeya(sprite,action,frame){
+  const key='veya-'+action
+  if(sprite.texture.key!==key||sprite.frame.name!==frame)sprite.setTexture(key,frame).setOrigin(.5,141/160)
+}
+
 // The shadow stays on the ground, including during jumps and knockback.
 export function idle(units,time){
   units.forEach(({sprite,node,moving},i)=>{
     if(moving||!node.visible)return
+    if(i===3){
+      const elapsed=time-units[i].victoryAt
+      if(elapsed>=0&&elapsed<520)poseVeya(sprite,'victory',Math.floor(elapsed/130))
+      else poseVeya(sprite,'idle',Math.floor(time/200)%4)
+      return
+    }
     const bat=sprite.frame.name==='p5'
     const wave=Math.sin(time/(bat?143:315)+i*1.7)
     sprite.y=bat?-11+wave*7:wave*1.6
@@ -172,6 +183,8 @@ export function attack(scene,units,e,speed){
   }
   function draw(t){
     fx.clear()
+    if(e.from===3)poseVeya(sprite,e.ult?'ultimate':'attack_'+(motion+1),Math.min(3,Math.floor(2*t/impact)))
+    if(e.to===3&&!e.heal&&t>=impact)poseVeya(target,e.remaining?'hit':'death',Math.min(3,Math.floor(4*(t-impact)/(1-impact))))
     const wind=impact*[.35,.26,.48][motion]
     const charge=smooth(clamp(t/wind))
     const travel=clamp((t-wind)/(impact-wind))

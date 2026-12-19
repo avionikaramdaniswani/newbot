@@ -1,7 +1,7 @@
-import {showFigure,animateFigure} from './figures.js?v=15'
-import {heroes,tiers} from './heroes.js?v=3'
-import {attack,idle} from './combat.js?v=4'
-import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=ink12'
+import {showFigure,animateFigure} from './figures.js?v=veya1'
+import {heroes,tiers} from './heroes.js?v=veya1'
+import {attack,idle} from './combat.js?v=veya1'
+import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=veya1'
 import './sky.js?v=14'
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -46,8 +46,9 @@ function create(){
   for(let i=0;i<8;i++){
     const key=i===1||i>=5?'actors':'party'
     const frame=['h0','p0','h1','h2','h3'][i]||'p4'
-    if(i<5)portraits.push(this.textures.getBase64(key,frame))
+    if(i<5)portraits.push(i===3?'/rpg/veya/portrait.png':this.textures.getBase64(key,frame))
     const sprite=this.add.sprite(0,0,key,frame).setOrigin(.5,1)
+    if(i===3)sprite.setTexture('veya-idle',0).setOrigin(.5,141/160)
     const bar=this.add.rectangle(-21,4,42,4,0x080911).setOrigin(0)
     const fill=this.add.rectangle(-21,4,42,3,i<5?0x60ed97:0xf76356).setOrigin(0)
     const node=this.add.container(0,0,[this.add.ellipse(0,0,49,11,0x000000,.5),sprite,bar,fill]).setVisible(false)
@@ -76,7 +77,7 @@ function render(){
       (boss?[300,345]:s.mobs.length===2?[[294,268],[318,365]][i-5]:[[314,225],[265,320],[324,410]][i-5])
     node.setPosition(x,y).setDepth(y)
     if(i>=5)sprite.setFrame('p'+a.art)
-    sprite.setScale((boss?150:i<5?81:a.art===6?78:63)/sprite.height)
+    sprite.setScale((boss?150:i===3?113:i<5?81:a.art===6?78:63)/sprite.height)
     units[i].max=a.max
     fill.scaleX=a.hp/a.max
   })
@@ -134,7 +135,8 @@ function roster(){
     const {tier,name,role,sheet,tile}=heroes[i]
     const cols=sheet==='heroes'?3:4
     const pos=(tile%cols)*100/(cols-1)+'% '+Math.floor(tile/cols)*100+'%'
-    return '<button class="heroCard tier'+tier+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="background-size:'+cols*100+'% 200%;background-image:url(/rpg/'+sheet+'.webp);background-position:'+pos+'"></span>'+
+    const art=i===3?'background:center/cover url(/rpg/veya/portrait.png)':'background-size:'+cols*100+'% 200%;background-image:url(/rpg/'+sheet+'.webp);background-position:'+pos
+    return '<button class="heroCard tier'+tier+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="'+art+'"></span>'+
       '<strong class="badge">'+tier+'</strong><span class="requirement">'+status(i)+'</span>'+
       '<span class="heroName">'+name+'<em>'+role+'</em></span></button>'
   }).join('')+'</div>'
@@ -197,6 +199,7 @@ async function tick(){
     delete next.event
     if(action==='turn'&&event){
       await attack(scene,units,event,speed)
+      if(event.win&&units[3].node.visible)units[3].victoryAt=scene.time.now
       if(event.win!==undefined){
         const item=event.item
         notice(event.win?(event.gold?'+'+event.gold+' emas':'Wave selesai')+(item?' · '+slots[item.type]+' '+rarity[item.rank]+(item.sold?' terjual':''):''):s.wave?'Menara selesai · Wave '+s.wave:'Kalah · Kembali berlatih')
@@ -384,7 +387,10 @@ async function boot(){
 }
 boot().catch(err=>{clearTimeout(window.rpgTimer);window.rpgFail(err.message)})
 if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390,height:520,parent:'scene',transparent:true,pixelArt:true,
- scene:{preload(){this.load.on('loaderror',()=>window.rpgFail('Sprite gagal dimuat'));this.load.image('actors','/rpg/actors.webp');this.load.image('party','/rpg/party.webp')},create,
+ scene:{preload(){this.load.on('loaderror',()=>window.rpgFail('Sprite gagal dimuat'));for(const name of ['idle','attack_1','attack_2','attack_3','ultimate','hit','death','victory']){
+    this.load.spritesheet('veya-'+name,'/rpg/veya/'+name+'.png',{frameWidth:160,frameHeight:160})
+  }
+  this.load.image('actors','/rpg/actors.webp');this.load.image('party','/rpg/party.webp')},create,
  update(t){
    idle(units,t)
    if(view==='hero')animateFigure(t)

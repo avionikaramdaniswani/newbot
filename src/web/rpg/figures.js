@@ -1,4 +1,4 @@
-import {heroes} from './heroes.js?v=2'
+import {heroes} from './heroes.js?v=veya1'
 
 let backdrop,current
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -10,6 +10,16 @@ export function showFigure(host,index,name,portraits){
   current=null
   backdrop??=document.getElementById('sky').toDataURL()
   host.style.backgroundImage='url('+backdrop+')'
+  if(index===3){
+    const figure=document.createElement('div')
+    figure.className='idleCanvas'
+    figure.setAttribute('role','img')
+    figure.setAttribute('aria-label',name)
+    figure.style.cssText='aspect-ratio:1;height:80%;bottom:8%;max-width:none;background:url(/rpg/veya/idle.png) 0 0/400% 100% no-repeat'
+    host.replaceChildren(figure)
+    if(!reduced.matches)figure.animate([{backgroundPositionX:'0%'},{backgroundPositionX:'133.333333%'}],{duration:800,easing:'steps(4,end)',iterations:Infinity})
+    return
+  }
   const img=new Image()
   img.onerror=()=>{
     const retry=document.createElement('button')

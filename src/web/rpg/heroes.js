@@ -4,7 +4,7 @@ const entries=[
   ['Bram','R','Tank','Bumi','Benteng Besi','Bram masih membawa perisai penyok yang menyelamatkan satu peleton di Jembatan Utara.'],
   ['Kael','SR','Fighter','Api','Pedang Merah','Syal merah peninggalan gurunya menghangat setiap kali Kael menghunus pedang.'],
   ['Lyra','SR','Archer','Angin','Pemburu Rimba','Lyra membaca gerak dedaunan untuk membidik mangsa di balik kabut.'],
-  ['Nyx','SSR','Mage','Kegelapan','Penyihir Gerhana','Saat gerhana menelan ibu kota, Nyx menjahit bayangan bulan ke pinggir topinya.'],
+  ['Veya','SSR','Mage','Kegelapan','Penjaga Gerhana','Di ujung tongkat sabitnya, Veya menyimpan cahaya bulan terakhir dari kota yang hilang.'],
   ['Eira','SSR','Healer','Cahaya','Doa Fajar','Eira berjalan dari tenda ke tenda, menyalakan kembali lentera para tabib yang kelelahan.'],
 
   ['Finn','N','Tank','Bumi','Penjaga Desa','Finn selalu mengambil giliran jaga malam agar adiknya bisa tidur tenang.'],
