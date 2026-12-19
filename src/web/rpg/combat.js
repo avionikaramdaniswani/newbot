@@ -15,8 +15,8 @@ export function nextMotion(unit,random=Math.random){
   return move
 }
 
-function poseVeya(sprite,action,frame){
-  const key='veya-'+action
+function poseHero({sprite,pack},action,frame){
+  const key=pack+'-'+action
   if(sprite.texture.key!==key||sprite.frame.name!==frame)sprite.setTexture(key,frame).setOrigin(.5,141/160)
 }
 
@@ -24,10 +24,10 @@ function poseVeya(sprite,action,frame){
 export function idle(units,time){
   units.forEach(({sprite,node,moving},i)=>{
     if(moving||!node.visible)return
-    if(i===3){
+    if(units[i].pack){
       const elapsed=time-units[i].victoryAt
-      if(elapsed>=0&&elapsed<520)poseVeya(sprite,'victory',Math.floor(elapsed/130))
-      else poseVeya(sprite,'idle',Math.floor(time/200)%4)
+      if(elapsed>=0&&elapsed<520)poseHero(units[i],'victory',Math.floor(elapsed/130))
+      else poseHero(units[i],'idle',Math.floor(time/200)%4)
       return
     }
     const bat=sprite.frame.name==='p5'
@@ -183,8 +183,8 @@ export function attack(scene,units,e,speed){
   }
   function draw(t){
     fx.clear()
-    if(e.from===3)poseVeya(sprite,e.ult?'ultimate':'attack_'+(motion+1),Math.min(3,Math.floor(2*t/impact)))
-    if(e.to===3&&!e.heal&&t>=impact)poseVeya(target,e.remaining?'hit':'death',Math.min(3,Math.floor(4*(t-impact)/(1-impact))))
+    if(actor.pack)poseHero(actor,e.ult?'ultimate':'attack_'+(motion+1),Math.min(3,Math.floor(2*t/impact)))
+    if(victim.pack&&!e.heal&&t>=impact)poseHero(victim,e.remaining?'hit':'death',Math.min(3,Math.floor(4*(t-impact)/(1-impact))))
     const wind=impact*[.35,.26,.48][motion]
     const charge=smooth(clamp(t/wind))
     const travel=clamp((t-wind)/(impact-wind))

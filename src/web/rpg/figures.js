@@ -1,4 +1,4 @@
-import {heroes} from './heroes.js?v=veya1'
+import {heroes} from './heroes.js?v=rare2'
 
 let backdrop,current
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -10,14 +10,44 @@ export function showFigure(host,index,name,portraits){
   current=null
   backdrop??=document.getElementById('sky').toDataURL()
   host.style.backgroundImage='url('+backdrop+')'
-  if(index===3){
+  const {pack}=heroes[index]
+  if(pack){
     const figure=document.createElement('div')
     figure.className='idleCanvas'
     figure.setAttribute('role','img')
     figure.setAttribute('aria-label',name)
-    figure.style.cssText='aspect-ratio:1;height:80%;bottom:8%;max-width:none;background:url(/rpg/veya/idle.png) 0 0/400% 100% no-repeat'
+    figure.style.cssText='aspect-ratio:1;height:80%;bottom:8%;max-width:none;background:url(/rpg/'+pack+'/idle.png) 0 0/400% 100% no-repeat'
     host.replaceChildren(figure)
-    if(!reduced.matches)figure.animate([{backgroundPositionX:'0%'},{backgroundPositionX:'133.333333%'}],{duration:800,easing:'steps(4,end)',iterations:Infinity})
+    if(reduced.matches||!figure.animate)return
+    const frames=[{backgroundPositionX:'0%'},{backgroundPositionX:'133.333333%'}]
+    const idle=figure.animate(frames,{duration:800,easing:'steps(4,end)',iterations:Infinity})
+    figure.setAttribute('role','button')
+    figure.setAttribute('aria-label','Lihat serangan '+name)
+    figure.tabIndex=0
+    let turn=0,busy=false
+    figure.onkeydown=e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();figure.click()}
+    }
+    figure.onclick=async()=>{
+      if(busy)return
+      busy=true
+      const action=['attack_1','attack_2','attack_3','ultimate','run','hit','death','victory'][turn%8]
+      const sheet=new Image()
+      sheet.src='/rpg/'+pack+'/'+action+'.png'
+      try{
+        await sheet.decode()
+        if(!figure.isConnected)return
+        idle.pause()
+        figure.style.backgroundImage='url('+sheet.src+')'
+        await figure.animate(frames,{duration:action==='ultimate'?840:600,easing:'steps(4,end)'}).finished
+        turn++
+      }catch{ /* Keep the idle pose if loading fails. */ }
+      finally{
+        figure.style.backgroundImage='url(/rpg/'+pack+'/idle.png)'
+        idle.play()
+        busy=false
+      }
+    }
     return
   }
   const img=new Image()

@@ -47,10 +47,13 @@ export async function registerRpg(app,db){
       .header('Cache-Control',mime==='image/png'?'public, max-age=86400':'no-cache')
       .header('Referrer-Policy','no-referrer').send(await readFile(path)))
   }
-  for(const name of ['idle','attack_1','attack_2','attack_3','ultimate','hit','death','victory','portrait']){
-    const path=new URL('../../Asset/Veya-PNG-Pack/'+name+'.png',import.meta.url)
-    app.get('/rpg/veya/'+name+'.png',async (_,reply)=>reply.type('image/png')
-      .header('Cache-Control','public, max-age=86400').send(await readFile(path)))
+  for(const folder of ['Bram','Zuri','Ivo','Veya-PNG-Pack']){
+    const pack=folder.split('-')[0].toLowerCase()
+    for(const name of ['run','idle','attack_1','attack_2','attack_3','ultimate','hit','death','victory','portrait']){
+      const path=new URL('../../Asset/'+folder+'/'+name+'.png',import.meta.url)
+      app.get('/rpg/'+pack+'/'+name+'.png',async (_,reply)=>reply.type('image/png')
+        .header('Cache-Control','public, max-age=86400').send(await readFile(path)))
+    }
   }
   app.post('/rpg/action',{bodyLimit:512},async (req,reply)=>{
     reply.header('Cache-Control','no-store')

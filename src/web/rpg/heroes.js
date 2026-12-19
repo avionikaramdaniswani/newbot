@@ -1,7 +1,7 @@
 // The first five positions match the saved party. The rest are gallery entries.
 export const tiers={N:'#c5c8ce',R:'#74bcff',SR:'#ca98ff',SSR:'#ffd464',UR:'#ff726b',EX:'#a6fff4'}
 const entries=[
-  ['Bram','R','Tank','Bumi','Benteng Besi','Bram masih membawa perisai penyok yang menyelamatkan satu peleton di Jembatan Utara.'],
+  ['Bram','R','Tank','Tanah','Benteng Besi','Bram masih membawa perisai penyok yang menyelamatkan satu peleton di Jembatan Utara.'],
   ['Kael','SR','Fighter','Api','Pedang Merah','Syal merah peninggalan gurunya menghangat setiap kali Kael menghunus pedang.'],
   ['Lyra','SR','Archer','Angin','Pemburu Rimba','Lyra membaca gerak dedaunan untuk membidik mangsa di balik kabut.'],
   ['Veya','SSR','Mage','Kegelapan','Penjaga Gerhana','Di ujung tongkat sabitnya, Veya menyimpan cahaya bulan terakhir dari kota yang hilang.'],
@@ -46,6 +46,7 @@ const entries=[
 ]
 export const heroes=entries.map(([name,tier,role,element,title,lore],i)=>({
   name,tier,role,element,title,lore,
+  pack:['Bram','Veya','Zuri','Ivo'].includes(name)?name.toLowerCase():null,
   sheet:i<5?'heroes':'atlas'+Math.floor((i-5)/8),
   tile:i<5?i:(i-5)%8
 }))
