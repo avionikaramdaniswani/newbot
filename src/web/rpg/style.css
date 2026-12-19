@@ -356,3 +356,62 @@ header{gap:7px;padding:8px 11px}
 .havenMap button[data-lock] span{color:#d0d5e0;border-color:#909cb5;background:#16203bf5}
 .havenMap button[data-lock]:after{content:attr(data-lock);position:absolute;bottom:-16px;background:#0b1528f5;color:#ffda91;border-radius:6px;padding:2px 8px;font-size:11px}
 #levelUp{position:fixed;top:14%;left:50%;transform:translateX(-50%);z-index:15;pointer-events:none;background:#101d31f7;border:1px solid #d4a557;border-radius:10px;padding:12px 16px;color:#ffe0a4;font-weight:bold;width:max-content;max-width:92vw;text-align:center;box-shadow:0 6px 16px #03081588}
+
+.heroList [data-state="Pratinjau"] .heroArt{filter:saturate(.22) brightness(.35)}
+.heroList [data-state="Pratinjau"] .requirement{clip-path:none;font-size:0;border:1px solid #fff9;background:#111928dd;border-radius:4px;padding:0;width:15px;height:12px;right:7px;bottom:33%}
+.heroList [data-state="Pratinjau"] .requirement:before{content:"";position:absolute;bottom:100%;left:2px;border:2px solid #fff9;border-bottom:0;border-radius:8px 8px 0 0;width:5px;height:6px}
+.heroList [data-state="Pratinjau"] .requirement:after{content:"";display:block;margin:3px auto;background:#fff8df;width:3px;height:5px;border-radius:2px}
+#summonRoom{width:min(100%,510px);height:100dvh;max-height:100dvh;max-width:100%;padding:0;border:0;border-radius:0;background:#05091d;overflow:hidden;color:#fff6dd;line-height:1.25}
+#summonRoom::backdrop{background:#040817}
+#starStage{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:stretch;height:100%;padding:calc(10px + env(safe-area-inset-top)) 15px calc(12px + env(safe-area-inset-bottom));background:none;overflow:hidden;text-shadow:0 2px 6px #020820}
+#starStage:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 44%,#04072455 64%,#080e22 89%),url(/rpg/hd/Detail/stars.webp) center/100% 100%;z-index:-2}
+.starBar,.starTabs,.starActions{display:flex;align-items:center;gap:9px}
+.starBar button,.starTabs button{background:#050c22bb;box-shadow:none;border-color:#e2c68a70;border-radius:20px;min-height:36px}
+.starBar [data-back]{padding:6px 10px}
+.starBar [data-help]{border-radius:50%;font:bold 16px Georgia;width:32px;min-height:32px;padding:0}
+#starWallet{margin-left:auto;color:#aee8ff;font-size:12px;font-weight:700}
+.starTabs{align-self:center;margin:clamp(8px,2dvh,22px) 0 0;border-bottom:1px solid #d4c08c55;gap:0}
+.starTabs button{border:0;background:none;color:#bcc4e0;min-width:112px;border-radius:0}
+.starTabs [aria-pressed=true]{color:#ffe9b0;background:linear-gradient(transparent,#d5a85636);box-shadow:inset 0 -2px #f1d691}
+#starTitle{font:700 clamp(25px,4.1dvh,38px) Georgia;color:var(--glow);margin:2dvh 0 5px}
+#starClock{font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.starField{flex:1;position:relative;min-height:0;background:radial-gradient(closest-side,color-mix(in srgb,var(--glow) 45%,transparent),transparent)}
+#starFigure,#prize{mask-image:none;overflow:hidden;animation:arrival .45s ease-out}
+#starFigure:before,#starFigure:after,#prize:after,#prize:before{display:none}
+#starFigure canvas,#prize canvas{filter:drop-shadow(0 0 10px var(--glow,#abcbff))}
+.starField i,.ritual i{position:absolute;bottom:8%;width:4px;height:4px;transform:rotate(45deg);background:white;box-shadow:0 0 8px 2px var(--glow);animation:starFloat 3.6s linear infinite;pointer-events:none;z-index:2}
+.starFoot{background:linear-gradient(transparent,#060c24ee 40%);margin:0 -15px;padding:0 16px}
+#starHero{font:700 clamp(24px,4dvh,34px) Georgia;text-shadow:0 2px 5px #050619,0 0 14px #050619}
+#starHero b{color:var(--glow);font:italic 700 20px Georgia}
+#starHero small{display:block;color:white;margin:3px 0;font:600 12px system-ui;letter-spacing:1px}
+#starOdds{margin-top:1.5dvh;font-size:13px;color:#f8e5b6}
+#starMeter{width:70%;height:9px;accent-color:var(--glow)}
+.starActions{margin-top:1.3dvh}
+.starActions button{flex:1;display:block;color:#e9f4ff;font:bold 17px Georgia;background:linear-gradient(#315286,#182a55);border:1px solid #9ccaff;padding:10px 1px;border-radius:10px}
+.starActions button+button{color:#412916;background:linear-gradient(#ffe4a1,#dc9c54);border-color:#ffedb8}
+.starActions small{display:block;font:600 12px system-ui;letter-spacing:0;color:inherit;margin-top:5px}
+.starActions button:disabled{opacity:.72;filter:saturate(.6)}
+#starMsg{font-size:12px;min-height:16px;color:#ffd994}
+#starOverlay{position:absolute;inset:0;background:radial-gradient(ellipse,#243464e8,#06091bfa 70%);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:15px;padding:20px;text-align:center}
+#starOverlay h2{font:700 25px Georgia;margin:0}
+#starOverlay>button,.starInfo button{min-width:125px;padding:11px 18px}
+.starInfo{max-height:90%;overflow:auto;background:#101a30;border:1px solid #b9945a;border-radius:14px;padding:20px;line-height:1.5}
+.starInfo p{color:#d2def5;text-align:left}
+#prize{position:relative;inset:auto;height:min(44dvh,390px);width:100%}
+.ritual{position:relative;width:85%;aspect-ratio:1;display:grid;place-items:center;background:radial-gradient(closest-side,var(--glow),transparent);animation:flare 1.3s both}
+.sigil{position:absolute;inset:10%;border:3px double var(--glow);border-radius:50%;box-shadow:0 0 24px var(--glow);animation:orbit 1.3s ease-in}
+.sigil:after,.sigil:before{content:"";position:absolute;inset:14%;border:2px solid white}
+.sigil:after{transform:rotate(45deg)}
+.starGem{width:30%;height:49%;clip-path:polygon(50% 0,100% 45%,50% 100%,0 45%);background:conic-gradient(from 0deg,#fff,var(--glow) 25%,#8584db 25%,var(--glow) 50%,white 50%,#ccc 75%,white 75%,var(--glow));animation:crystal 1.25s both}
+.starResults{width:100%;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;overflow:auto;max-height:73dvh}
+.starResults>div:last-child:nth-child(3n+1){grid-column:3/span 2}
+.starResults>div{grid-column:span 2;background:#11172b;border:1px solid var(--rank);border-radius:8px;padding:3px;font-size:12px}
+.starResults img{display:block;width:100%;aspect-ratio:1;max-height:10dvh;object-fit:contain}
+.starResults small{display:block;color:var(--rank);font-size:10px;letter-spacing:0}
+@keyframes starFloat{0%{opacity:0}40%{opacity:1}100%{opacity:0;translate:12px -32dvh}}
+@keyframes arrival{from{opacity:0;transform:translateY(16px)}}
+@keyframes orbit{to{transform:rotate(240deg)}}
+@keyframes flare{0%{opacity:0;scale:.3}68%{opacity:1;scale:1}100%{scale:2;filter:brightness(3);opacity:0}}
+@keyframes crystal{0%{translate:0 20px}60%{translate:0 -12px}65%,75%{translate:-5px 0}70%,80%{translate:5px 0}100%{scale:1.7;opacity:0}}
+@media(prefers-reduced-motion:reduce){#summonRoom *{animation:none!important}}
+@media(max-height:520px){#starStage{min-height:510px}#summonRoom{overflow-y:auto}.starFoot{position:sticky;bottom:0}}

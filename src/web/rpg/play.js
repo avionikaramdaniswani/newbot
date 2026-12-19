@@ -1,9 +1,10 @@
-import {gateFor,town,building,refreshHaven} from './haven.js?v=exp2'
+import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=star1'
+import {gateFor,town,building,refreshHaven} from './haven.js?v=star1'
 import {showFigure,animateFigure} from './figures.js?v=tower2'
 import {heroes,tiers} from './heroes.js?v=tower2'
 import {attack,idle,prepareClip} from './combat.js?v=tower2'
 import {official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=tower2'
-import {accountGain,accountTarget,lockedAt,unlocks,boosts,summonPrice,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=exp2'
+import {accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=star1'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -23,6 +24,7 @@ async function request(action,id,details={}){
   try{
     const res=await fetch('/rpg/action',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,id,version:s?.version,...details}),signal:controller.signal})
     if(!res.ok)throw Error(res.status===401?'Buka ulang lewat .rpg':'Koneksi terputus')
+    syncClock(res.headers.get('date'))
     return await res.json()
   }finally{clearTimeout(timeout)}
 }
@@ -136,9 +138,9 @@ let bagTab=0,chosen=0,gearType=-1
 function suppliesPanel(tabs){
   const material=bagTab===2
   const items=material?[['Batu',s.stones,'Bahan tempa equipment.'],['Buku',s.books,'Menaikkan level skill.'],['Kristal',s.crystals,'Digunakan bersama duplikat untuk Ascension.']]:
-    [['Summon Scroll',s.scrolls,'Satu panggilan hero tanpa Gems.'],...s.boostItems.map((count,i)=>[scrollName(i),count,'+'+boosts[i%3]+'% '+(i<3?'Gold':'EXP hero dan XP akun')+' dari battle selama 30 menit aktif.'])]
+    [['Summon Scroll',s.scrolls,'Satu panggilan hero tanpa Gems.'],...s.boostItems.map((count,i)=>[scrollName(i),count,'+'+boosts[i%3]+'% '+(i<3?'Gold':'EXP hero dan XP akun')+' dari battle selama 30 menit aktif.']),['Limited Scroll',s.limitedScrolls||0,'Satu tarikan Limited. Hadiah terakhir Event Pass.']]
   const [name,count,desc]=items[chosen]
-  const b=!material&&chosen?s.buffs[Math.floor((chosen-1)/3)]:null
+  const b=!material&&chosen&&chosen!==7?s.buffs[Math.floor((chosen-1)/3)]:null
   const blocked=b&&b.tier!==(chosen-1)%3
   const cards=items.map(([label,num],i)=>{
     const color=material?['#9dbad3','#87efcf','#b49aff'][i]:i?['#88dca0','#73c9ff','#ca95ff'][(i-1)%3]:'#ffcb74'
@@ -147,7 +149,7 @@ function suppliesPanel(tabs){
   }).join('')
   $('heading').textContent='Tas'
   $('content').innerHTML=tabs+'<div class="stock">'+cards+'</div><h3>'+name+'</h3><p>'+desc+'</p>'+
-    (material?'':!chosen?'<button data-pool class="wide">Buka Summon</button>':'<button class="wide" data-use="'+(chosen-1)+'" '+(!count||blocked?'disabled':'')+'>'+(blocked?'Tier lain aktif':b?'Tambah 30 menit':count?'Gunakan':'Belum dimiliki')+'</button>')+'<div id="feedback" role="status"></div>'
+    (material?'':(!chosen||chosen===7)?'<button data-pool class="wide">Buka Summon</button>':'<button class="wide" data-use="'+(chosen-1)+'" '+(!count||blocked?'disabled':'')+'>'+(blocked?'Tier lain aktif':b?'Tambah 30 menit':count?'Gunakan':'Belum dimiliki')+'</button>')+'<div id="feedback" role="status"></div>'
 }
 function inventory(id){
   const tabs='<div class="bagTabs">'+['Equipment','Consumable','Material'].map((v,i)=>'<button data-tab="'+i+'" aria-pressed="'+(bagTab===i)+'">'+v+'</button>').join('')+'</div>'
@@ -248,7 +250,7 @@ function updateVitals(){
   const {name}=heroes[inspecting],h=s.heroes[name]
   const slot=s.lineup.indexOf(name),a=s.party[slot],p=stats(s,name)
   const [rate,cap,stars]=limits(name)
-  $('vitals').innerHTML=h?'<strong>'+'★'.repeat(h.stars)+'☆'.repeat(stars-h.stars)+'</strong><span>Lv. '+h.level+' / '+cap+'</span><b>CP '+fmt(p.cp)+'</b>':'Belum dimiliki · '+(name==='Veya'?'Floor 10 atau Summon':'Summon')
+  $('vitals').innerHTML=h?'<strong>'+'★'.repeat(h.stars)+'☆'.repeat(stars-h.stars)+'</strong><span>Lv. '+h.level+' / '+cap+'</span><b>CP '+fmt(p.cp)+'</b>':'Belum dimiliki · '+(name==='Veya'?'Floor 10 atau Summon':banners.some(b=>b.name===name)?'Limited':'Standard')
   const gearKey=[name,!!h,h?.gear,...s.bag.filter(x=>h?.gear.includes(x.id)).map(x=>x.plus)].join(':')
   const row=$('gearRow')
   if(row.dataset.gearKey!==gearKey){
@@ -299,7 +301,7 @@ page.onclick=e=>{
   if(d?.claim!==undefined)return send('claimPass',{index:+d.claim,week:s.pass.week})
   if(d?.buy!==undefined)return send('buyScroll',+d.buy)
   if(d?.smith!==undefined)return send('upgrade',+d.smith)
-  if(d?.pool!==undefined)openPool()
+  if(d?.pool!==undefined)openPool(banners.some(b=>b.name===name))
   if(d?.element!==undefined)showResonance()
   if(d?.gear!==undefined){bagTab=0;gearType=+d.type;bagHero=name;inventory(+d.gear)}
   if(d?.grow)send(d.grow,{name,count:+d.count||1,skill:trained})
@@ -337,7 +339,7 @@ async function tick(){
     delete next.event
     if(action==='turn'&&event){
       if(event.win)for(const u of units)if(u.pack&&u.node.visible)prepareClip(u,'victory')
-      if(event.ult&&view==='')await announce(s.lineup[event.from])
+      if(event.ult&&view===''&&!summoning())await announce(s.lineup[event.from])
       await attack(scene,units,event,speed)
       if(event.win)for(const unit of units)if(unit.pack&&unit.node.visible)unit.victoryAt=scene.time.now
       if(event.win!==undefined){
@@ -357,12 +359,10 @@ async function tick(){
     }
     if(action==='formation'&&(s.pendingLineup||s.lineup).join()!==id.join())notice('Formasi gagal disimpan')
     if(view==='char'&&filter==='Tim'&&event?.win){galleryScroll=page.querySelector('.heroList').scrollTop;roster()}
-    if(view==='pool'){
-      refreshPool()
-      if(action==='summon')$('feedback').textContent=event?.pulls?'':'Saldo berubah. Periksa biaya summon.'
-      if(event?.pulls)$('pulls').innerHTML=event.pulls.map(({name,duplicate})=>'<div><img src="'+portrait(name)+'"><b>'+name+'</b><small>'+byName[name].tier+' · '+(duplicate?'+1':'Baru')+'</small></div>').join('')
-    }
+    if(action==='summon')finishSummon(s,event?.pulls)
+    else if(summoning())updatePool(s)
     if($('vitals'))updateVitals()
+    if(view==='char'&&event?.pulls){galleryScroll=page.querySelector('.heroList').scrollTop;roster()}
     if(!page.hidden&&event?.win)document.querySelectorAll('.heroList [data-member]').forEach(b=>b.querySelector('.requirement').textContent=b.dataset.state=status(+b.dataset.member))
     if(view==='tower')refreshTower()
     if(page.dataset.haven&&!page.hidden&&(event?.win||action!=='turn'||(!$('hallBody')?.querySelector('progress')&&page.dataset.haven==='pass'))){
@@ -376,6 +376,7 @@ async function tick(){
     if($('feedback')&&event?.forged!==undefined)$('feedback').textContent=event.forged?'Tempa berhasil':'Tempa gagal · Level tetap'
   }catch(err){
     if($('feedback'))$('feedback').textContent=err.message;else notice(err.message)
+    if(action==='summon')finishSummon(s,null,err.message)
     if($('hallNote'))$('hallNote').textContent=err.message
     delay=3500
   }
@@ -385,6 +386,7 @@ function send(action,id){
   if(!s||queue.length)return
   queue.push([action,id])
   schedule(1)
+  return true
 }
 $('gems').onclick=()=>{if(s&&ready)openPool()}
 function markLock(root,selector,action){
@@ -416,22 +418,11 @@ function progress(){
   if(!modal.open)modal.showModal()
 }
 $('accountLevel').onclick=progress
-function openPool(){
+function openPool(limited=true){
   if(lockedAt(s,'summon'))return progress()
-  view='pool'
-  $('heading').textContent='Summon Hero'
-  $('content').innerHTML='<div class="summonArt">'+official.filter(h=>h.tier==='UR').map(h=>'<img src="'+portrait(h.name)+'" alt="'+h.name+'">').join('')+'</div><div id="poolInfo"></div><div class="ops"><button data-pull="1">Summon ×1</button><button data-pull="10">Summon ×10</button></div><p id="feedback" role="status"></p><div id="pulls"></div><small>R 80% · SSR 16% · UR 4%. Peluang sama dalam satu tier. Setiap duplikat menjadi bahan Ascension.</small>'
-  refreshPool()
-  if(!modal.open)modal.showModal()
-}
-function refreshPool(){
-  $('poolInfo').textContent=fmt(s.gems)+' Gems · '+s.scrolls+' Scroll · UR dijamin dalam '+(50-s.pity)+' tarikan'
-  for(const b of $('content').querySelectorAll('[data-pull]')){
-    const {scrolls,gems}=summonPrice(s,+b.dataset.pull)
-    b.dataset.price=gems
-    b.disabled=s.gems<gems
-    b.innerHTML='Summon ×'+b.dataset.pull+'<small>'+[scrolls&&scrolls+' Scroll',gems&&fmt(gems)+' Gems'].filter(Boolean).join(' + ')+'</small>'
-  }
+  openSummon(s,send,limited,()=>{
+    if(view==='hero')showFigure(page.querySelector('.figure'),inspecting,heroes[inspecting].name,originalFigures)
+  })
 }
 function refreshTower(){
   const f=floorInfo(s.wave)
@@ -499,8 +490,8 @@ $('content').onclick=e=>{
   if(d?.use!==undefined)send('useScroll',+d.use)
   if(d?.allgear!==undefined){gearType=-1;inventory()}
   if(d?.id)inventory(+d.id)
-  if(d?.pool!==undefined)openPool()
-  if(d?.pull)send('summon',{count:+d.pull,gems:+d.price})
+  if(d?.pool!==undefined)openPool(view!=='bag'||chosen===7)
+
   if(d?.act)send(d.act,{item:selected,name:d.act==='unequip'?owner(s,selected):bagHero})
 }
 
@@ -595,7 +586,7 @@ if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390
   this.load.image('actors','/rpg/actors.webp');this.load.image('party','/rpg/party.webp')},create,
  update(t){
    idle(units,t)
-   if(view==='hero')animateFigure(t)
+   if(view==='hero'||summoning())animateFigure(t)
  }}})).catch(()=>window.rpgFail('Mesin game gagal dimuat'))
 
 function skillPanel(name){

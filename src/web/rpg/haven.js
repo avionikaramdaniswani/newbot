@@ -1,4 +1,4 @@
-import {lockedAt,havenRewards,passGoal,scrollPrices,boosts,cost,stones,chance,slots,owner,rarity} from './game.js?v=exp2'
+import {lockedAt,havenRewards,passGoal,scrollPrices,boosts,cost,stones,chance,slots,owner,rarity} from './game.js?v=star1'
 
 const places=[
   ['pass','Event Pass',50,5,43,26],
@@ -38,7 +38,7 @@ function passPage(s){
   return '<h3>'+p.wins+' kemenangan</h3><progress max="'+total+'" value="'+p.wins+'"></progress><p>Menang di Menara, termasuk saat mengulang Floor. Reset Senin pukul 00.00 WIB.</p>'+
     havenRewards.map(([,amount,label],i)=>{
       const got=p.claimed.includes(i),ready=available(p,i)
-      return '<div class="hallRow '+(ready?'ready':'')+'"><em>'+passGoal(i)+'</em><b>'+amount+' '+label+'</b><button data-claim="'+i+'" '+(ready?'':'disabled')+'>'+(got?'Diambil':ready?'Klaim':passGoal(i)-p.wins+' lagi')+'</button></div>'
+      return '<div class="hallRow '+(ready?'ready':'')+'"><em>'+passGoal(i)+'</em><b>'+amount+' '+label+(i===havenRewards.length-1?'<small>+1 Limited Scroll</small>':'')+'</b><button data-claim="'+i+'" '+(ready?'':'disabled')+'>'+(got?'Diambil':ready?'Klaim':passGoal(i)-p.wins+' lagi')+'</button></div>'
     }).join('')
 }
 function merchant(s,name){

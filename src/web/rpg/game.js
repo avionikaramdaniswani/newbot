@@ -31,7 +31,24 @@ function currentPass(s,now){
 export const boosts=[10,20,35]
 const lootOdds=[[0,0,0],[8,1,0],[15,5,1],[25,10,3],[30,20,8],[35,30,15]]
 const supplies=()=>({gems:0,boostItems:[0,0,0,0,0,0],buffs:[null,null]})
-export function summonPrice(s,count){
+export const banners=[
+  {name:'Lumi',title:'Celestial Oath',color:'#ffdb83'},
+  {name:'Raigor',title:'Violet Tempest',color:'#cd9aff'},
+  {name:'Amara',title:'Sacred Bloom',color:'#ffa4ce'}
+]
+export const regular=official.filter(h=>!banners.some(b=>b.name===h.name))
+const period=14*86400000
+export function bannerAt(now=Date.now()){
+  const start=Date.UTC(2026,11,13,17)
+  const id=Math.floor((now-start)/period)
+  const index=((id%banners.length)+banners.length)%banners.length
+  return {...banners[index],id,end:start+(id+1)*period}
+}
+export function summonPrice(s,count,limited=false){
+  if(limited){
+    const scrolls=Math.min(count,s.limitedScrolls||0)
+    return {scrolls,gems:(count-scrolls)*(count===10?162:180)}
+  }
   const scrolls=Math.min(count,s.scrolls)
   return {scrolls,gems:(count-scrolls)*(count===10?135:150)}
 }
@@ -207,11 +224,22 @@ function finish(s,win,random,event){
   }
   start(s,win)
 }
-function summon(s,random){
-  const roll=random(),tier=++s.pity>=50||roll<.04?'UR':roll<.20?'SSR':'R'
-  const pool=official.filter(h=>h.tier===tier)
-  const n=pool[Math.floor(random()*pool.length)].name
-  if(tier==='UR')s.pity=0
+function summon(s,random,banner){
+  const key=banner?'limitedPity':'pity'
+  const roll=random()
+  s[key]=(s[key]||0)+1
+  const tier=s[key]>=(banner?70:50)||roll<.04?'UR':roll<(banner ? .22 : .20)?'SSR':'R'
+  const pool=regular.filter(h=>h.tier===tier)
+  let n
+  if(tier==='UR'){
+    s[key]=0
+    if(banner){
+      const featured=s.guaranteed||random()<.5
+      if(featured)n=banner.name
+      s.guaranteed=!featured
+    }
+  }
+  n??=pool[Math.floor(random()*pool.length)].name
   const duplicate=!!s.heroes[n]
   if(duplicate)s.heroes[n].dupes++
   else s.heroes[n]=hero()
@@ -249,7 +277,8 @@ export function step(s,action,id,random=Math.random,now=Date.now()){
     if(id.week!==pass.week||pass.wins<passGoal(i)||pass.claimed.includes(i))return false
     const [key,amount]=havenRewards[i]
     pass.claimed.push(i)
-    s[key]+=amount
+    s[key]=(s[key]||0)+amount
+    if(i===havenRewards.length-1)s.limitedScrolls=(s.limitedScrolls||0)+1
     event={claimed:i}
   }else if(action==='buyScroll'){
     if(!Number.isInteger(id)||!scrollPrices[id]||s.gems<scrollPrices[id])return false
@@ -264,11 +293,15 @@ export function step(s,action,id,random=Math.random,now=Date.now()){
     s.lastTurnAt=now
   }else if(action==='summon'&&[1,10].includes(id?.count??id)){
     const count=id?.count??id
-    const {scrolls,gems}=summonPrice(s,count)
+    const limited=id?.banner!=null
+    const banner=limited?bannerAt(now):null
+    if(limited&&banner.id!==id.banner)return false
+    const {scrolls,gems}=summonPrice(s,count,limited)
     if(gems>s.gems||gems!==(id?.gems??0))return false
-    s.scrolls-=scrolls
+    if(limited)s.limitedScrolls=(s.limitedScrolls||0)-scrolls
+    else s.scrolls-=scrolls
     s.gems-=gems
-    event={pulls:Array.from({length:count},()=>summon(s,random))}
+    event={pulls:Array.from({length:count},()=>summon(s,random,banner))}
   }else if(action==='level'&&h&&[1,10,300,400].includes(id.count)){
     const q=levelQuote(s,n,id.count)
     if(!q.levels)return false
