@@ -366,3 +366,47 @@ test('Legacy save migration preserves damage and Amara revives one fallen ally',
   assert.equal(s.party[0].hp,Math.round(s.party[0].max*.35))
   assert.equal(s.party[2].hp,0)
 })
+test('Boss scroll, repeat Gems and mixed summon pricing',()=>{
+  const s=fresh()
+  s.wave=10
+  s.mobs.forEach(m=>{m.hp=1;m.def=0})
+  s.mobs.length=1
+  const e=step(s,'turn',null,()=>0)
+  assert.equal(e.scroll,0)
+  assert.equal(s.boostItems[0],1)
+  assert.equal(s.gems,3)
+  s.wave=10
+  assert.equal(clear(s).gems,1)
+  s.gems=1350;s.scrolls=2
+  assert.equal(step(s,'summon',10),false)
+  assert.equal(step(s,'summon',{count:10,gems:1350}),false)
+  assert.equal(step(s,'summon',{count:10,gems:1080}).pulls.length,10)
+  assert.deepEqual([s.scrolls,s.gems],[0,270])
+  assert.ok(step(s,'summon',{count:1,gems:150}))
+  assert.equal(step(s,'summon',{count:1,gems:150}),false)
+})
+test('Buffs extend by duration, skip offline gaps, expire and never multiply first-clear bonuses',()=>{
+  const s=fresh()
+  s.boostItems=[2,1,0,0,0,1]
+  const use=i=>step(s,'useScroll',i,Math.random,1000)
+  assert.ok(use(0));assert.ok(use(0));assert.ok(use(5))
+  assert.equal(use(1),false)
+  assert.equal(use(6),false)
+  assert.equal(s.buffs[0].ms,3600000)
+  s.wave=25
+  const e=clear(s),f=floorInfo(25)
+  assert.equal(e.gold,Math.floor(f.gold*110/100)+f.firstGold)
+  assert.equal(e.exp,Math.floor(f.exp*135/100))
+  assert.equal(s.buffs[1].ms,1800000)
+  s.buffs[0].ms=500
+  step(s,'turn',null,()=>.99,s.lastTurnAt+1000)
+  assert.equal(s.buffs[0],null)
+  assert.equal(s.buffs[1].ms,1799000)
+})
+test('Existing tower save gets new wallet without resetting progress',()=>{
+  const s=fresh()
+  delete s.gems;delete s.boostItems;delete s.buffs
+  s.scrolls=7;s.record=123
+  migrate(s)
+  assert.deepEqual([s.gems,s.scrolls,s.record,s.boostItems.length],[0,7,123,6])
+})

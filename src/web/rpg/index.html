@@ -3,10 +3,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mution Chronicles</title>
-<link rel="stylesheet" href="/rpg/style.css?v=tower2">
+<link rel="stylesheet" href="/rpg/style.css?v=gear4">
 <main>
-<header><button class="face" id="profile" aria-label="Profil"></button><div class="info"><b id="level"></b><div class="bar"><i id="xp"></i></div></div><div class="money"><span class="icon i7"></span><b id="gold"></b></div><button id="full" aria-label="Layar penuh">⛶</button></header>
-<article><img id="sky" src="/rpg/lantern-forest.png" alt="" fetchpriority="high"><button hidden id="retry">Coba lagi</button><div id="scene"></div><button id="run">Memuat…</button><button id="resonance" aria-label="Elemental Resonance" aria-haspopup="dialog" hidden></button><button id="speed">1×</button><div id="ultimate" hidden></div><div id="notice" hidden></div></article>
+<header><button class="face" id="profile" aria-label="Profil"></button><div class="info"><b id="level"></b><div class="bar"><i id="xp"></i></div></div><div class="money"><span class="icon i7"></span><b id="gold"></b></div><button id="gems" aria-label="Gems dan summon"><svg viewBox="0 0 20 18" shape-rendering="crispEdges"><path fill="#63caff" d="M1 6 5 1H15L19 6 10 17Z"/><path fill="#e6ffff" d="M1 6 5 1H10L6 6Z"/><path fill="#5171ec" d="M1 6H6L10 17ZM14 6H19L10 17Z"/><path fill="#acfaff" d="M6 6H14L10 17Z"/></svg><b id="gemCount">0</b></button></header>
+<article><img id="sky" src="/rpg/lantern-forest.png" alt="" fetchpriority="high"><button hidden id="retry">Coba lagi</button><div id="buffs"></div><div id="scene"></div><button id="run">Memuat…</button><button id="resonance" aria-label="Elemental Resonance" aria-haspopup="dialog" hidden></button><button id="speed">1×</button><div id="ultimate" hidden></div><div id="notice" hidden></div></article>
 <div id="characters" hidden></div><footer><div id="cards"></div><nav aria-label="Menu RPG">
 <button id="fight" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 3l4 1 13 14-2 2L4 7zM15 20l5-5M19 19l3 3M14 8l4-4 4-1-1 4-4 4M10 15l-5 5-2-2 5-5M4 15l5 5M5 19l-3 3"/></svg>Fight</button>
 <button id="char"><svg viewBox="0 0 24 24"><path d="M4 11V7l8-5 8 5v11l-6 4v-9l6-3M4 10l6 3v9l-6-4zM12 2v6"/></svg>Char</button>
@@ -44,6 +44,6 @@ window.rpgEngine=new Promise((resolve,reject)=>{
   script.onerror=()=>reject(Error('Mesin game gagal dimuat'))
   document.head.append(script)
 })
-import('/rpg/play.js?v=economy1').catch(()=>rpgFail('Game gagal dimuat'))
+import('/rpg/play.js?v=gear4').catch(()=>rpgFail('Game gagal dimuat'))
 </script>
 </html>

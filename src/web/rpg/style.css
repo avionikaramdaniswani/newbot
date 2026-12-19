@@ -38,7 +38,7 @@ button:disabled{cursor:default;filter:saturate(.5);color:#acb3c0}
 .primary{width:100%;background:linear-gradient(#ffdf84,#de8b2e);color:#38200d;border-color:#ffda7c;height:50px;font-size:17px;text-shadow:0 1px #ffda7c}
 dialog{width:min(94%,450px);border:2px solid #b68e54;border-radius:10px;color:inherit;max-height:90dvh}
 dialog::backdrop{background:#030813bd}
-#close,#full{width:38px;height:38px;font-size:23px}
+#close{width:38px;height:38px;font-size:23px}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:15px 0;max-height:34vh;overflow:auto;padding-bottom:4px}
 .grid button{flex-direction:column;font-size:11px;gap:3px;border-color:var(--tier)}
 .grid .chosen{box-shadow:inset 0 0 12px #ffdf84;border-color:white}
@@ -245,3 +245,55 @@ body:has(#account:not([hidden])) article{position:fixed;inset:0;margin:auto;max-
 #content .grid button{min-width:0;padding:8px 1px;overflow-wrap:anywhere}
 #content .grid small{font-size:10px;color:var(--tier)}
 #content summary{cursor:pointer;color:#ffd788}
+header{gap:7px;padding:8px 11px}
+.money,#gems{gap:4px;font-size:13px;flex:none;font-variant-numeric:tabular-nums}
+#gems{padding:6px 8px;background:#101c30;border:1px solid #344660;color:#99e9ff;border-radius:18px}
+#gems svg{width:19px}
+#buffs{position:absolute;top:59px;left:8px;pointer-events:none;z-index:3;display:grid;gap:3px;justify-items:start}
+#buffs span{font:600 11px system-ui;font-variant-numeric:tabular-nums;color:#ffe09a;padding:4px 8px;border-radius:12px;background:#08111cdd}
+.heroHead{gap:clamp(5px,2vw,12px);padding:4px 12px 4px 6px;background:#121b2a;border-bottom:1px solid #ffffff12}
+.heroHead h1{font:700 clamp(18px,5.8vw,26px) Georgia;margin-right:auto}
+.heroHead [data-roster]{font:30px Georgia;width:30px;height:42px}
+.heroHead b{font:bold 13px Georgia;color:#0e1624;background:var(--tone);padding:5px 8px;clip-path:polygon(12% 0,100% 0,88% 100%,0 100%)}
+.heroHead .elementTag{gap:4px;color:#eef4ff;font-size:12px;min-height:40px}
+.elementTag .elementIcon{position:static;width:19px;height:19px}
+.dossier{padding-top:0;background:linear-gradient(#182339,#101827 55%)}
+.dossier .stage{margin:0;height:clamp(166px,29dvh,295px);background:radial-gradient(ellipse at 50% 65%,#374969,transparent 67%)}
+.dossier .stage [data-cycle]{border-radius:50%;height:38px}
+#vitals{display:flex;justify-content:space-evenly;align-items:center;padding:10px 3px;color:#d6def1;font-size:13px;background:#101928;border-block:1px solid #ffffff12;min-height:40px}
+#vitals strong{color:#ffd371;letter-spacing:1px}
+#vitals b{color:#ffdfa1}
+#gearRow{grid-template-columns:repeat(6,minmax(0,1fr));margin:13px 12px 0;gap:5px}
+#gearRow button{min-width:0;min-height:48px;padding:6px 0;border:1px solid var(--rank);border-radius:8px;color:var(--rank);background:linear-gradient(#263447,#121c2c);box-shadow:inset 0 -2px #060e19}
+#gearRow svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+#gearRow small,.stock small,.ops small{letter-spacing:0}
+#gearRow small{color:#e2e9f5;font-size:10px;margin:0}
+.statTitle{display:flex;align-items:center;gap:10px;margin:16px 13px 8px;font:bold 16px Georgia;color:#f6dfb0}
+.statTitle:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#d9ba7755,transparent)}
+#numbers{background:#1b273b;border:0;border-radius:10px;margin:0 12px;padding:4px 0}
+#numbers div{padding:7px 10px;font-size:12px;background:none}
+#numbers div:nth-child(odd){border-right:1px solid #344358}
+#numbers b{color:#fff3d6;font-variant-numeric:tabular-nums}
+.skills{margin-top:0}
+.skills button{border-radius:9px;min-width:0;overflow-wrap:anywhere}
+.skills button[aria-pressed=true]{box-shadow:inset 0 -2px var(--tone)}
+#skillText{font-size:13px;color:#d0d9ec;margin:10px 16px}
+#growth{margin:10px 12px}
+#growth h3{padding-top:14px;border-top:1px solid #ffffff18}
+.budget{color:#ccd7e8;font-size:13px;margin:8px}
+#growth small{letter-spacing:0}
+#growth .ops,.bagTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0}
+#growth button,#lineup,.bagTabs button,[data-pull]{padding:10px 4px;font-size:13px;min-height:43px;border-radius:9px}
+#growth .ops button,[data-pull]{display:block}
+#growth button:not(:disabled){background:linear-gradient(#ffe4a5,#d6a14e);color:#20190f}
+#growth button:not(:disabled) small{color:#463117}
+#growth button:disabled{opacity:.76}
+.dossier details{margin:18px;color:#bfccde;font-size:13px}
+.bagTabs button{font-size:12px;background:#152031;color:#b7c7df;border:0}
+.bagTabs [aria-pressed=true]{color:#ffdda1;box-shadow:inset 0 -2px #edc37e;background:#283146}
+.stock{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.stock button{flex-direction:column;gap:4px;padding:9px 2px;background:#172337;border-color:#435069;color:#fff}
+.stock svg{width:32px}
+.stock small{color:var(--ink);font-size:11px}
+.stock [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 12px #ffffff20}
+@media(max-width:355px){.heroHead span{font-size:11px}.heroHead{gap:4px}.money .icon{width:23px}#gearRow{gap:3px;margin-inline:7px}#gearRow small{font-size:9px}}

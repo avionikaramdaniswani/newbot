@@ -13,11 +13,28 @@ export const chance=i=>i.fails>=5?100:[100,90,75,60,45,30,0][Math.floor(i.plus/5
 export const owner=(s,id)=>Object.keys(s.heroes).find(n=>s.heroes[n].gear.includes(id))
 export const checkpoint=s=>Math.floor(s.record/100)*100
 export const restart=s=>Math.max(1,checkpoint(s)-35*Math.floor(s.losses/3))
+
+export const boosts=[10,20,35]
+const lootOdds=[[0,0,0],[8,1,0],[15,5,1],[25,10,3],[30,20,8],[35,30,15]]
+const supplies=()=>({gems:0,boostItems:[0,0,0,0,0,0],buffs:[null,null]})
+export function summonPrice(s,count){
+  const scrolls=Math.min(count,s.scrolls)
+  return {scrolls,gems:(count-scrolls)*(count===10?135:150)}
+}
+function bossLoot(s,info,event,random){
+  event.gems=info.gems+(s.wave>s.record?info.firstGems:0)
+  s.gems+=event.gems
+  let roll=random()*100
+  const tier=lootOdds[info.kindIndex].findIndex(odds=>{roll-=odds;return roll<0})
+  if(tier<0)return
+  event.scroll=tier+(random()<.5?0:3)
+  s.boostItems[event.scroll]++
+}
 export function floorInfo(n){
   const [kind,k]=[[1000,5],[500,4],[100,3],[50,2],[10,1],[1,0]].find(([every])=>n%every===0)
   const normalGold=50+4*n+.7*n**1.42
   const growth=2+.175*n+.00085*n*n
-  return {title:['Normal','Elite','Mini Boss','Floor Guardian','Legendary Guardian','Sovereign Boss'][k],
+  return {kindIndex:k,gems:[0,1,3,5,10,15][k],firstGems:[0,2,10,25,75,150][k],title:['Normal','Elite','Mini Boss','Floor Guardian','Legendary Guardian','Sovereign Boss'][k],
     boss:kind>1,hp:Math.ceil(58*growth*(k?3.6+.32*k:1)),atk:Math.ceil((8+.69*n+.0024*n*n)*(k?2+.08*k:1)),
     def:Math.floor(n/13+n*n/11000),crit:Math.min(.22,.0004*n),resist:Math.min(.85,(k?.45:0)+.00025*n),
     gold:Math.round(Math.round(normalGold*(1+k*.35))*(k?1.2:1)),
@@ -63,13 +80,14 @@ export function levelQuote(s,n,count){
   return {levels,gold,exp,need:need.exp,needGold:need.gold}
 }
 export function fresh(){
-  const s={version:0,wave:1,record:0,losses:0,level:1,xp:0,gold:0,exp:0,stones:0,books:0,scrolls:0,crystals:0,pity:0,
+  const s={...supplies(),version:0,wave:1,record:0,losses:0,level:1,xp:0,gold:0,exp:0,stones:0,books:0,scrolls:0,crystals:0,pity:0,
     heroes:{Bram:hero(),Zuri:hero(),Ivo:hero()},lineup:[...names],serial:1,bag:[{id:1,type:0,power:2,plus:0,rank:0}]}
   s.heroes.Zuri.gear[0]=1
   start(s)
   return s
 }
 export function migrate(s){
+  if(!s.boostItems)Object.assign(s,supplies())
   if(s.heroes)return s
   const stage=s.stage||((s.run||1)-1)*5+(s.floor||0)+1
   s.wave=s.wave||Math.max(1,(s.record||0)+1)
@@ -119,9 +137,11 @@ function finish(s,win,random,event){
   event.floor=n
   if(win){
     event.firstGold=n>s.record?info.firstGold:0
-    event.gold=info.gold+event.firstGold
+    const boost=(amount,i)=>Math.floor(amount*(100+(boosts[s.buffs[i]?.tier]||0))/100)
+    event.gold=boost(info.gold,0)+event.firstGold
     s.gold+=event.gold
-    s.exp+=event.exp=info.exp
+    s.exp+=event.exp=boost(info.exp,1)
+    if(info.boss)bossLoot(s,info,event,random)
     s.xp+=5
     if(s.xp>=100){s.xp-=100;s.level++}
     if(info.boss||random()<.14)s.stones+=1+Math.floor(n/100)
@@ -153,14 +173,22 @@ function summon(s,random){
   const duplicate=!!s.heroes[n]
   if(duplicate)s.heroes[n].dupes++
   else s.heroes[n]=hero()
-  s.scrolls--
+
   return {name:n,duplicate}
 }
-export function step(s,action,id,random=Math.random){
+export function step(s,action,id,random=Math.random,now=Date.now()){
   const n=id?.name,h=typeof n==='string'&&Object.hasOwn(s.heroes,n)?s.heroes[n]:null
   const item=s.bag.find(i=>i.id===(id?.item??id))
   let event=true
   if(action==='turn'){
+    // Count only consecutive battle turns. Offline gaps do not consume buffs.
+    const elapsed=Math.max(0,now-(s.lastTurnAt??now))
+    s.lastTurnAt=now
+    for(const [i,b] of s.buffs.entries()){
+      if(!b||elapsed>=5000)continue
+      b.ms-=elapsed
+      if(b.ms<=0)s.buffs[i]=null
+    }
     event=resolve(s,stats(s),random)
     const win=!s.mobs.some(a=>a.hp)
     if(win||!s.party.some(a=>a.hp))finish(s,win,random,event)
@@ -169,8 +197,19 @@ export function step(s,action,id,random=Math.random){
       id.some((name,i)=>typeof name!=='string'||!Object.hasOwn(roster,name)||(i<team(s).length?!s.heroes[name]:name!==s.lineup[i])))return false
     if(id.every((name,i)=>s.lineup[i]===name))delete s.pendingLineup
     else s.pendingLineup=[...id]
-  }else if(action==='summon'&&[1,10].includes(id)&&s.scrolls>=id){
-    event={pulls:Array.from({length:id},()=>summon(s,random))}
+  }else if(action==='useScroll'&&Number.isInteger(id)&&s.boostItems[id]>0){
+    const i=Math.floor(id/3),tier=id%3,b=s.buffs[i]
+    if(b&&b.tier!==tier)return false
+    s.boostItems[id]--
+    s.buffs[i]={tier,ms:(b?.ms||0)+1800000}
+    s.lastTurnAt=now
+  }else if(action==='summon'&&[1,10].includes(id?.count??id)){
+    const count=id?.count??id
+    const {scrolls,gems}=summonPrice(s,count)
+    if(gems>s.gems||gems!==(id?.gems??0))return false
+    s.scrolls-=scrolls
+    s.gems-=gems
+    event={pulls:Array.from({length:count},()=>summon(s,random))}
   }else if(action==='level'&&h&&[1,10,300,400].includes(id.count)){
     const q=levelQuote(s,n,id.count)
     if(!q.levels)return false
