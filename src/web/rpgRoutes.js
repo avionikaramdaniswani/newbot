@@ -48,9 +48,12 @@ export async function registerRpg(app,db){
       .header('Cache-Control',mime==='image/png'?'public, max-age=86400':'no-cache')
       .header('Referrer-Policy','no-referrer').send(await readFile(path)))
   }
-  for(const {name:hero,pack} of heroes){
+  const chibi='Mution-Chronicles-UR-Chibi'
+  app.get('/rpg/chibi/animations.json',async (_,reply)=>reply.type('application/json')
+    .header('Cache-Control','no-cache').send(await readFile(new URL('../../Asset/'+chibi+'/animations.json',import.meta.url))))
+  for(const {name:hero,pack,tier} of heroes){
     if(!pack)continue
-    const folder=hero==='Veya'?'Veya-PNG-Pack':hero
+    const folder=tier==='UR'?chibi+'/'+hero:hero==='Veya'?'Veya-PNG-Pack':hero
     for(const name of ['run','idle','attack_1','attack_2','attack_3','ultimate','hit','death','victory','portrait']){
       const path=new URL('../../Asset/'+folder+'/'+name+'.png',import.meta.url)
       app.get('/rpg/'+pack+'/'+name+'.png',async (_,reply)=>reply.type('image/png')

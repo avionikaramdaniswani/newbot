@@ -1,0 +1,449 @@
+{
+  "style": "Chibi 2D non-pixel",
+  "grid": {
+    "cellWidth": 256,
+    "cellHeight": 256,
+    "columns": 4,
+    "readOrder": "row-major"
+  },
+  "origin": {
+    "x": 0.45703125,
+    "y": 0.85546875,
+    "pixels": [
+      117,
+      219
+    ]
+  },
+  "heroes": {
+    "Lumi": {
+      "role": "Fighter / Light",
+      "animations": {
+        "idle": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null
+        },
+        "run": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null
+        },
+        "attack_1": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9
+        },
+        "attack_2": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11
+        },
+        "attack_3": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11
+        },
+        "ultimate": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16
+        },
+        "hit": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4
+        },
+        "death": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null
+        },
+        "victory": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null
+        }
+      }
+    },
+    "Neris": {
+      "role": "Tank / Water",
+      "animations": {
+        "idle": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null
+        },
+        "run": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null
+        },
+        "attack_1": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9
+        },
+        "attack_2": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11
+        },
+        "attack_3": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11
+        },
+        "ultimate": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16
+        },
+        "hit": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4
+        },
+        "death": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null
+        },
+        "victory": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null
+        }
+      }
+    },
+    "Sylva": {
+      "role": "Archer / Wind",
+      "animations": {
+        "idle": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null
+        },
+        "run": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null
+        },
+        "attack_1": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9
+        },
+        "attack_2": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11
+        },
+        "attack_3": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11
+        },
+        "ultimate": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16
+        },
+        "hit": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4
+        },
+        "death": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null
+        },
+        "victory": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null
+        }
+      }
+    },
+    "Raigor": {
+      "role": "Mage / Lightning",
+      "animations": {
+        "idle": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null
+        },
+        "run": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null
+        },
+        "attack_1": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9
+        },
+        "attack_2": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11
+        },
+        "attack_3": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11
+        },
+        "ultimate": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16
+        },
+        "hit": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4
+        },
+        "death": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null
+        },
+        "victory": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null
+        }
+      }
+    },
+    "Amara": {
+      "role": "Healer / Light",
+      "animations": {
+        "idle": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null
+        },
+        "run": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null
+        },
+        "attack_1": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9
+        },
+        "attack_2": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11
+        },
+        "attack_3": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11
+        },
+        "ultimate": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16
+        },
+        "hit": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4
+        },
+        "death": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null
+        },
+        "victory": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "columns": 4,
+          "frames": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null
+        }
+      }
+    }
+  }
+}

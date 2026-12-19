@@ -149,15 +149,18 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
   const {heroes}=await import('../src/web/rpg/heroes.js')
   const ur=heroes.filter(h=>h.tier==='UR')
   assert.deepEqual(ur.map(h=>[h.name,h.role,h.element]),[
-    ['Aether','Fighter','Cahaya'],['Sylva','Archer','Angin'],['Raigor','Mage','Petir'],
+    ['Lumi','Fighter','Cahaya'],['Sylva','Archer','Angin'],['Raigor','Mage','Petir'],
     ['Amara','Healer','Cahaya'],['Neris','Tank','Air']
   ])
+  const manifest=(await app.inject('/rpg/chibi/animations.json')).json()
   for(const hero of ur){
+    const clips=manifest.heroes[hero.name].animations
+    assert.equal(Object.values(clips).reduce((sum,c)=>sum+c.frames,0),208)
     for(const pose of ['portrait','idle','run','attack_1','attack_2','attack_3','ultimate','hit','death','victory']){
       const response=await app.inject('/rpg/'+hero.pack+'/'+pose+'.png')
       assert.equal(response.statusCode,200)
       const png=response.rawPayload
-      assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],pose==='portrait'?[1024,1024]:[640,160])
+      assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],pose==='portrait'?[640,640]:[1024,256*Math.ceil(clips[pose].frames/4)])
     }
   }
   for(let i=5;i<36;i++){

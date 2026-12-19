@@ -1,4 +1,4 @@
-import {heroes} from './heroes.js?v=ur3'
+import {heroes} from './heroes.js?v=chibi1'
 
 let current
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -6,10 +6,84 @@ const colors={Api:'#ffad59',Air:'#86deff',Cahaya:'#ffdf92',Es:'#cafaff',Petir:'#
   Kegelapan:'#ca99ff',Bumi:'#efbd73',Angin:'#bcffb1',Divine:'#ffbfe5',Void:'#a68aff'}
 const speeds={Tank:3150,Fighter:2200,Archer:2460,Mage:2900,Healer:3200,Assassin:1950}
 
+let manifest
+async function showChibi(host,hero){
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=256
+  canvas.className='idleCanvas'
+  canvas.style.cssText='width:auto!important;height:90%!important;bottom:5%;image-rendering:auto;pointer-events:auto;cursor:pointer'
+  canvas.setAttribute('role','button')
+  canvas.setAttribute('aria-label','Lihat animasi '+hero.name)
+  canvas.tabIndex=0
+  host.replaceChildren(canvas)
+  const ctx=canvas.getContext('2d')
+  const actions=['attack_1','attack_2','attack_3','ultimate','run','hit','death','victory']
+  let turn=0,busy=true,animations,idle
+  async function load(action){
+    const img=new Image()
+    img.src='/rpg/'+hero.pack+'/'+action+'.png'
+    await img.decode()
+    return {img,...animations[action]}
+  }
+  try{
+    manifest??=fetch('/rpg/chibi/animations.json').then(r=>{
+      if(!r.ok)throw Error('Manifest')
+      return r.json()
+    }).catch(err=>{manifest=null;throw err})
+    animations=(await manifest).heroes[hero.name].animations
+    if(!canvas.isConnected)return
+    idle=await load('idle')
+    if(!canvas.isConnected)return
+  }catch{
+    const retry=document.createElement('button')
+    retry.textContent='Muat ulang '+hero.name
+    retry.onclick=()=>showChibi(host,hero)
+    canvas.replaceWith(retry)
+    return
+  }
+  let clip,start,frame
+  function play(next){
+    clip=next
+    start=performance.now()
+    frame=-1
+    draw(start)
+  }
+  function draw(now){
+    const n=Math.floor(Math.max(0,now-start)*clip.fps/1000)
+    if(clip!==idle&&n>=clip.frames){
+      busy=false
+      return play(idle)
+    }
+    const i=reduced.matches&&clip===idle?0:n%clip.frames
+    if(frame===i)return
+    frame=i
+    const {img,columns,frameWidth:w,frameHeight:h}=clip
+    ctx.clearRect(0,0,256,256)
+    ctx.drawImage(img,i%columns*w,Math.floor(i/columns)*h,w,h,0,0,256,256)
+  }
+  current={draw}
+  play(idle)
+  busy=false
+  canvas.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();canvas.click()}
+  }
+  canvas.onclick=async()=>{
+    if(busy)return
+    busy=true
+    try{
+      const next=await load(actions[turn%actions.length])
+      if(!canvas.isConnected)return
+      play(next)
+      turn++
+    }catch{busy=false}
+  }
+}
+
 export function showFigure(host,index,name,portraits){
   current=null
   host.style.backgroundImage='url(/rpg/lantern-forest.png)'
   const {pack}=heroes[index]
+  if(heroes[index].tier==='UR')return showChibi(host,heroes[index])
   if(pack){
     const figure=document.createElement('div')
     figure.className='idleCanvas'
@@ -74,6 +148,7 @@ export function showFigure(host,index,name,portraits){
 
 export function animateFigure(time){
   if(!current)return
+  if(current.draw)return current.draw(time)
   const {ctx,img,index,period,color,last}=current
   const canvas=ctx.canvas
   if(!canvas.isConnected||time-last<40)return

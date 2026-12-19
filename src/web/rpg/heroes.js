@@ -35,7 +35,7 @@ const entries=[
   ['Isolde','SSR','Mage','Es','Ratu Musim Dingin','Isolde membekukan istananya demi menghentikan waktu di kamar sang pangeran.'],
   ['Vesper','SSR','Assassin','Kegelapan','Topeng Bulan Darah','Vesper mengenakan topeng milik orang terakhir yang pernah melihat wajahnya.'],
 
-  ['Aether','UR','Fighter','Cahaya','Pedang Surya','Saat fajar, Aether mengangkat pedangnya untuk menangkap sinar pertama. Bilahnya tetap menyala hingga malam.'],
+  ['Lumi','UR','Fighter','Cahaya','Pedang Surya','Saat fajar, Lumi mengangkat pedangnya untuk menangkap sinar pertama. Bilahnya tetap menyala hingga malam.'],
   ['Sylva','UR','Archer','Angin','Sayap Angin','Sayap di kedua ujung busur Sylva mengepak sesaat sebelum anak panahnya melesat.'],
   ['Raigor','UR','Mage','Petir','Penguasa Guntur','Raigor membelah kilat ungu menjadi cabang-cabang kecil yang menyambar barisan lawan.'],
   ['Amara','UR','Healer','Cahaya','Teratai Fajar','Kitab yang melayang di sisi Amara membuka halamannya sendiri saat seorang kawan terluka. Dari tiap halaman tumbuh teratai cahaya.'],
@@ -47,7 +47,7 @@ const entries=[
 // Keep the original atlas coordinates when swapping party and gallery slots.
 export const heroes=entries.map(([name,tier,role,element,title,lore],i)=>({
   name,tier,role,element,title,lore,
-  pack:tier==='UR'||['Bram','Veya','Zuri','Ivo'].includes(name)?name.toLowerCase():null,
+  pack:tier==='UR'?'chibi/'+name.toLowerCase():['Bram','Veya','Zuri','Ivo'].includes(name)?name.toLowerCase():null,
   originalSlot:i,
   sheet:i<5?'heroes':'atlas'+Math.floor((i-5)/8),
   tile:i<5?i:(i-5)%8
