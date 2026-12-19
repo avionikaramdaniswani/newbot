@@ -14,20 +14,25 @@ async function showChibi(host,hero){
   canvas.setAttribute('role','button')
   canvas.setAttribute('aria-label','Lihat animasi '+hero.name)
   canvas.tabIndex=0
-  const preview=new Image()
-  preview.onerror=()=>{
-    if(!idleShown)canvas.style.background='center / contain no-repeat url(/rpg/'+hero.pack+'/portrait.png)'
-  }
-  let idleShown=false
-  preview.src='/rpg/hd/Detail/'+hero.name+'/hero-768.png'
-  canvas.style.background='center / contain no-repeat url('+preview.src+')'
+  canvas.width=canvas.height=512
   host.replaceChildren(canvas)
+  function staticPose(){
+    const preview=new Image()
+    preview.onerror=()=>{canvas.style.background='center / contain no-repeat url(/rpg/'+hero.pack+'/portrait.png)'}
+    preview.src='/rpg/hd/Detail/'+hero.name+'/hero-768.png'
+    canvas.style.background='center / contain no-repeat url('+preview.src+')'
+  }
   if(reduced.matches){
+    staticPose()
     canvas.removeAttribute('tabindex')
     canvas.setAttribute('role','img')
     canvas.setAttribute('aria-label',hero.name)
     return
   }
+  const loading=document.createElement('span')
+  loading.textContent='Memuat…'
+  loading.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:12px;color:white;text-shadow:0 1px 4px black'
+  const wait=setTimeout(()=>{if(canvas.isConnected)host.append(loading)},350)
   const ctx=canvas.getContext('2d')
   // Scale directly from the source frame to physical pixels, including after rotation.
   function sizePreview(){
@@ -98,10 +103,14 @@ async function showChibi(host,hero){
       idle=await loadLegacy('idle')
       if(!canvas.isConnected)return
     }catch{
+      staticPose()
       canvas.setAttribute('aria-label','Coba lagi animasi '+hero.name)
       canvas.onclick=()=>showChibi(host,hero)
       return
     }
+  }finally{
+    clearTimeout(wait)
+    loading.remove()
   }
   let clip,start,frame
   function play(next){
@@ -130,7 +139,6 @@ async function showChibi(host,hero){
     // Restore trimmed atlas offsets in the logical 512px cell.
     const {img,frame:src,spriteSourceSize:dst,sourceSize}=clip.sequence[i]
     const scale=canvas.width/sourceSize.w
-    if(!idleShown){idleShown=true;canvas.style.background='none'}
     ctx.clearRect(0,0,canvas.width,canvas.height)
     ctx.drawImage(img,src.x,src.y,src.w,src.h,dst.x*scale,dst.y*scale,dst.w*scale,dst.h*scale)
   }
