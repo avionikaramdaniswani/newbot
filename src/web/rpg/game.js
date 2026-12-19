@@ -7,7 +7,7 @@ export const tiers={R:[1,100,3],SR:[1.12,150,4],SSR:[1.25,200,5],UR:[1.45,300,6]
 export const limits=n=>tiers[roster[n].tier]
 export const copies=[0,1,2,3,5,8,12]
 export const price=i=>Math.ceil(i.power*(1+i.rank*.25)+10)
-export const cost=i=>Math.ceil(60*(1+i.rank)**1.7*(1+i.plus*.32)**2)
+export const cost=i=>Math.ceil(51*(1+i.rank)**1.7*(1+i.plus*.32)**2)
 export const stones=i=>1+Math.floor(i.plus/5)
 export const chance=i=>i.fails>=5?100:[100,90,75,60,45,30,0][Math.floor(i.plus/5)]
 export const owner=(s,id)=>Object.keys(s.heroes).find(n=>s.heroes[n].gear.includes(id))
@@ -15,11 +15,14 @@ export const checkpoint=s=>Math.floor(s.record/100)*100
 export const restart=s=>Math.max(1,checkpoint(s)-35*Math.floor(s.losses/3))
 export function floorInfo(n){
   const [kind,k]=[[1000,5],[500,4],[100,3],[50,2],[10,1],[1,0]].find(([every])=>n%every===0)
+  const normalGold=50+4*n+.7*n**1.42
   const growth=2+.175*n+.00085*n*n
   return {title:['Normal','Elite','Mini Boss','Floor Guardian','Legendary Guardian','Sovereign Boss'][k],
     boss:kind>1,hp:Math.ceil(58*growth*(k?3.6+.32*k:1)),atk:Math.ceil((8+.69*n+.0024*n*n)*(k?2+.08*k:1)),
     def:Math.floor(n/13+n*n/11000),crit:Math.min(.22,.0004*n),resist:Math.min(.85,(k?.45:0)+.00025*n),
-    gold:Math.round((50+4*n+.7*n**1.42)*(1+k*.35)),exp:Math.round((10+.9*n+.12*n**1.43)*(1+k*.35)),
+    gold:Math.round(Math.round(normalGold*(1+k*.35))*(k?1.2:1)),
+    firstGold:n%25===0?2*Math.round(normalGold):0,
+    exp:Math.round((10+.9*n+.12*n**1.43)*(1+k*.35)),
     drop:Math.min(.5,.05+.007*Math.sqrt(n)+k*.05)}
 }
 function hero(level=1){
@@ -46,14 +49,18 @@ export function stats(s,name){
 export const teamCP=s=>Object.values(stats(s)).reduce((sum,h)=>sum+h.cp,0)
 export function levelQuote(s,n,count){
   const l=s.heroes[n].level,[rate,cap]=limits(n)
+  const quote=level=>{
+    const base=Math.ceil(rate*(15+20*level**1.9))
+    return {exp:Math.ceil(base*115/100),gold:Math.ceil(base*32/10)}
+  }
   let gold=0,exp=0,levels=0
   while(l+levels<cap&&levels<count){
-    const next=Math.ceil(rate*(15+20*(l+levels)**1.9))
-    if(exp+next>s.exp||gold+next*4>s.gold)break
-    levels++;exp+=next;gold+=next*4
+    const next=quote(l+levels)
+    if(exp+next.exp>s.exp||gold+next.gold>s.gold)break
+    levels++;exp+=next.exp;gold+=next.gold
   }
-  const need=Math.ceil(rate*(15+20*l**1.9))
-  return {levels,gold,exp,need}
+  const need=quote(l)
+  return {levels,gold,exp,need:need.exp,needGold:need.gold}
 }
 export function fresh(){
   const s={version:0,wave:1,record:0,losses:0,level:1,xp:0,gold:0,exp:0,stones:0,books:0,scrolls:0,crystals:0,pity:0,
@@ -111,7 +118,9 @@ function finish(s,win,random,event){
   event.win=win
   event.floor=n
   if(win){
-    s.gold+=event.gold=info.gold
+    event.firstGold=n>s.record?info.firstGold:0
+    event.gold=info.gold+event.firstGold
+    s.gold+=event.gold
     s.exp+=event.exp=info.exp
     s.xp+=5
     if(s.xp>=100){s.xp-=100;s.level++}

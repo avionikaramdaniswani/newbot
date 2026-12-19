@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fresh,step,migrate} from '../src/web/rpg/game.js'
+import {fresh,step,migrate,levelQuote,floorInfo,cost} from '../src/web/rpg/game.js'
 import {createShop} from '../src/core/shop.js'
 
 function full(){
@@ -37,6 +37,29 @@ function clear(s){
   s.mobs.forEach((m,i)=>{m.hp=i?0:1;m.def=0})
   return step(s,'turn',null,()=>.99)
 }
+test('Level quotes use independent prices and match bulk deductions',()=>{
+  const s=fresh()
+  Object.assign(s,{gold:100000,exp:100000})
+  const one=levelQuote(s,'Bram',1)
+  assert.deepEqual([one.needGold,one.need],[112,41])
+  const bulk=levelQuote(s,'Bram',10)
+  assert.ok(step(s,'level',{name:'Bram',count:10}))
+  assert.deepEqual([s.gold,s.exp],[100000-bulk.gold,100000-bulk.exp])
+  assert.equal(cost({rank:0,plus:0}),51)
+})
+test('Every 25th floor pays its bonus once, including bosses',()=>{
+  for(const n of [25,50,75,100]){
+    const s=fresh(),base=50+4*n+.7*n**1.42
+    const expected=n===100?2.05:n===50?1.7:1
+    const gold=Math.round(Math.round(base*expected)*(n%50===0?1.2:1))
+    s.wave=n
+    assert.equal(clear(s).gold,gold+2*Math.round(base))
+    s.wave=n
+    assert.equal(clear(s).gold,gold)
+    assert.equal(s.gold,2*gold+2*Math.round(base))
+  }
+  assert.equal(floorInfo(24).firstGold,0)
+})
 test('Veya and scroll awarded only once, repeats grant farming rewards',()=>{
   const s=fresh()
   assert.deepEqual(Object.keys(s.heroes),['Bram','Zuri','Ivo'])

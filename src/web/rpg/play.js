@@ -2,7 +2,7 @@ import {showFigure,animateFigure} from './figures.js?v=tower2'
 import {heroes,tiers} from './heroes.js?v=tower2'
 import {attack,idle,prepareClip} from './combat.js?v=tower2'
 import {official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=tower2'
-import {stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=tower2'
+import {stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=economy1'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -215,7 +215,7 @@ function updateVitals(){
   if(panel.dataset.key===key)return
   panel.dataset.key=key
   panel.innerHTML='<button class="wide" data-grow="skill" '+(l===10||s.books<l||s.gold<l*l*250?'disabled':'')+'>'+skills[name][trained][0]+' · Lv. '+l+(l<10?' → '+(l+1)+' · '+l+' buku + '+fmt(l*l*250)+' emas':' MAX')+'</button>'+wallet()+
-    '<h3>Level '+h.level+' / '+cap+'</h3>'+(h.level<cap?'<small>Level berikutnya · '+fmt(q.need)+' EXP + '+fmt(4*q.need)+' emas</small><div class="ops">'+[1,10,400].map(count=>{
+    '<h3>Level '+h.level+' / '+cap+'</h3>'+(h.level<cap?'<small>Level berikutnya · '+fmt(q.need)+' EXP + '+fmt(q.needGold)+' emas</small><div class="ops">'+[1,10,400].map(count=>{
       const x=levelQuote(s,name,count)
       return '<button data-grow="level" data-count="'+count+'" '+(!x.levels?'disabled':'')+'>'+(count===400?'MAX ':'')+'+'+(x.levels||(count===400?0:count))+(x.levels?'<small>'+fmt(x.exp)+' EXP<br>'+fmt(x.gold)+' emas</small>':'')+'</button>'
     }).join('')+'</div>':'')+
@@ -286,7 +286,7 @@ async function tick(){
       if(event.win)for(const unit of units)if(unit.pack&&unit.node.visible)unit.victoryAt=scene.time.now
       if(event.win!==undefined){
         const item=event.item
-        notice(event.win?'+'+fmt(event.gold)+' emas · +'+fmt(event.exp)+' EXP'+(event.milestone?' · '+event.milestone:item?' · '+rarity[item.rank]:''):(next.losses>=3?'Auto Recovery':'Kalah')+' · Floor '+event.floor+' → '+next.wave)
+        notice(event.win?'+'+fmt(event.gold)+' emas'+(event.firstGold?' (termasuk bonus)':'')+' · +'+fmt(event.exp)+' EXP'+(event.milestone?' · '+event.milestone:item?' · '+rarity[item.rank]:''):(next.losses>=3?'Auto Recovery':'Kalah')+' · Floor '+event.floor+' → '+next.wave)
         delay=event.win?550:2000
       }
     }
@@ -328,14 +328,14 @@ function refreshPool(){
 }
 function refreshTower(){
   const f=floorInfo(s.wave)
-  $('record').innerHTML='<b>Floor '+s.wave+' · '+f.title+'</b><p>Rekor '+s.record+' · Checkpoint '+checkpoint(s)+' · '+fmt(teamCP(s))+' CP</p><p>HP '+fmt(f.hp)+' · ATK '+fmt(f.atk)+' · DEF '+fmt(f.def)+'</p><p>+'+fmt(f.gold)+' emas · +'+fmt(f.exp)+' EXP · '+Math.round(f.drop*100)+'% drop</p><small>Kalah '+s.losses+'× tanpa rekor baru. Jika kalah lagi, mulai di Floor '+restart({...s,losses:s.losses+1})+'. Setiap 3 kekalahan mundur 35 floor dari checkpoint secara kumulatif.</small>'
+  $('record').innerHTML='<b>Floor '+s.wave+' · '+f.title+'</b><p>Rekor '+s.record+' · Checkpoint '+checkpoint(s)+' · '+fmt(teamCP(s))+' CP</p><p>HP '+fmt(f.hp)+' · ATK '+fmt(f.atk)+' · DEF '+fmt(f.def)+'</p><p>+'+fmt(f.gold)+' emas'+(s.wave>s.record&&f.firstGold?' + '+fmt(f.firstGold)+' bonus':'')+' · +'+fmt(f.exp)+' EXP · '+Math.round(f.drop*100)+'% drop</p><small>Kalah '+s.losses+'× tanpa rekor baru. Jika kalah lagi, mulai di Floor '+restart({...s,losses:s.losses+1})+'. Setiap 3 kekalahan mundur 35 floor dari checkpoint secara kumulatif.</small>'
 }
 async function openTower(){
   if(modal.open||!s)return
   view='tower'
   activeTab('tower')
   $('heading').textContent='Menara Abadi'
-  $('content').innerHTML='<div id="record"></div><button data-pool class="wide">Summon Hero</button><details><summary>Hadiah pencapaian</summary>'+Object.entries(milestones).map(([n,v])=>'<p>'+n+' · '+v+' '+(s.record>=n?'✓':'')+'</p>').join('')+'</details><h3>Top 10 Global</h3><div id="board"></div>'
+  $('content').innerHTML='<div id="record"></div><button data-pool class="wide">Summon Hero</button><details><summary>Hadiah pencapaian</summary><p>Setiap 25 Floor pertama kali ditaklukkan, bonus emas senilai 2 kemenangan normal.</p>'+Object.entries(milestones).map(([n,v])=>'<p>'+n+' · '+v+' '+(s.record>=n?'✓':'')+'</p>').join('')+'</details><h3>Top 10 Global</h3><div id="board"></div>'
   refreshTower()
   modal.showModal()
   const board=$('board')
