@@ -1,7 +1,7 @@
 import {heroes} from './rpg/heroes.js'
 import {createHash,randomBytes,randomInt} from 'node:crypto'
 import {createRequire} from 'node:module'
-import {readFile} from 'node:fs/promises'
+import {readFile,readdir} from 'node:fs/promises'
 import sharp from 'sharp'
 import {fileURLToPath} from 'node:url'
 import {fresh,step,migrate} from './rpg/game.js'
@@ -49,11 +49,18 @@ export async function registerRpg(app,db){
       .header('Referrer-Policy','no-referrer').send(await readFile(path)))
   }
   const chibi='Mution-Chronicles-UR-Chibi'
-  app.get('/rpg/chibi/animations.json',async (_,reply)=>reply.type('application/json')
-    .header('Cache-Control','no-cache').send(await readFile(new URL('../../Asset/'+chibi+'/animations.json',import.meta.url))))
+  const hdRoot=new URL('../../Asset/'+chibi+'/',import.meta.url)
+  for(const file of await readdir(hdRoot,{recursive:true})){
+    const asset=file.replaceAll('\\','/')
+    if(!/^(?:animations\.json|(?:Detail|Battle)\/[\w/-]+\.(?:json|png))$/.test(asset))continue
+    const path=new URL(asset,hdRoot)
+    app.get('/rpg/hd/'+asset,async (_,reply)=>reply
+      .type(asset.endsWith('.png')?'image/png':'application/json')
+      .header('Cache-Control','public, max-age=86400').send(await readFile(path)))
+  }
   for(const {name:hero,pack,tier} of heroes){
-    if(!pack)continue
-    const folder=tier==='UR'?chibi+'/'+hero:hero==='Veya'?'Veya-PNG-Pack':hero
+    if(!pack||tier==='UR')continue
+    const folder=hero==='Veya'?'Veya-PNG-Pack':hero
     for(const name of ['run','idle','attack_1','attack_2','attack_3','ultimate','hit','death','victory','portrait']){
       const path=new URL('../../Asset/'+folder+'/'+name+'.png',import.meta.url)
       app.get('/rpg/'+pack+'/'+name+'.png',async (_,reply)=>reply.type('image/png')

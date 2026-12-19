@@ -14,7 +14,14 @@ async function showChibi(host,hero){
   canvas.setAttribute('role','button')
   canvas.setAttribute('aria-label','Lihat animasi '+hero.name)
   canvas.tabIndex=0
+  canvas.style.background='center / contain no-repeat url(/rpg/hd/Detail/'+hero.name+'/hero-768.png)'
   host.replaceChildren(canvas)
+  if(reduced.matches){
+    canvas.removeAttribute('tabindex')
+    canvas.setAttribute('role','img')
+    canvas.setAttribute('aria-label',hero.name)
+    return
+  }
   const ctx=canvas.getContext('2d')
   // Scale directly from the source frame to physical pixels, including after rotation.
   function sizePreview(){
@@ -35,17 +42,31 @@ async function showChibi(host,hero){
   const actions=['attack_1','attack_2','attack_3','ultimate','run','hit','death','victory']
   let turn=0,busy=true,animations,idle
   async function load(action){
-    const img=new Image()
-    img.src='/rpg/'+hero.pack+'/'+action+'.png'
-    await img.decode()
-    return {img,...animations[action]}
+    const spec=animations[action]
+    const url='/rpg/hd/'+spec.asset
+    const response=await fetch(url)
+    if(!response.ok)throw Error('Atlas')
+    const {textures}=await response.json()
+    const frames=new Map()
+    await Promise.all(textures.map(async page=>{
+      const img=new Image()
+      img.src=url.slice(0,url.lastIndexOf('/')+1)+page.image
+      await img.decode()
+      for(const entry of page.frames)frames.set(entry.filename,{img,...entry})
+    }))
+    const sequence=Array.from({length:spec.count},(_,i)=>{
+      const entry=frames.get(spec.framePrefix+String(i).padStart(spec.zeroPad,'0'))
+      if(!entry)throw Error('Frame')
+      return entry
+    })
+    return {sequence,frames:spec.count,fps:spec.fps}
   }
   try{
-    manifest??=fetch('/rpg/chibi/animations.json').then(r=>{
+    manifest??=fetch('/rpg/hd/animations.json').then(r=>{
       if(!r.ok)throw Error('Manifest')
       return r.json()
     }).catch(err=>{manifest=null;throw err})
-    animations=(await manifest).heroes[hero.name].animations
+    animations=(await manifest).heroes[hero.name].battle
     if(!canvas.isConnected)return
     idle=await load('idle')
     if(!canvas.isConnected)return
@@ -80,9 +101,12 @@ async function showChibi(host,hero){
     const i=reduced.matches&&clip===idle?0:n%clip.frames
     if(frame===i)return
     frame=i
-    const {img,columns,frameWidth:w,frameHeight:h}=clip
+    // Restore trimmed atlas offsets in the logical 512px cell.
+    const {img,frame:src,spriteSourceSize:dst,sourceSize}=clip.sequence[i]
+    const scale=canvas.width/sourceSize.w
+    canvas.style.background='none'
     ctx.clearRect(0,0,canvas.width,canvas.height)
-    ctx.drawImage(img,i%columns*w,Math.floor(i/columns)*h,w,h,0,0,canvas.width,canvas.height)
+    ctx.drawImage(img,src.x,src.y,src.w,src.h,dst.x*scale,dst.y*scale,dst.w*scale,dst.h*scale)
   }
   current={draw}
   play(idle)

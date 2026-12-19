@@ -152,15 +152,31 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
     ['Lumi','Fighter','Cahaya'],['Sylva','Archer','Angin'],['Raigor','Mage','Petir'],
     ['Amara','Healer','Cahaya'],['Neris','Tank','Air']
   ])
-  const manifest=(await app.inject('/rpg/chibi/animations.json')).json()
+  const manifest=(await app.inject('/rpg/hd/animations.json')).json()
   for(const hero of ur){
-    const clips=manifest.heroes[hero.name].animations
-    assert.equal(Object.values(clips).reduce((sum,c)=>sum+c.frames,0),208)
-    for(const pose of ['portrait','idle','run','attack_1','attack_2','attack_3','ultimate','hit','death','victory']){
-      const response=await app.inject('/rpg/'+hero.pack+'/'+pose+'.png')
-      assert.equal(response.statusCode,200)
+    const {battle,detail}=manifest.heroes[hero.name]
+    async function checkImage(path,w,h){
+      const response=await app.inject('/rpg/hd/'+path)
+      assert.equal(response.statusCode,200,path)
       const png=response.rawPayload
-      assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],pose==='portrait'?[640,640]:[1024,256*Math.ceil(clips[pose].frames/4)])
+      assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[w,h])
+    }
+    await checkImage(detail.hero,768,768)
+    await checkImage(detail.portrait,1024,1024)
+    assert.equal(Object.keys(battle).length,9)
+    assert.equal(Object.values(battle).reduce((sum,c)=>sum+c.count,0),208)
+    for(const clip of Object.values(battle)){
+      const atlas=(await app.inject('/rpg/hd/'+clip.asset)).json()
+      const names=new Set()
+      for(const page of atlas.textures){
+        await checkImage(clip.asset.slice(0,clip.asset.lastIndexOf('/')+1)+page.image,page.size.w,page.size.h)
+        for(const f of page.frames){
+          assert.equal(f.rotated,false)
+          assert.equal(f.sourceSize.w,512)
+          names.add(f.filename)
+        }
+      }
+      for(let i=0;i<clip.count;i++)assert.ok(names.has(clip.framePrefix+String(i).padStart(clip.zeroPad,'0')))
     }
   }
   for(let i=5;i<36;i++){
