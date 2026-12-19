@@ -14,7 +14,13 @@ async function showChibi(host,hero){
   canvas.setAttribute('role','button')
   canvas.setAttribute('aria-label','Lihat animasi '+hero.name)
   canvas.tabIndex=0
-  canvas.style.background='center / contain no-repeat url(/rpg/hd/Detail/'+hero.name+'/hero-768.png)'
+  const preview=new Image()
+  preview.onerror=()=>{
+    if(!idleShown)canvas.style.background='center / contain no-repeat url(/rpg/'+hero.pack+'/portrait.png)'
+  }
+  let idleShown=false
+  preview.src='/rpg/hd/Detail/'+hero.name+'/hero-768.png'
+  canvas.style.background='center / contain no-repeat url('+preview.src+')'
   host.replaceChildren(canvas)
   if(reduced.matches){
     canvas.removeAttribute('tabindex')
@@ -41,7 +47,22 @@ async function showChibi(host,hero){
   }
   const actions=['attack_1','attack_2','attack_3','ultimate','run','hit','death','victory']
   let turn=0,busy=true,animations,idle
+  // During a rolling deploy the running server may still expose the 256px sheets.
+  let legacy=false
+  async function loadLegacy(action){
+    const img=new Image()
+    img.src='/rpg/'+hero.pack+'/'+action+'.png'
+    await img.decode()
+    if(img.naturalWidth!==1024||img.naturalHeight%256)throw Error('Sprite')
+    const frames=img.naturalHeight/256*4
+    const sequence=Array.from({length:frames},(_,i)=>({
+      img,frame:{x:i%4*256,y:Math.floor(i/4)*256,w:256,h:256},
+      spriteSourceSize:{x:0,y:0,w:256,h:256},sourceSize:{w:256}
+    }))
+    return {sequence,frames,fps:action==='idle'?15:['death','victory'].includes(action)?20:24}
+  }
   async function load(action){
+    if(legacy)return loadLegacy(action)
     const spec=animations[action]
     const url='/rpg/hd/'+spec.asset
     const response=await fetch(url)
@@ -71,11 +92,16 @@ async function showChibi(host,hero){
     idle=await load('idle')
     if(!canvas.isConnected)return
   }catch{
-    const retry=document.createElement('button')
-    retry.textContent='Muat ulang '+hero.name
-    retry.onclick=()=>showChibi(host,hero)
-    canvas.replaceWith(retry)
-    return
+    if(!canvas.isConnected)return
+    legacy=true
+    try{
+      idle=await loadLegacy('idle')
+      if(!canvas.isConnected)return
+    }catch{
+      canvas.setAttribute('aria-label','Coba lagi animasi '+hero.name)
+      canvas.onclick=()=>showChibi(host,hero)
+      return
+    }
   }
   let clip,start,frame
   function play(next){
@@ -104,7 +130,7 @@ async function showChibi(host,hero){
     // Restore trimmed atlas offsets in the logical 512px cell.
     const {img,frame:src,spriteSourceSize:dst,sourceSize}=clip.sequence[i]
     const scale=canvas.width/sourceSize.w
-    canvas.style.background='none'
+    if(!idleShown){idleShown=true;canvas.style.background='none'}
     ctx.clearRect(0,0,canvas.width,canvas.height)
     ctx.drawImage(img,src.x,src.y,src.w,src.h,dst.x*scale,dst.y*scale,dst.w*scale,dst.h*scale)
   }

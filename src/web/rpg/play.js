@@ -1,4 +1,4 @@
-import {showFigure,animateFigure} from './figures.js?v=atlasHD1'
+import {showFigure,animateFigure} from './figures.js?v=atlasHD2'
 import {heroes,tiers} from './heroes.js?v=chibi1'
 import {attack,idle} from './combat.js?v=ur3'
 import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=ur3'
@@ -162,6 +162,14 @@ function roster(){
     const cols=sheet==='heroes'?3:4
     const pos=(tile%cols)*100/(cols-1)+'% '+Math.floor(tile/cols)*100+'%'
     const portrait=tier==='UR'?'/rpg/hd/Detail/'+name+'/portrait-1024.png':'/rpg/'+pack+'/portrait.png'
+    if(tier==='UR'){
+      const probe=new Image()
+      probe.onerror=()=>{
+        const card=page.querySelector('[data-member="'+i+'"] .heroArt')
+        if(card)card.style.backgroundImage='url(/rpg/'+pack+'/portrait.png)'
+      }
+      probe.src=portrait
+    }
     const art=pack?'background:center/cover url('+portrait+')':'background-size:'+cols*100+'% 200%;background-image:url(/rpg/'+sheet+'.webp);background-position:'+pos
     return '<button class="heroCard tier'+tier+'" data-state="'+status(i)+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="'+art+'"></span>'+
       '<strong class="badge">'+tier+'</strong>'+elementIcon(element)+'<span class="requirement">'+status(i)+'</span>'+
