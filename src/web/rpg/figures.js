@@ -1,4 +1,4 @@
-import {heroes} from './heroes.js?v=rare2'
+import {heroes} from './heroes.js?v=ur3'
 
 let backdrop,current
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -69,7 +69,8 @@ export function showFigure(host,index,name,portraits){
     current={ctx,img,index,period:speeds[role]+(index%4)*80,color:colors[element],last:-Infinity}
     animateFigure(0)
   }
-  img.src=index<5?portraits[index]:'/rpg/figure/'+index+'.webp'
+  const slot=heroes[index].originalSlot
+  img.src=slot<5?portraits[slot]:'/rpg/figure/'+slot+'.webp'
 }
 
 export function animateFigure(time){

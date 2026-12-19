@@ -2,7 +2,7 @@ export const slots=['Pedang','Zirah','Cincin','Jubah']
 export const rarity=['Biasa','Langka','Epik','Legenda']
 export const price=item=>10*(1+item.rank)+5*item.plus
 export const cost=item=>20*(1+item.plus)
-export const names=['Bram','Kael','Lyra','Veya','Eira']
+export const names=['Bram','Zuri','Ivo','Veya','Eira']
 export const attackFactors=[.8,1.25,1.1,1.3,.9]
 export const unlock=[1,1,5,15,30]
 export function stats(s){

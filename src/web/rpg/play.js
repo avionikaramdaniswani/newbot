@@ -1,7 +1,7 @@
-import {showFigure,animateFigure} from './figures.js?v=rare2'
-import {heroes,tiers} from './heroes.js?v=rare2'
-import {attack,idle} from './combat.js?v=rare2'
-import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=rare2'
+import {showFigure,animateFigure} from './figures.js?v=ur3'
+import {heroes,tiers} from './heroes.js?v=ur3'
+import {attack,idle} from './combat.js?v=ur3'
+import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=ur3'
 import './sky.js?v=14'
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -29,7 +29,7 @@ let switching=false
 const colors=['#dedacc','#66caff','#cd92ff','#ffbf45']
 const frames=[[30,60,373,350],[463,80,329,325],[901,13,320,399],[1318,95,456,315],
   [43,558,332,308],[422,523,437,290],[879,505,356,354],[1268,443,490,429]]
-const units=[],portraits=[]
+const units=[],portraits=[],originalFigures=[]
 function notice(msg){
   clearTimeout(toast)
   $('notice').textContent=msg
@@ -47,7 +47,10 @@ function create(){
     const key=i===1||i>=5?'actors':'party'
     const frame=['h0','p0','h1','h2','h3'][i]||'p4'
     const pack=i<5?heroes[i].pack:null
-    if(i<5)portraits.push(pack?'/rpg/'+pack+'/portrait.png':this.textures.getBase64(key,frame))
+    if(i<5){
+      originalFigures[i]=this.textures.getBase64(key,frame)
+      portraits.push(pack?'/rpg/'+pack+'/portrait.png':originalFigures[i])
+    }
     const sprite=this.add.sprite(0,0,key,frame).setOrigin(.5,1)
     if(pack)sprite.setTexture(pack+'-idle',0).setOrigin(.5,141/160)
     const bar=this.add.rectangle(-21,4,42,4,0x080911).setOrigin(0)
@@ -109,7 +112,7 @@ function inventory(id){
 const traits=[
   'Berdiri paling depan dan menerima serangan pertama selama masih hidup.',
   'Menyerang musuh terdepan dengan tebasan pedang dari jarak dekat.',
-  'Membidik musuh terdepan dengan panah dari barisan belakang.',
+  'Membidik musuh terdepan dengan panah es dari barisan belakang.',
   'Melontarkan sihir dengan daya serang dasar tertinggi di tim.',
   'Memulihkan rekan dengan persentase HP terendah. Jika tim sehat, Eira menyerang.'
 ]
@@ -167,7 +170,7 @@ function inspect(i){
     '<div class="dossier"><h1>'+name+'</h1><div class="byline">'+title+'</div><div class="stage"><button data-cycle="-1" aria-label="Sebelumnya">‹</button><div class="figure"></div><button data-cycle="1" aria-label="Berikutnya">›</button></div>'+
     '<div id="vitals"></div><div class="statTitle">'+(i<5?'Statistik':'Estimasi berdasarkan role')+' · Lv. '+s.level+'</div><div id="numbers"></div>'+
     (i<5?'<p>'+traits[i]+'</p>':'')+'<p class="story">'+lore+'</p></div>'
-  showFigure(page.querySelector('.figure'),i,name,portraits)
+  showFigure(page.querySelector('.figure'),i,name,originalFigures)
   updateVitals()
 }
 page.onclick=e=>{

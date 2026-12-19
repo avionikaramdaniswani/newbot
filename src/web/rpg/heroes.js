@@ -35,18 +35,27 @@ const entries=[
   ['Isolde','SSR','Mage','Es','Ratu Musim Dingin','Isolde membekukan istananya demi menghentikan waktu di kamar sang pangeran.'],
   ['Vesper','SSR','Assassin','Kegelapan','Topeng Bulan Darah','Vesper mengenakan topeng milik orang terakhir yang pernah melihat wajahnya.'],
 
-  ['Aether','UR','Fighter','Cahaya','Kaisar Langit','Aether meninggalkan takhta awan ketika satu per satu bintang di mahkotanya padam.'],
-  ['Sylva','UR','Archer','Angin','Elang Zamrud','Sylva melihat medan perang melalui mata elang roh yang terikat pada busurnya.'],
-  ['Raigor','UR','Mage','Petir','Penguasa Guntur','Raigor memanggil badai dengan nama para raksasa yang tidur di bawah gunung.'],
-  ['Amara','UR','Healer','Cahaya','Pendeta Kupu Emas','Kupu-kupu Amara membawa kenangan pulang kepada mereka yang tersesat di alam mimpi.'],
-  ['Azrak','UR','Assassin','Api','Taring Neraka','Azrak mematahkan segel neraka untuk memburu pencuri api abadi.'],
+  ['Aether','UR','Fighter','Cahaya','Pedang Surya','Saat fajar, Aether mengangkat pedangnya untuk menangkap sinar pertama. Bilahnya tetap menyala hingga malam.'],
+  ['Sylva','UR','Archer','Angin','Sayap Angin','Sayap di kedua ujung busur Sylva mengepak sesaat sebelum anak panahnya melesat.'],
+  ['Raigor','UR','Mage','Petir','Penguasa Guntur','Raigor membelah kilat ungu menjadi cabang-cabang kecil yang menyambar barisan lawan.'],
+  ['Amara','UR','Healer','Cahaya','Teratai Fajar','Kitab yang melayang di sisi Amara membuka halamannya sendiri saat seorang kawan terluka. Dari tiap halaman tumbuh teratai cahaya.'],
+  ['Neris','UR','Tank','Air','Penjaga Pasang','Neris menyimpan gemuruh laut di balik perisai kerangnya. Sekali hentak, gelombang besar menyapu medan perang.'],
 
   ['Seraphina','EX','Mage','Divine','Dewi Keabadian','Seraphina menyimpan setiap kemungkinan masa depan dalam lingkaran bintang di belakang kepalanya.'],
   ['Veyr','EX','Assassin','Void','Pemangsa Dunia','Di antara dua detak waktu, Veyr melangkah melalui retakan ruang untuk menelan dunia yang sekarat.']
 ]
+// Keep the original atlas coordinates when swapping party and gallery slots.
 export const heroes=entries.map(([name,tier,role,element,title,lore],i)=>({
   name,tier,role,element,title,lore,
-  pack:['Bram','Veya','Zuri','Ivo'].includes(name)?name.toLowerCase():null,
+  pack:tier==='UR'||['Bram','Veya','Zuri','Ivo'].includes(name)?name.toLowerCase():null,
+  originalSlot:i,
   sheet:i<5?'heroes':'atlas'+Math.floor((i-5)/8),
   tile:i<5?i:(i-5)%8
 }))
+
+for(const [slot,name] of [[1,'Zuri'],[2,'Ivo']]){
+  const index=heroes.findIndex(hero=>hero.name===name)
+  const previous=heroes[slot]
+  heroes[slot]=heroes[index]
+  heroes[index]=previous
+}

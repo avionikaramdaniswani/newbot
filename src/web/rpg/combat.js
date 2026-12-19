@@ -48,8 +48,8 @@ export function attack(scene,units,e,speed){
   const motion=nextMotion(actor)
   const leap=motion===1
   const sweep=motion===2
-  const kael=e.from===1
-  const duration=(e.ult?1200:kael?[860,990,930][motion]:e.heal?760:[580,790,690][motion])/speed
+  const fighter=e.from===1
+  const duration=(e.ult?1200:fighter?[860,990,930][motion]:e.heal?760:[580,790,690][motion])/speed
   const impact=e.ult?.54:[.43,.56,.49][motion]
   const x=node.x,y=node.y,tx=victim.node.x,ty=victim.node.y
   const mid=ty-target.displayHeight*.48
@@ -157,28 +157,22 @@ export function attack(scene,units,e,speed){
   actor.moving=victim.moving=true
   node.setDepth(600)
   let hit=false
-  const ghosts=kael?Array.from({length:3},()=>scene.add.image(x,y,'actors','p1')
+  const ghosts=fighter?Array.from({length:3},()=>scene.add.image(x,y,sprite.texture.key,sprite.frame.name)
     .setOrigin(sprite.originX,sprite.originY).setScale(sprite.scaleX).setDepth(599).setAlpha(0)):[]
   const history=[]
   function swordMotion(t,travel,reaction){
-    // Hand-painted frames share the same pixel scale and floor anchor.
-    const windup=leap?.20:.13
-    const pose=t<impact-windup?'p1':t<impact-.045?'p2':
-      reaction<.32?'p3':e.ult&&reaction<.46?'p2':
-      e.ult&&reaction<.66?'p3':'p0'
-    if(sprite.frame.name!==pose)sprite.setFrame(pose)
     const advance=smooth(clamp(t/(impact-.035)))
     const retreat=smooth(clamp((reaction-.32)/.68))
     node.x=x+(reach-x-12)*advance*(1-retreat)
     node.y=y+(ty-y)*advance*(1-retreat)+(sweep?Math.sin(advance*pi)*23:0)
-    sprite.angle=pose==='p2'?-12:pose==='p3'?8*(1-reaction):0
+    sprite.angle=travel<.3?-10*travel/.3:8*(1-reaction)
     sprite.y=-(leap?58:6)*Math.sin(pi*advance)-19*Math.sin(pi*retreat)
-    history.unshift({x:node.x,y:node.y+sprite.y,pose:sprite.frame.name})
+    history.unshift({x:node.x,y:node.y+sprite.y,key:sprite.texture.key,pose:sprite.frame.name})
     if(history.length>7)history.pop()
     ghosts.forEach((ghost,i)=>{
       const sample=history[2+i*2]
       if(!sample||travel>=1||Math.abs(node.x-sample.x)<6){ghost.setAlpha(0);return}
-      ghost.setPosition(sample.x,sample.y).setFrame(sample.pose).setAlpha((3-i)*.085)
+      ghost.setPosition(sample.x,sample.y).setTexture(sample.key,sample.pose).setAlpha((3-i)*.085)
     })
   }
   function draw(t){
@@ -199,7 +193,7 @@ export function attack(scene,units,e,speed){
       node.y=y+(ty-y)*lunge*(1-back)+(sweep?28*arc-22*retreat:0)
       sprite.y=-arc*(leap?64:7)-retreat*(leap?14:24)
       sprite.angle=dir*((leap?-26:-10)*lean+13*lunge*(1-back)-8*retreat)
-      if(kael)swordMotion(t,travel,reaction)
+      if(fighter)swordMotion(t,travel,reaction)
       if(travel>0&&reaction<.2){
         for(let j=0;j<4;j++){
           const px=node.x-dir*(12+j*5),py=node.y-20-j*8
@@ -260,7 +254,7 @@ export function attack(scene,units,e,speed){
         fx.destroy()
         text.destroy()
         ghosts.forEach(ghost=>ghost.destroy())
-        if(kael)sprite.setFrame('p0')
+        if(actor.pack)poseHero(actor,'idle',0)
           node.setPosition(x,y).setDepth(y)
         for(const u of [actor,victim]){
           u.sprite.setPosition(0,0).setAngle(0).setAlpha(1).clearTint()

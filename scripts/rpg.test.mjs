@@ -146,6 +146,20 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
   assert.equal((await call('enter')).wave,1)
   const {default:sharp}=await import('sharp')
   const unique=new Set()
+  const {heroes}=await import('../src/web/rpg/heroes.js')
+  const ur=heroes.filter(h=>h.tier==='UR')
+  assert.deepEqual(ur.map(h=>[h.name,h.role,h.element]),[
+    ['Aether','Fighter','Cahaya'],['Sylva','Archer','Angin'],['Raigor','Mage','Petir'],
+    ['Amara','Healer','Cahaya'],['Neris','Tank','Air']
+  ])
+  for(const hero of ur){
+    for(const pose of ['portrait','idle','run','attack_1','attack_2','attack_3','ultimate','hit','death','victory']){
+      const response=await app.inject('/rpg/'+hero.pack+'/'+pose+'.png')
+      assert.equal(response.statusCode,200)
+      const png=response.rawPayload
+      assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],pose==='portrait'?[1024,1024]:[640,160])
+    }
+  }
   for(let i=5;i<36;i++){
     const response=await app.inject('/rpg/figure/'+i+'.webp')
     assert.equal(response.statusCode,200,'sprite '+i)
@@ -189,11 +203,13 @@ test('Kael atlas fits all poses with transparent padding and matching loops',asy
 test('Hero gallery matches the party and uses 36 distinct portrait slots',async()=>{
   const {heroes,tiers}=await import('../src/web/rpg/heroes.js')
   const {names}=await import('../src/web/rpg/game.js')
+  assert.deepEqual(names,['Bram','Zuri','Ivo','Veya','Eira'])
   assert.deepEqual(heroes.slice(0,5).map(h=>h.name),names)
+  assert.deepEqual(heroes.slice(0,3).map(h=>h.tier),['R','R','R'])
   assert.equal(heroes.length,36)
   assert.equal(new Set(heroes.map(h=>h.name)).size,36)
   assert.equal(new Set(heroes.map(h=>h.sheet+h.tile)).size,36)
   assert.deepEqual(Object.keys(tiers).map(t=>heroes.filter(h=>h.tier===t).length),[8,8,7,6,5,2])
-  assert.deepEqual(['Fighter','Tank','Archer','Mage','Healer','Assassin'].map(r=>heroes.filter(h=>h.role===r).length),[7,6,5,7,5,6])
+  assert.deepEqual(['Fighter','Tank','Archer','Mage','Healer','Assassin'].map(r=>heroes.filter(h=>h.role===r).length),[7,7,5,7,5,5])
   assert.ok(heroes.every(h=>h.lore&&h.title&&h.element))
 })
