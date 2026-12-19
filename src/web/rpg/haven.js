@@ -1,4 +1,4 @@
-import {lockedAt,havenRewards,passGoal,scrollPrices,boosts,cost,stones,chance,slots,owner,rarity} from './game.js?v=account1'
+import {lockedAt,havenRewards,passGoal,scrollPrices,boosts,cost,stones,chance,slots,owner,rarity} from './game.js?v=exp2'
 
 const places=[
   ['pass','Event Pass',50,5,43,26],
@@ -42,7 +42,7 @@ function passPage(s){
     }).join('')
 }
 function merchant(s,name){
-  return '<h3>'+s.gems+' Gems</h3><p>Setiap Scroll berlaku selama 30 menit battle aktif.</p>'+scrollPrices.map((price,i)=>
+  return '<h3>'+s.gems+' Gems</h3><p>Durasi 30 menit battle aktif. EXP Scroll menambah EXP hero dan XP akun.</p>'+scrollPrices.map((price,i)=>
     '<div class="hallRow"><em>+'+boosts[i%3]+'%</em><b>'+name(i)+'<small>Dimiliki '+s.boostItems[i]+'</small></b><button data-buy="'+i+'" '+(s.gems<price?'disabled':'')+'>'+price+' Gems</button></div>').join('')
 }
 function forge(s,color){

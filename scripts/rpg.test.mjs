@@ -475,3 +475,22 @@ test('Feature locks are enforced before spending and old players retain access',
   assert.equal(s.xp,75)
   assert.ok(step(s,'ascend',{name:'Bram'}))
 })
+
+test('EXP scrolls boost both rewards on replayed bosses and carry fractional XP through level-up',()=>{
+  for(const [tier,percent] of [110,120,135].entries()){
+    const s=fresh()
+    s.record=100;s.wave=10;s.xp=95
+    s.boostItems[3+tier]=1
+    assert.ok(step(s,'useScroll',3+tier))
+    const e=clear(s)
+    assert.equal(e.accountXP,percent/10)
+    assert.equal(s.level,2)
+    assert.equal(s.xp,percent/10-5)
+    assert.equal(s.exp,Math.floor(floorInfo(10).exp*percent/100))
+    assert.equal(e.gold,floorInfo(10).gold)
+    s.buffs[1].ms=1
+    s.lastTurnAt=Date.now()-1000
+    assert.equal(clear(s).accountXP,10)
+    assert.equal(s.xp,percent/10+5)
+  }
+})

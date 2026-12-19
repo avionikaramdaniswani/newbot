@@ -103,9 +103,12 @@ export function lockedAt(s,action){
   const [level]=unlocks[action]
   return s.level>=level||s.previousAccess?.includes(action)?0:level
 }
+const rewardPercent=(s,i)=>100+(boosts[s.buffs[i]?.tier]||0)
+export const accountGain=s=>rewardPercent(s,1)/10
 function accountWin(s,event){
   const target=accountTarget(s)
-  s.xp+=10
+  event.accountXP=accountGain(s)
+  s.xp+=event.accountXP
   if(s.xp<target)return
   s.xp-=target
   s.level++
@@ -177,7 +180,7 @@ function finish(s,win,random,event){
   event.floor=n
   if(win){
     event.firstGold=n>s.record?info.firstGold:0
-    const boost=(amount,i)=>Math.floor(amount*(100+(boosts[s.buffs[i]?.tier]||0))/100)
+    const boost=(amount,i)=>Math.floor(amount*rewardPercent(s,i)/100)
     event.gold=boost(info.gold,0)+event.firstGold
     s.gold+=event.gold
     s.exp+=event.exp=boost(info.exp,1)

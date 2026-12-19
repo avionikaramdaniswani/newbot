@@ -1,9 +1,9 @@
-import {gateFor,town,building,refreshHaven} from './haven.js?v=account1'
+import {gateFor,town,building,refreshHaven} from './haven.js?v=exp2'
 import {showFigure,animateFigure} from './figures.js?v=tower2'
 import {heroes,tiers} from './heroes.js?v=tower2'
 import {attack,idle,prepareClip} from './combat.js?v=tower2'
 import {official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=tower2'
-import {accountTarget,lockedAt,unlocks,boosts,summonPrice,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=account1'
+import {accountGain,accountTarget,lockedAt,unlocks,boosts,summonPrice,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=exp2'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -136,7 +136,7 @@ let bagTab=0,chosen=0,gearType=-1
 function suppliesPanel(tabs){
   const material=bagTab===2
   const items=material?[['Batu',s.stones,'Bahan tempa equipment.'],['Buku',s.books,'Menaikkan level skill.'],['Kristal',s.crystals,'Digunakan bersama duplikat untuk Ascension.']]:
-    [['Summon Scroll',s.scrolls,'Satu panggilan hero tanpa Gems.'],...s.boostItems.map((count,i)=>[scrollName(i),count,'+'+boosts[i%3]+'% '+(i<3?'Gold':'EXP')+' dari battle selama 30 menit aktif.'])]
+    [['Summon Scroll',s.scrolls,'Satu panggilan hero tanpa Gems.'],...s.boostItems.map((count,i)=>[scrollName(i),count,'+'+boosts[i%3]+'% '+(i<3?'Gold':'EXP hero dan XP akun')+' dari battle selama 30 menit aktif.'])]
   const [name,count,desc]=items[chosen]
   const b=!material&&chosen?s.buffs[Math.floor((chosen-1)/3)]:null
   const blocked=b&&b.tier!==(chosen-1)%3
@@ -342,7 +342,7 @@ async function tick(){
       if(event.win)for(const unit of units)if(unit.pack&&unit.node.visible)unit.victoryAt=scene.time.now
       if(event.win!==undefined){
         const item=event.item
-        notice(event.win?'+'+fmt(event.gold)+' emas'+(event.firstGold?' (termasuk bonus)':'')+' · +'+fmt(event.exp)+' EXP'+(event.gems?' · +'+event.gems+' Gems':'')+(event.scroll!=null?' · '+scrollName(event.scroll):'')+(event.milestone?' · '+event.milestone:item?' · '+rarity[item.rank]:''):(next.losses>=3?'Auto Recovery':'Kalah')+' · Floor '+event.floor+' → '+next.wave)
+        notice(event.win?'+'+fmt(event.gold)+' emas'+(event.firstGold?' (termasuk bonus)':'')+' · +'+fmt(event.exp)+' EXP · +'+fmt(event.accountXP)+' XP akun'+(event.gems?' · +'+event.gems+' Gems':'')+(event.scroll!=null?' · '+scrollName(event.scroll):'')+(event.milestone?' · '+event.milestone:item?' · '+rarity[item.rank]:''):(next.losses>=3?'Auto Recovery':'Kalah')+' · Floor '+event.floor+' → '+next.wave)
         delay=event.win?550:2000
       }
     }
@@ -403,8 +403,9 @@ function flashLevel(msg){
 }
 function levelInfo(){return 'Akun Lv. '+s.level+' · '+fmt(s.xp)+' / '+fmt(accountTarget(s))+' XP'}
 function refreshProgress(){
-  const left=Math.ceil((accountTarget(s)-s.xp)/10)
-  $('content').innerHTML='<h3>'+levelInfo()+'</h3><progress max="'+accountTarget(s)+'" value="'+s.xp+'"></progress><p>'+left+' kemenangan lagi ke Lv. '+(s.level+1)+' · +10 XP per kemenangan</p>'+
+  const gain=accountGain(s)
+  const left=Math.ceil((accountTarget(s)-s.xp)/gain)
+  $('content').innerHTML='<h3>'+levelInfo()+'</h3><progress max="'+accountTarget(s)+'" value="'+s.xp+'"></progress><p>'+(s.buffs[1]?'Estimasi ':'')+left+' kemenangan lagi ke Lv. '+(s.level+1)+' · +'+fmt(gain)+' XP per kemenangan'+(s.buffs[1]?' selama buff aktif':'')+'</p>'+
     Object.entries(unlocks).map(([action,[lv,label]])=>'<div class="hallRow"><em>Lv. '+lv+'</em><b>'+label+'</b><span>'+ (lockedAt(s,action)?'Terkunci':'Terbuka')+'</span></div>').join('')
 }
 function progress(){
