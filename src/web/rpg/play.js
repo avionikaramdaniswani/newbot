@@ -55,7 +55,7 @@ function create(){
     const atlas=this.cache.json.get('compact')
     if(i<5){
       originalFigures[i]=this.textures.getBase64(key,frame)
-      portraits.push(pack?'/rpg/hd/Detail/'+pack+'/portrait-1024.png':originalFigures[i])
+      portraits.push(pack?portrait(pack):originalFigures[i])
     }
     const sprite=this.add.sprite(0,0,key,frame).setOrigin(.5,1)
     if(pack)sprite.setTexture(pack,atlas.heroes[pack].idle.start).setOrigin(...atlas.origin)
@@ -93,11 +93,29 @@ function render(){
     units[i].max=a.max
     fill.scaleX=a.hp/a.max
   })
-  $('cards').innerHTML=s.party.map((a,i)=>'<button data-hero="'+i+'" class="'+(!a.hp?'faint':a.energy===100?'charged':'')+'"><img src="/rpg/hd/Detail/'+s.lineup[i]+'/portrait-1024.png">'+(i>=s.activeCount?'Terkunci':s.lineup[i])+'<div class="bar"><i style="width:'+100*a.hp/a.max+'%"></i></div><div class="bar"><i class="energy" style="width:'+a.energy+'%"></i></div></button>').join('')
+  const cards=$('cards')
+  const key=s.lineup.join('/')+'/'+s.activeCount
+  if(cards.dataset.team!==key){
+    cards.innerHTML=s.lineup.map((name,i)=>'<button data-hero="'+i+'"><img src="'+portrait(name)+'" alt="'+name+'">'+(i>=s.activeCount?'Terkunci':name)+'<div class="bar"><i></i></div><div class="bar"><i class="energy"></i></div></button>').join('')
+    cards.dataset.team=key
+  }
+  s.party.forEach((a,i)=>{
+    const card=cards.children[i]
+    card.className=!a.hp?'faint':a.energy===100?'charged':''
+    const [hp,mp]=card.querySelectorAll('i')
+    hp.style.width=100*a.hp/a.max+'%'
+    mp.style.width=a.energy+'%'
+  })
 }
 const fmt=n=>Number(n).toLocaleString('id-ID')
 let bagHero='Zuri',trained=0
-const portrait=n=>'/rpg/hd/Detail/'+n+'/portrait-1024.png'
+const portrait=n=>'/rpg/hd/Detail/'+n+'/portrait-384.webp?v=1'
+document.addEventListener('error',e=>{
+  const img=e.target
+  if(img.tagName!=='IMG'||!img.src.includes('/rpg/hd/Detail/'))return
+  if(img.src.endsWith('portrait-384.webp?v=1'))img.src=new URL('portrait-1024.png?v=2',img.src).href
+  else if(img.src.endsWith('portrait-1024.png?v=2'))img.src=new URL('hero-768.png?v=2',img.src).href
+},true)
 function wallet(){
   return '<div class="wallet">'+[['Emas',s.gold],['EXP',s.exp],['Batu',s.stones],['Buku',s.books],['Kristal',s.crystals],['Scroll',s.scrolls]].map(([k,v])=>'<span>'+k+' <b>'+fmt(v)+'</b></span>').join('')+'</div>'
 }
@@ -171,12 +189,8 @@ function roster(){
   const tabs=['Semua','Tim',...Object.keys(tiers).filter(t=>official.some(h=>h.tier===t))].map(t=>'<button data-tier="'+t+'" aria-pressed="'+(t===filter)+'" style="--accent:'+(tiers[t]||'#ffda83')+'">'+t+'</button>').join('')
   const roles=['Semua',...new Set(official.map(h=>h.role))].map(r=>'<button data-role="'+r+'" aria-pressed="'+(r===roleFilter)+'">'+(r==='Semua'?'Semua role':r)+'</button>').join('')
   page.innerHTML='<div class="charTop"><h1>Karakter</h1><span>'+ids.length+' hero</span></div><div class="roleTabs" aria-label="Role">'+roles+'</div><div class="filters" aria-label="Tier">'+tabs+'</div><div class="heroList">'+ids.map(i=>{
-    const {tier,name,role,sheet,tile,pack,element}=heroes[i]
-    const cols=sheet==='heroes'?3:4
-    const pos=(tile%cols)*100/(cols-1)+'% '+Math.floor(tile/cols)*100+'%'
-    const portrait='/rpg/hd/Detail/'+name+'/portrait-1024.png'
-    const art=pack?'background:center/cover url('+portrait+')':'background-size:'+cols*100+'% 200%;background-image:url(/rpg/'+sheet+'.webp);background-position:'+pos
-    return '<button class="heroCard tier'+tier+'" data-state="'+status(i)+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="'+art+'"></span>'+
+    const {tier,name,role,element}=heroes[i]
+    return '<button class="heroCard tier'+tier+'" data-state="'+status(i)+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="background:none"><img src="'+portrait(name)+'" alt="" style="display:block;width:100%;height:100%;object-fit:cover"></span>'+
       '<strong class="badge">'+tier+'</strong>'+elementIcon(element)+'<span class="requirement">'+status(i)+'</span>'+
       '<span class="heroName">'+name+'<em>'+(s.heroes[name]?'Lv. '+s.heroes[name].level+' · '+s.heroes[name].stars+'★':role)+'</em></span></button>'
   }).join('')+'</div>'
@@ -404,7 +418,8 @@ function locked(){
 }
 function displayAvatar(){
   $('profile').classList.toggle('guardian',s.record>=1000)
-  $('profile').style.backgroundImage='url('+portraits[profile.avatar]+')'
+  $('profile').style.cssText='background:#354659;padding:0;overflow:hidden'
+  $('profile').innerHTML='<img src="'+(portraits[profile.avatar]||portrait("Zuri"))+'" alt="" style="display:block;width:100%;height:100%;border-radius:50%">'
 }
 function editProfile(){
   clearTimeout(window.rpgTimer)
@@ -548,7 +563,7 @@ async function announce(name){
   if(!cinematic||matchMedia('(prefers-reduced-motion: reduce)').matches)return
   const banner=$('ultimate')
   banner.style.setProperty('--glow',elements[byName[name].element][0])
-  banner.innerHTML='<img src="/rpg/hd/Detail/'+name+'/portrait-1024.png"><div><small>'+name+'</small>'+skills[name][2][0]+'</div>'
+  banner.innerHTML='<img src="'+portrait(name)+'" alt=""><div><small>'+name+'</small>'+skills[name][2][0]+'</div>'
   banner.hidden=false
   const ms=800/speed
   await banner.animate?.([{opacity:0,transform:'translateX(-35%)'},{opacity:1,transform:'none',offset:.24},{opacity:1,offset:.78},{opacity:0,transform:'translateX(12%)'}],ms).finished.catch(()=>{})
