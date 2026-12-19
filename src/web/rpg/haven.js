@@ -1,4 +1,4 @@
-import {havenRewards,passGoal,scrollPrices,boosts,cost,stones,chance,slots,owner,rarity} from './game.js?v=haven1'
+import {lockedAt,havenRewards,passGoal,scrollPrices,boosts,cost,stones,chance,slots,owner,rarity} from './game.js?v=account1'
 
 const places=[
   ['pass','Event Pass',50,5,43,26],
@@ -19,6 +19,7 @@ function traveller(coat){
     '<path fill="#ffcf8e" d="M8 7h6v3H8zM5 10h7v2H5zM5 4h4v1H5z"/>'+
     '<path fill="#342039" d="M11 7h1v2h-1zM7 12h2v3H7z"/></svg>'
 }
+export const gateFor={pool:'summon',pass:'claimPass',forge:'upgrade',merchant:'buyScroll'}
 export function town(){
   const buttons=places.map(([id,label,x,y,w,h])=>
     '<button data-place="'+id+'" style="left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%"><span>'+label+'</span></button>').join('')
@@ -54,7 +55,15 @@ function forge(s,color){
 }
 export function refreshHaven(page,s,name,color){
   const marker=page.querySelector('[data-place="pass"]')
-  if(marker)marker.classList.toggle('claimable',havenRewards.some((_,i)=>available(s.pass,i)))
+  if(marker){
+    marker.classList.toggle('claimable',!lockedAt(s,'claimPass')&&havenRewards.some((_,i)=>available(s.pass,i)))
+    for(const [place,action] of Object.entries(gateFor)){
+      const button=page.querySelector('[data-place="'+place+'"]')
+      const required=lockedAt(s,action)
+      if(required)button.dataset.lock='Lv. '+required
+      else delete button.dataset.lock
+    }
+  }
   const body=page.querySelector('#hallBody')
   if(!body)return
   const key=page.dataset.haven

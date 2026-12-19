@@ -93,14 +93,40 @@ export function levelQuote(s,n,count){
   const need=quote(l)
   return {levels,gold,exp,need:need.exp,needGold:need.gold}
 }
+export const unlocks={
+  summon:[2,'Summon'],claimPass:[3,'Event Pass'],upgrade:[4,'Forge'],
+  skill:[5,'Upgrade skill'],buyScroll:[6,'Merchant'],ascend:[8,'Ascension']
+}
+export const accountTarget=s=>100+50*(s.level-1)
+export function lockedAt(s,action){
+  if(!Object.hasOwn(unlocks,action))return 0
+  const [level]=unlocks[action]
+  return s.level>=level||s.previousAccess?.includes(action)?0:level
+}
+function accountWin(s,event){
+  const target=accountTarget(s)
+  s.xp+=10
+  if(s.xp<target)return
+  s.xp-=target
+  s.level++
+  event.accountLevel=s.level
+}
 export function fresh(){
-  const s={...supplies(),version:0,wave:1,record:0,losses:0,level:1,xp:0,gold:0,exp:0,stones:0,books:0,scrolls:0,crystals:0,pity:0,
+  const s={...supplies(),previousAccess:[],version:0,wave:1,record:0,losses:0,level:1,xp:0,gold:0,exp:0,stones:0,books:0,scrolls:0,crystals:0,pity:0,
     heroes:{Bram:hero(),Zuri:hero(),Ivo:hero()},lineup:[...names],serial:1,bag:[{id:1,type:0,power:2,plus:0,rank:0}]}
   s.heroes.Zuri.gear[0]=1
   start(s)
   return s
 }
 export function migrate(s){
+  if(!s.previousAccess){
+    // All six actions were available before account gates were introduced.
+    s.previousAccess=['summon','claimPass','upgrade','skill','buyScroll','ascend']
+    s.level=Math.max(1,s.level||1)
+    const oldXP=s.xp||0
+    if(!s.heroes)s.exp=oldXP
+    s.xp=Math.round(oldXP*accountTarget(s)/100)
+  }
   if(!s.boostItems)Object.assign(s,supplies())
   if(s.heroes)return s
   const stage=s.stage||((s.run||1)-1)*5+(s.floor||0)+1
@@ -113,7 +139,7 @@ export function migrate(s){
   s.heroes=Object.fromEntries([...owned].map(n=>[n,hero(Math.min(s.level||1,limits(n)[1]))]))
   for(const [i,id] of (s.gear||[]).entries())if(id)s.heroes[i%2?'Bram':'Zuri'].gear[i]=id
   delete s.gear
-  Object.assign(s,{exp:s.xp||0,stones:0,books:0,scrolls:0,crystals:0,pity:0,losses:0})
+  Object.assign(s,{exp:s.exp||0,stones:0,books:0,scrolls:0,crystals:0,pity:0,losses:0})
   if(s.phase==='chest')drop(s,Math.random,2)
   start(s)
   return s
@@ -156,8 +182,7 @@ function finish(s,win,random,event){
     s.gold+=event.gold
     s.exp+=event.exp=boost(info.exp,1)
     if(info.boss)bossLoot(s,info,event,random)
-    s.xp+=5
-    if(s.xp>=100){s.xp-=100;s.level++}
+    accountWin(s,event)
     if(info.boss||random()<.14)s.stones+=1+Math.floor(n/100)
     if(info.boss||random()<.03)s.books++
     if(n%50===0||random()<.012)s.crystals++
@@ -191,6 +216,7 @@ function summon(s,random){
   return {name:n,duplicate}
 }
 export function step(s,action,id,random=Math.random,now=Date.now()){
+  if(lockedAt(s,action))return false
   const n=id?.name,h=typeof n==='string'&&Object.hasOwn(s.heroes,n)?s.heroes[n]:null
   const item=s.bag.find(i=>i.id===(id?.item??id))
   let event=true

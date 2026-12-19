@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fresh,step,migrate,levelQuote,floorInfo,cost} from '../src/web/rpg/game.js'
+import {fresh,step,migrate,accountTarget,lockedAt,levelQuote,floorInfo,cost} from '../src/web/rpg/game.js'
 import {createShop} from '../src/core/shop.js'
 
 function full(){
@@ -118,7 +118,7 @@ test('Group request keeps RPG access private',async()=>{
 test('Hero progression, item exclusivity and forge pity are server enforced',()=>{
   const s=fresh()
   assert.equal(step(s,'level',{name:'Bram',count:1}),false)
-  Object.assign(s,{gold:1e10,exp:1e10,stones:99,crystals:10,books:20})
+  Object.assign(s,{level:8,gold:1e10,exp:1e10,stones:99,crystals:10,books:20})
   assert.ok(step(s,'level',{name:'Bram',count:400}))
   assert.equal(s.heroes.Bram.level,100)
   assert.equal(s.heroes.Ivo.level,1)
@@ -139,7 +139,7 @@ test('Hero progression, item exclusivity and forge pity are server enforced',()=
 test('Summon consumes scrolls, awards duplicates and guarantees a UR by pull 50',()=>{
   const s=fresh()
   assert.equal(step(s,'summon',1),false)
-  s.scrolls=50
+  s.level=2;s.scrolls=50
   for(let i=0;i<5;i++)step(s,'summon',10,()=>.99)
   assert.equal(s.pity,0)
   assert.equal(s.scrolls,0)
@@ -377,7 +377,7 @@ test('Boss scroll, repeat Gems and mixed summon pricing',()=>{
   assert.equal(s.gems,3)
   s.wave=10
   assert.equal(clear(s).gems,1)
-  s.gems=1350;s.scrolls=2
+  s.level=2;s.gems=1350;s.scrolls=2
   assert.equal(step(s,'summon',10),false)
   assert.equal(step(s,'summon',{count:10,gems:1350}),false)
   assert.equal(step(s,'summon',{count:10,gems:1080}).pulls.length,10)
@@ -437,11 +437,41 @@ test('Haven Pass counts replay wins, rejects repeats and resets Monday at midnig
 })
 test('Haven merchant uses the same consumables as boss drops',()=>{
   const s=fresh()
-  s.gems=50
+  s.level=6;s.gems=50
   assert.equal(step(s,'buyScroll',6),false)
   assert.deepEqual(step(s,'buyScroll',5),{bought:5})
   assert.equal(s.gems,0)
   assert.equal(step(s,'buyScroll',5),false)
   assert.ok(step(s,'useScroll',5))
   assert.equal(s.buffs[1].tier,2)
+})
+test('Account advances through replay wins without consuming hero EXP',()=>{
+  const s=fresh()
+  s.record=300
+  for(let wins=1;wins<=175;wins++){
+    s.party[0].energy=0
+    const e=clear(s)
+    assert.equal(e.win,true)
+    for(const [action,goal] of Object.entries({summon:10,claimPass:25,upgrade:45,skill:70,buyScroll:100,ascend:175})){
+      assert.equal(!lockedAt(s,action),wins>=goal)
+    }
+  }
+  assert.equal(s.level,8)
+  assert.equal(s.heroes.Bram.level,1)
+  assert.equal(s.xp,0)
+  assert.ok(s.exp>0)
+})
+test('Feature locks are enforced before spending and old players retain access',()=>{
+  const s=fresh()
+  Object.assign(s,{stones:5,gold:9000,books:20,crystals:20,gems:300,scrolls:10})
+  s.heroes.Bram.dupes=10
+  const before=structuredClone(s)
+  for(const [action,id] of [['summon',1],['buyScroll',1],['upgrade',1],['skill',{name:'Bram',skill:1}],['ascend',{name:'Bram'}]])assert.equal(step(s,action,id),false)
+  assert.deepEqual(s,before)
+  delete s.previousAccess
+  s.level=2;s.xp=50
+  migrate(s);migrate(s)
+  assert.equal(accountTarget(s),150)
+  assert.equal(s.xp,75)
+  assert.ok(step(s,'ascend',{name:'Bram'}))
 })

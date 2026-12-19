@@ -13,7 +13,7 @@ for(const strategy of ['priority','starter']){
     if(e.win===undefined)continue
     seconds+=e.win?.55:2
     if(!e.win)continue
-    while(s.scrolls)send('summon',1)
+    while(s.scrolls&&send('summon',1)){}
     const priority=strategy==='priority'?['Neris','Lumi','Sylva','Raigor','Amara','Bram','Zuri','Ivo','Veya']:s.lineup
     const group=priority.filter(n=>s.heroes[n]).slice(0,5)
     if(group.length===5&&group.join()!==s.lineup.join())send('formation',group)

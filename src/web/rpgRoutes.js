@@ -96,8 +96,8 @@ export async function registerRpg(app,db){
     }
     const {state}=game
     const enter=action==='enter'||action==='register'
-    if(!state.boostItems||enter){
-      const legacy=!state.boostItems
+    if(!state.previousAccess||!state.boostItems||enter){
+      const legacy=!state.previousAccess||!state.boostItems
       const previous=state.version
       migrate(state)
       if(legacy)state.version++

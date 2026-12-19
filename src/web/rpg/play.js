@@ -1,9 +1,9 @@
-import {town,building,refreshHaven} from './haven.js?v=haven1'
+import {gateFor,town,building,refreshHaven} from './haven.js?v=account1'
 import {showFigure,animateFigure} from './figures.js?v=tower2'
 import {heroes,tiers} from './heroes.js?v=tower2'
 import {attack,idle,prepareClip} from './combat.js?v=tower2'
 import {official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=tower2'
-import {boosts,summonPrice,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=haven1'
+import {accountTarget,lockedAt,unlocks,boosts,summonPrice,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=account1'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -75,8 +75,11 @@ function create(){
 function render(){
   syncTeam()
   $('cards').classList.toggle('eternal',s.record>=10000)
-  $('level').textContent=(s.record>=5000?'Penakluk ':'')+profile.nickname+' · '+fmt(teamCP(s))+' CP'
-  $('xp').style.width=s.xp+'%'
+  $('level').textContent='Lv. '+s.level+' · '+(s.record>=5000?'Penakluk ':'')+profile.nickname
+  $('accountCP').textContent=fmt(teamCP(s))+' CP'
+  $('xp').style.width=(100*s.xp/accountTarget(s))+'%'
+  if(view==='progress')refreshProgress()
+  if(!$('account').hidden&&profile)$('accountProgress').textContent=levelInfo()
   $('gold').textContent=short(s.gold)
   $('gemCount').textContent=short(s.gems)
   $('buffs').innerHTML=s.buffs.map((b,i)=>b?'<span>'+['Gold','EXP'][i]+' +'+boosts[b.tier]+'% · '+clock(b)+'</span>':'').join('')
@@ -171,6 +174,7 @@ function inventory(id){
   }
   const scroll=$('content').querySelector('.grid')?.scrollTop||0
   $('content').innerHTML=html+panel+grid+'<label>Jual otomatis <select id="filter">'+['Hanya saat penuh',...rarity.map(n=>'≤ '+n)].map((v,i)=>'<option value="'+(i-1)+'">'+v+'</option>').join('')+'</select></label><div id="feedback" role="status"></div>'
+  markLock($('content'),'[data-act=upgrade]','upgrade')
   $('content').querySelector('.grid').scrollTop=scroll
   $('wearer').onchange=e=>{bagHero=e.target.value;inventory(selected)}
   $('filter').value=s.sellRank??-1
@@ -258,9 +262,9 @@ function updateVitals(){
   $('lineup').hidden=!h
   $('lineup').textContent=s.pendingLineup?'Formasi berikutnya · '+s.pendingLineup.slice(0,s.activeCount).join(' · '):'Atur formasi'
   const panel=$('growth')
-  if(!h){delete panel.dataset.key;panel.innerHTML='<button class="wide" data-pool>Summon</button>';return}
+  if(!h){delete panel.dataset.key;panel.innerHTML='<button class="wide" data-pool>Summon</button>';markLock(panel,'[data-pool]','summon');return}
   const l=h.skills[trained],need=copies[h.stars],q=levelQuote(s,name,1)
-  const key=[name,h.level,h.stars,h.dupes,h.gear,h.skills,trained,s.gold,s.exp,s.crystals,s.books,s.version&&s.bag.filter(i=>h.gear.includes(i.id)).map(i=>i.plus)].join('/')
+  const key=[s.level,name,h.level,h.stars,h.dupes,h.gear,h.skills,trained,s.gold,s.exp,s.crystals,s.books,s.version&&s.bag.filter(i=>h.gear.includes(i.id)).map(i=>i.plus)].join('/')
   if(panel.dataset.key===key)return
   panel.dataset.key=key
   panel.innerHTML='<button class="wide" data-grow="skill" '+(l===10||s.books<l||s.gold<l*l*250?'disabled':'')+'>'+skills[name][trained][0]+' · Lv. '+l+(l<10?' → '+(l+1)+' · '+s.books+'/'+l+' buku + '+fmt(l*l*250)+' emas':' MAX')+'</button>'+
@@ -269,6 +273,8 @@ function updateVitals(){
       return '<button data-grow="level" data-count="'+count+'" '+(!x.levels?'disabled':'')+'>'+(count===400?'MAX ':'')+'+'+(x.levels||(count===400?0:count))+(x.levels?'<small>'+fmt(x.exp)+' EXP<br>'+fmt(x.gold)+' emas</small>':'')+'</button>'
     }).join('')+'</div>':'')+
     (h.stars<stars?'<button class="wide" data-grow="ascend" '+(h.dupes<need||s.crystals<need?'disabled':'')+'>Ascend '+(h.stars+1)+'★ · '+h.dupes+'/'+need+' duplikat · '+s.crystals+'/'+need+' kristal</button>':'<p>Bintang maksimal</p>')
+  markLock(panel,'[data-grow=skill]','skill')
+  markLock(panel,'[data-grow=ascend]','ascend')
 }
 function inspect(i){
   trained=0
@@ -343,6 +349,12 @@ async function tick(){
     await loadTeam(next.lineup)
     s=next
     render()
+    if(event?.accountLevel){
+      const opened=Object.entries(unlocks).filter(([key,[lv]])=>lv===s.level&&!s.previousAccess.includes(key)).map(([,v])=>v[1])
+      const msg='Akun naik ke Lv. '+s.level+(opened.length?' · '+opened.join(', ')+' terbuka':'')
+      if(modal.open&&$('feedback'))$('feedback').textContent=msg
+      else flashLevel(msg)
+    }
     if(action==='formation'&&(s.pendingLineup||s.lineup).join()!==id.join())notice('Formasi gagal disimpan')
     if(view==='char'&&filter==='Tim'&&event?.win){galleryScroll=page.querySelector('.heroList').scrollTop;roster()}
     if(view==='pool'){
@@ -375,7 +387,36 @@ function send(action,id){
   schedule(1)
 }
 $('gems').onclick=()=>{if(s&&ready)openPool()}
+function markLock(root,selector,action){
+  const level=lockedAt(s,action),button=root.querySelector(selector)
+  if(!button||!level)return
+  button.disabled=true
+  button.textContent=unlocks[action][1]+' · Akun Lv. '+level
+}
+let levelTimer
+function flashLevel(msg){
+  const node=$('levelUp')
+  node.textContent=msg
+  node.hidden=false
+  clearTimeout(levelTimer)
+  levelTimer=setTimeout(()=>node.hidden=true,3500)
+}
+function levelInfo(){return 'Akun Lv. '+s.level+' · '+fmt(s.xp)+' / '+fmt(accountTarget(s))+' XP'}
+function refreshProgress(){
+  const left=Math.ceil((accountTarget(s)-s.xp)/10)
+  $('content').innerHTML='<h3>'+levelInfo()+'</h3><progress max="'+accountTarget(s)+'" value="'+s.xp+'"></progress><p>'+left+' kemenangan lagi ke Lv. '+(s.level+1)+' · +10 XP per kemenangan</p>'+
+    Object.entries(unlocks).map(([action,[lv,label]])=>'<div class="hallRow"><em>Lv. '+lv+'</em><b>'+label+'</b><span>'+ (lockedAt(s,action)?'Terkunci':'Terbuka')+'</span></div>').join('')
+}
+function progress(){
+  if(!s||!ready)return
+  view='progress'
+  $('heading').textContent='Level akun'
+  refreshProgress()
+  if(!modal.open)modal.showModal()
+}
+$('accountLevel').onclick=progress
 function openPool(){
+  if(lockedAt(s,'summon'))return progress()
   view='pool'
   $('heading').textContent='Summon Hero'
   $('content').innerHTML='<div class="summonArt">'+official.filter(h=>h.tier==='UR').map(h=>'<img src="'+portrait(h.name)+'" alt="'+h.name+'">').join('')+'</div><div id="poolInfo"></div><div class="ops"><button data-pull="1">Summon ×1</button><button data-pull="10">Summon ×10</button></div><p id="feedback" role="status"></p><div id="pulls"></div><small>R 80% · SSR 16% · UR 4%. Peluang sama dalam satu tier. Setiap duplikat menjadi bahan Ascension.</small>'
@@ -431,6 +472,7 @@ $('char').onclick=()=>{filter='Semua';roleFilter='Semua';galleryScroll=0;roster(
 $('run').onclick=openTower
 function visit(place='home'){
   if(!s||!ready)return notice('Memuat progres…')
+  if(lockedAt(s,gateFor[place]))return progress()
   if(place==='pool')return openPool()
   showCharacters('haven')
   activeTab('haven')
@@ -498,6 +540,7 @@ function editProfile(){
   $('cancel').hidden=registering
   $('accountTitle').textContent=registering?'Pilih identitasmu':'Profil pemain'
   $('accountInfo').textContent=registering?'':('ID '+profile.playerId+' · Bergabung '+new Date(profile.joined).toLocaleDateString('id-ID'))
+  $('accountProgress').textContent=registering?'':levelInfo()
   $('save').textContent=registering?'Start Adventure':'Simpan'
   $('nickname').value=profile?.nickname||''
   avatar=profile?.avatar??1
