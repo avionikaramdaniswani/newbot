@@ -297,3 +297,52 @@ header{gap:7px;padding:8px 11px}
 .stock small{color:var(--ink);font-size:11px}
 .stock [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 12px #ffffff20}
 @media(max-width:355px){.heroHead span{font-size:11px}.heroHead{gap:4px}.money .icon{width:23px}#gearRow{gap:3px;margin-inline:7px}#gearRow small{font-size:9px}}
+
+/* Haven's hit areas and lights share the map's coordinate system. */
+#characters[data-haven]{overflow:auto;container-type:inline-size}
+.havenMap{position:relative;isolation:isolate;flex:none;height:100%;min-height:115cqw;overflow:hidden;background:#152542}
+.havenMap img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.havenMap:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#08102533,transparent 22%,transparent 77%,#080e20bf)}
+.havenMap h1{position:absolute;bottom:3%;width:100%;text-align:center;font:700 26px Georgia;letter-spacing:5px;text-transform:uppercase;text-shadow:0 2px 4px #000,0 0 9px #050924;margin:0;z-index:1}
+.havenMap h1:before,.havenMap h1:after{content:"✦";font-size:13px;color:#ffd57a;margin:0 10px;vertical-align:middle}
+.havenMap button{position:absolute;transform:translateX(-50%);align-items:end;background:none;border:0;box-shadow:none;padding:0;z-index:2;touch-action:manipulation}
+.havenMap button span{position:relative;white-space:nowrap;background:linear-gradient(#292237f5,#101326f5);color:#fff1c9;font:700 clamp(13px,3.6cqw,17px) Georgia;letter-spacing:.3px;text-shadow:0 2px #070b19;border:1px solid #ebbc74;box-shadow:0 0 0 2px #27152c,0 4px 8px #090616bf,inset 0 0 0 2px #482e3b;padding:6px 13px;border-radius:5px;transition:transform .14s}
+.havenMap button span:before,.havenMap button span:after{position:absolute;content:"";width:6px;height:6px;top:40%;background:#ffdb89;border:1px solid #652c23;transform:rotate(45deg);left:-5px}
+.havenMap button span:after{left:auto;right:-5px}
+.havenMap button:active span,.havenMap button:focus-visible span{transform:translateY(-4px);color:white;border-color:white}
+.havenMap .claimable span:after{width:11px;height:11px;top:-5px;border:2px solid #fff2b7;background:#fc393f;box-shadow:0 0 8px #ffa041;border-radius:50%}
+.havenMap i{position:absolute;width:15%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#ffbd40ab,transparent 70%);mix-blend-mode:screen;animation:lantern 1.8s infinite alternate ease-in-out;pointer-events:none}
+.havenMap i:first-of-type{background:radial-gradient(#ff64ff,transparent 70%)}
+.havenMap i:nth-of-type(3){background:radial-gradient(#4afcff,transparent 70%)}
+@keyframes lantern{from{opacity:.3;transform:translate(-50%,-50%) scale(.7)}to{opacity:.95;transform:translate(-50%,-50%) scale(1.22)}}
+.hall{background:#0e1625;min-height:100%;overflow-y:auto;color:#fff0cc;padding-bottom:20px}
+.hallArt{background-size:cover,180% auto;padding:14px;height:clamp(124px,22dvh,185px);display:flex;flex-direction:column;align-items:start;justify-content:space-between}
+.hallArt button{background:#091120db;border-color:#ffe3ad99}
+.hallArt h1{font:700 29px Georgia;margin:0;text-shadow:0 2px 6px #000}
+#hallBody{padding:0 15px}
+#hallBody h3{margin:4px 0 9px}
+#hallBody p{font-size:13px;line-height:1.55;color:#becce3}
+#hallBody progress{width:100%;accent-color:#ffc468;height:10px}
+.hallRow{display:flex;align-items:center;gap:12px;min-height:62px;border-bottom:1px solid #28334b;padding:9px 0}
+.hallRow em{color:#ffda87;min-width:36px;text-align:center;font:bold 16px Georgia}
+.hallRow b{font-size:14px}
+.hallRow small{display:block;letter-spacing:0;color:#acbdd5;font:12px system-ui;margin-top:3px}
+.hallRow button{margin-left:auto;font-size:12px;min-height:40px;min-width:82px}
+.hallRow button:not(:disabled){background:linear-gradient(#ffe6af,#dfac5e);color:#2b1a13;box-shadow:0 2px #895336}
+.hallRow.ready{background:linear-gradient(90deg,#ffd78217,transparent)}
+#hallNote:not(:empty){position:sticky;bottom:0;padding:10px;background:#192639;text-align:center;color:#ffdf96}
+@media(prefers-reduced-motion:reduce){.havenMap i{animation:none;transform:translate(-50%,-50%)}}
+
+.traveller{position:absolute;top:39%;left:38%;width:5%;pointer-events:none;animation:walkLane 16s linear infinite}
+.traveller+.traveller{top:59%;left:40%;animation-delay:-9s;width:6%}
+.traveller .boots{transform-origin:8px 16px;animation:walkStep .48s steps(1) infinite}
+@keyframes walkStep{50%{transform:scaleX(-1)}}
+@keyframes walkLane{
+  0%,100%{transform:translate(0,0)}
+  25%{transform:translate(200%,-38%)}
+  49.99%{transform:translate(370%,0)}
+  50%{transform:translate(370%,0) scaleX(-1)}
+  75%{transform:translate(200%,-38%) scaleX(-1)}
+  99.99%{transform:translate(0,0) scaleX(-1)}
+}
+@media(prefers-reduced-motion:reduce){.traveller,.traveller .boots{animation:none}}

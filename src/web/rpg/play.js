@@ -1,8 +1,9 @@
+import {town,building,refreshHaven} from './haven.js?v=haven1'
 import {showFigure,animateFigure} from './figures.js?v=tower2'
 import {heroes,tiers} from './heroes.js?v=tower2'
 import {attack,idle,prepareClip} from './combat.js?v=tower2'
 import {official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=tower2'
-import {boosts,summonPrice,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=gear4'
+import {boosts,summonPrice,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=haven1'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -185,6 +186,7 @@ function status(i){
   return !s.heroes[heroes[i].name]?'Pratinjau':slot>=0&&slot<s.activeCount?'Aktif':'Cadangan'
 }
 function showCharacters(mode){
+  delete page.dataset.haven
   view=mode
   page.hidden=false
   document.querySelector('main').classList.add('browsing')
@@ -287,6 +289,10 @@ function inspect(i){
 page.onclick=e=>{
   const d=e.target.closest('button')?.dataset
   const name=heroes[inspecting]?.name
+  if(d?.place)return visit(d.place)
+  if(d?.claim!==undefined)return send('claimPass',{index:+d.claim,week:s.pass.week})
+  if(d?.buy!==undefined)return send('buyScroll',+d.buy)
+  if(d?.smith!==undefined)return send('upgrade',+d.smith)
   if(d?.pool!==undefined)openPool()
   if(d?.element!==undefined)showResonance()
   if(d?.gear!==undefined){bagTab=0;gearType=+d.type;bagHero=name;inventory(+d.gear)}
@@ -347,11 +353,18 @@ async function tick(){
     if($('vitals'))updateVitals()
     if(!page.hidden&&event?.win)document.querySelectorAll('.heroList [data-member]').forEach(b=>b.querySelector('.requirement').textContent=b.dataset.state=status(+b.dataset.member))
     if(view==='tower')refreshTower()
+    if(page.dataset.haven&&!page.hidden&&(event?.win||action!=='turn'||(!$('hallBody')?.querySelector('progress')&&page.dataset.haven==='pass'))){
+      refreshHaven(page,s,scrollName,rankColor)
+      if($('hallNote')&&['buyScroll','claimPass','upgrade'].includes(action)){
+        $('hallNote').textContent=!event?'Periksa saldo atau progres':action==='buyScroll'?scrollName(id)+' masuk ke tas':action==='claimPass'?'Hadiah diterima':event.forged?'Tempa berhasil':'Tempa gagal · Level tetap'
+      }
+    }
     if(view==='bag'&&(action!=='turn'||event?.win))inventory(selected)
     if(view==='bag'&&action==='useScroll')$('feedback').textContent=event?scrollName(id)+' aktif':'Scroll belum bisa dipakai.'
     if($('feedback')&&event?.forged!==undefined)$('feedback').textContent=event.forged?'Tempa berhasil':'Tempa gagal · Level tetap'
   }catch(err){
     if($('feedback'))$('feedback').textContent=err.message;else notice(err.message)
+    if($('hallNote'))$('hallNote').textContent=err.message
     delay=3500
   }
   finally{busy=false;schedule(queue.length?10:delay)}
@@ -385,12 +398,14 @@ function refreshTower(){
 async function openTower(){
   if(modal.open||!s)return
   view='tower'
-  activeTab('tower')
+  activeTab('fight')
   $('heading').textContent='Menara Abadi'
   $('content').innerHTML='<div id="record"></div><button data-pool class="wide">Summon Hero</button><details><summary>Hadiah pencapaian</summary><p>Setiap 25 Floor pertama kali ditaklukkan, bonus emas senilai 2 kemenangan normal.</p>'+Object.entries(milestones).map(([n,v])=>'<p>'+n+' · '+v+' '+(s.record>=n?'✓':'')+'</p>').join('')+'</details><h3>Top 10 Global</h3><div id="board"></div>'
   refreshTower()
   modal.showModal()
-  const board=$('board')
+  return loadBoard($('board'))
+}
+async function loadBoard(board){
   if(!token){board.textContent='Buka lewat .rpg untuk ikut peringkat.';return}
   board.textContent='Memuat…'
   try{
@@ -414,14 +429,17 @@ function activeTab(id){
 $('fight').onclick=()=>{if(modal.open)modal.close();view='';page.hidden=true;document.querySelector('main').classList.remove('browsing');activeTab('fight')}
 $('char').onclick=()=>{filter='Semua';roleFilter='Semua';galleryScroll=0;roster()}
 $('run').onclick=openTower
-$('tower').onclick=openTower
-$('tower').addEventListener('touchend',e=>{
-  if(e.changedTouches.length!==1)return
-  const touch=e.changedTouches[0]
-  if(!$('tower').contains(document.elementFromPoint(touch.clientX,touch.clientY)))return
-  e.preventDefault()
-  openTower()
-},{passive:false})
+function visit(place='home'){
+  if(!s||!ready)return notice('Memuat progres…')
+  if(place==='pool')return openPool()
+  showCharacters('haven')
+  activeTab('haven')
+  page.dataset.haven=place
+  page.innerHTML=place==='home'?town():building(place)
+  if(place==='board')loadBoard($('hallBody'))
+  refreshHaven(page,s,scrollName,rankColor)
+}
+$('haven').onclick=()=>visit()
 $('speed').onclick=()=>{speed=speed%3+1;$('speed').textContent=speed+'×'}
 $('cards').onclick=e=>{
   const i=e.target.closest('button')?.dataset.hero
@@ -429,7 +447,7 @@ $('cards').onclick=e=>{
 }
 $('bag').onclick=()=>{if(s){bagTab=0;gearType=-1;inventory(selected)}}
 $('close').onclick=()=>modal.close()
-modal.onclose=()=>{view=page.hidden?'':$('vitals')?'hero':'char';activeTab(page.hidden?'fight':'char');if(view==='hero')updateVitals();if(view==='char')roster()}
+modal.onclose=()=>{if(!page.hidden&&page.dataset.haven){view='haven';activeTab('haven');refreshHaven(page,s,scrollName,rankColor);return}view=page.hidden?'':$('vitals')?'hero':'char';activeTab(page.hidden?'fight':'char');if(view==='hero')updateVitals();if(view==='char')roster()}
 $('content').onclick=e=>{
   const d=e.target.closest('button')?.dataset
 

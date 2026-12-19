@@ -14,6 +14,20 @@ export const owner=(s,id)=>Object.keys(s.heroes).find(n=>s.heroes[n].gear.includ
 export const checkpoint=s=>Math.floor(s.record/100)*100
 export const restart=s=>Math.max(1,checkpoint(s)-35*Math.floor(s.losses/3))
 
+// Weekly reset at Monday 00:00 WIB. Only server time determines eligibility.
+export const havenRewards=[
+  ['stones',5,'Batu'],['books',3,'Buku'],['gems',20,'Gems'],
+  ['scrolls',1,'Summon Scroll'],['crystals',2,'Kristal'],
+  ['stones',15,'Batu'],['books',8,'Buku'],['gems',50,'Gems'],
+  ['crystals',4,'Kristal'],['scrolls',3,'Summon Scroll']
+]
+export const scrollPrices=[15,30,50,15,30,50]
+export const passGoal=i=>(i+1)*25
+function currentPass(s,now){
+  const week=Math.floor((now+7*3600000+3*86400000)/604800000)
+  if(s.pass?.week!==week)s.pass={week,wins:0,claimed:[]}
+  return s.pass
+}
 export const boosts=[10,20,35]
 const lootOdds=[[0,0,0],[8,1,0],[15,5,1],[25,10,3],[30,20,8],[35,30,15]]
 const supplies=()=>({gems:0,boostItems:[0,0,0,0,0,0],buffs:[null,null]})
@@ -181,6 +195,7 @@ export function step(s,action,id,random=Math.random,now=Date.now()){
   const item=s.bag.find(i=>i.id===(id?.item??id))
   let event=true
   if(action==='turn'){
+    const pass=currentPass(s,now)
     // Count only consecutive battle turns. Offline gaps do not consume buffs.
     const elapsed=Math.max(0,now-(s.lastTurnAt??now))
     s.lastTurnAt=now
@@ -191,12 +206,27 @@ export function step(s,action,id,random=Math.random,now=Date.now()){
     }
     event=resolve(s,stats(s),random)
     const win=!s.mobs.some(a=>a.hp)
+    if(win)pass.wins++
     if(win||!s.party.some(a=>a.hp))finish(s,win,random,event)
   }else if(action==='formation'){
     if(!Array.isArray(id)||id.length!==5||new Set(id).size!==5||
       id.some((name,i)=>typeof name!=='string'||!Object.hasOwn(roster,name)||(i<team(s).length?!s.heroes[name]:name!==s.lineup[i])))return false
     if(id.every((name,i)=>s.lineup[i]===name))delete s.pendingLineup
     else s.pendingLineup=[...id]
+  }else if(action==='claimPass'){
+    const i=id?.index
+    if(!Number.isInteger(i)||!havenRewards[i]||id.week!==s.pass?.week)return false
+    const pass=currentPass(s,now)
+    if(id.week!==pass.week||pass.wins<passGoal(i)||pass.claimed.includes(i))return false
+    const [key,amount]=havenRewards[i]
+    pass.claimed.push(i)
+    s[key]+=amount
+    event={claimed:i}
+  }else if(action==='buyScroll'){
+    if(!Number.isInteger(id)||!scrollPrices[id]||s.gems<scrollPrices[id])return false
+    s.gems-=scrollPrices[id]
+    s.boostItems[id]++
+    event={bought:id}
   }else if(action==='useScroll'&&Number.isInteger(id)&&s.boostItems[id]>0){
     const i=Math.floor(id/3),tier=id%3,b=s.buffs[i]
     if(b&&b.tier!==tier)return false

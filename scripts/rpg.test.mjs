@@ -410,3 +410,38 @@ test('Existing tower save gets new wallet without resetting progress',()=>{
   migrate(s)
   assert.deepEqual([s.gems,s.scrolls,s.record,s.boostItems.length],[0,7,123,6])
 })
+
+test('Haven Pass counts replay wins, rejects repeats and resets Monday at midnight WIB',()=>{
+  const s=fresh(),monday=Date.parse('2026-12-07T00:00:00+07:00')
+  const act=(action,id,time=monday-1)=>step(s,action,id,()=>.99,time)
+  s.record=100
+  for(let i=0;i<25;i++){
+    s.cursor=0
+    s.mobs.forEach((m,j)=>{m.hp=j?0:1;m.def=0})
+    const turn=act('turn')
+    if(turn.kind==='shield'){
+      assert.equal(s.pass.wins,i)
+      assert.equal(act('turn').win,true)
+    }else assert.equal(turn.win,true)
+  }
+  assert.equal(s.pass.wins,25)
+  const claim={week:s.pass.week,index:0},before=s.stones
+  assert.equal(act('claimPass',{...claim,index:1}),false)
+  assert.deepEqual(act('claimPass',claim),{claimed:0})
+  assert.equal(act('claimPass',claim),false)
+  assert.equal(s.stones,before+5)
+  act('turn',null,monday)
+  assert.equal(s.pass.week,claim.week+1)
+  assert.deepEqual(s.pass.claimed,[])
+  assert.equal(act('claimPass',claim,monday),false)
+})
+test('Haven merchant uses the same consumables as boss drops',()=>{
+  const s=fresh()
+  s.gems=50
+  assert.equal(step(s,'buyScroll',6),false)
+  assert.deepEqual(step(s,'buyScroll',5),{bought:5})
+  assert.equal(s.gems,0)
+  assert.equal(step(s,'buyScroll',5),false)
+  assert.ok(step(s,'useScroll',5))
+  assert.equal(s.buffs[1].tier,2)
+})
