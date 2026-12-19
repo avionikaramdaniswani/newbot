@@ -3,23 +3,26 @@ import assert from 'node:assert/strict'
 import {fresh,step,migrate} from '../src/web/rpg/game.js'
 import {createShop} from '../src/core/shop.js'
 
+function full(){
+  const s=fresh()
+  for(const {name} of official)s.heroes[name]??=structuredClone(s.heroes.Bram)
+  s.activeCount=5
+  for(const [i,n] of s.lineup.entries())s.party[i].hp=s.party[i].max=stats(s,n).max
+  return s
+}
 test('Living allies act before enemies, preserving order across reloads',()=>{
-  let s=fresh()
-  s.best=30
-  step(s,'tower')
+  let s=full()
   s.party[2].hp=0
   s.mobs[0].hp=999
   const order=[]
   for(let i=0;i<7;i++){
     s=migrate(JSON.parse(JSON.stringify(s)))
-    order.push(step(s,'turn').from)
+    order.push(step(s,'turn',null,()=>.9).from)
   }
   assert.deepEqual(order,[0,1,3,4,5,6,0])
 })
 test('Healer prioritizes HP ratio, automatic ultimate consumes energy',()=>{
-  const s=fresh()
-  s.best=30
-  step(s,'tower')
+  const s=full()
   s.cursor=4
   s.party[4].energy=100
   s.party[0].hp=55
@@ -29,43 +32,57 @@ test('Healer prioritizes HP ratio, automatic ultimate consumes energy',()=>{
   assert.ok(e.heal&&e.ult)
   assert.equal(s.party[4].energy,0)
 })
-test('Victory skips remaining actions, auto-loots and unlocks a hero',()=>{
+function clear(s){
+  s.cursor=0
+  s.mobs.forEach((m,i)=>{m.hp=i?0:1;m.def=0})
+  return step(s,'turn',null,()=>.99)
+}
+test('Veya and scroll awarded only once, repeats grant farming rewards',()=>{
   const s=fresh()
-  s.stage=4
-  s.mobs[0].hp=1
-  s.mobs[1].hp=0
-  assert.ok(step(s,'turn',null,()=>0).win)
-  assert.equal(s.stage,5)
-  assert.ok(s.party[2].hp)
-  assert.equal(s.cursor,0)
-  assert.equal(s.bag.length,2)
-  assert.ok(step(s,'equip',2))
-  assert.ok(step(s,'upgrade',2))
-  assert.equal(step(s,'sell',2),false)
+  assert.deepEqual(Object.keys(s.heroes),['Bram','Zuri','Ivo'])
+  s.wave=10
+  assert.equal(clear(s).win,true)
+  assert.equal(s.scrolls,1)
+  assert.equal(s.activeCount,4)
+  assert.ok(s.heroes.Veya)
+  const gold=s.gold
+  s.wave=10
+  clear(s)
+  assert.equal(s.gold,2*gold)
+  assert.equal(s.scrolls,1)
 })
-test('Tower records cleared waves and returns to campaign after defeat',()=>{
+test('Checkpoint is earned by defeating guardian; recovery steps 35 every three losses',()=>{
   const s=fresh()
-  step(s,'tower')
-  s.mobs[0].hp=1
-  s.mobs[1].hp=0
-  step(s,'turn')
-  assert.equal(s.record,1)
-  s.party[0].hp=1
-  s.party[1].hp=0
-  s.cursor=5
-  step(s,'turn')
-  assert.equal(s.wave,0)
-  assert.equal(s.stage,1)
-  assert.equal(s.record,1)
+  function lose(){
+    s.party.forEach((a,i)=>a.hp=i?0:1)
+    s.cursor=5
+    s.mobs[0].atk=99999
+    step(s,'turn')
+    return s.wave
+  }
+  s.wave=100;s.record=99
+  assert.equal(lose(),1)
+  s.wave=200
+  clear(s)
+  assert.equal(s.losses,0)
+  assert.deepEqual(Array.from({length:9},lose),[200,200,165,165,165,130,130,130,95])
+  assert.equal(s.record,200)
+  clear(s)
+  assert.equal(s.losses,9)
+  s.wave=201
+  clear(s)
+  assert.equal(s.losses,0)
+  s.wave=10000
+  clear(s)
+  assert.equal(s.wave,10001)
 })
-test('Old save keeps gear and resolves pending chest once',()=>{
-  const s=fresh()
-  delete s.party
-  s.phase='chest'
-  migrate(migrate(s))
-  assert.equal(s.bag.length,2)
-  assert.equal(s.gear[0],1)
-  assert.equal(s.stage,2)
+test('Existing player keeps gear, level, record and active lineup on migration',()=>{
+  const s={wave:105,record:104,best:30,level:21,gold:100,gear:[1,null,null,null],bag:[{type:0,id:1,power:10}],lineup:['Bram','Zuri','Ivo','Veya','Lumi']}
+  migrate(s)
+  assert.equal(s.heroes.Lumi.level,21)
+  assert.equal(s.heroes.Zuri.gear[0],1)
+  assert.deepEqual([s.wave,s.record,s.gold],[105,104,100])
+  assert.deepEqual(migrate(structuredClone(s)),s)
 })
 test('Group request keeps RPG access private',async()=>{
   const shop=createShop({getPublicUrl:()=> 'https://example.com',issueRpg:()=> 'private'})
@@ -75,28 +92,37 @@ test('Group request keeps RPG access private',async()=>{
   assert.equal(sent[0].data.nativeFlow[0].url,'https://example.com/rpg#private')
   assert.ok(!JSON.stringify(sent[1]).includes('private'))
 })
-test('Auto sell respects rank and does not interrupt the next stage',()=>{
+test('Hero progression, item exclusivity and forge pity are server enforced',()=>{
   const s=fresh()
-  step(s,'filter',0)
-  s.mobs[0].hp=1
-  s.mobs[1].hp=0
-  const rolls=[.5,.5,.1,.9,.1]
-  const e=step(s,'turn',null,()=>rolls.shift())
-  assert.equal(e.item.sold,true)
-  assert.equal(s.bag.length,1)
-  assert.equal(s.stage,2)
+  assert.equal(step(s,'level',{name:'Bram',count:1}),false)
+  Object.assign(s,{gold:1e10,exp:1e10,stones:99,crystals:10,books:20})
+  assert.ok(step(s,'level',{name:'Bram',count:400}))
+  assert.equal(s.heroes.Bram.level,100)
+  assert.equal(s.heroes.Ivo.level,1)
+  assert.ok(step(s,'skill',{name:'Bram',skill:2}))
+  assert.equal(s.heroes.Bram.skills[2],2)
+  assert.equal(step(s,'ascend',{name:'Bram'}),false)
+  s.heroes.Bram.dupes=1
+  assert.ok(step(s,'ascend',{name:'Bram'}))
+  assert.equal(step(s,'equip',{name:'Bram',item:1}),false)
+  assert.equal(step(s,'sell',1),false)
+  assert.ok(step(s,'unequip',{name:'Zuri',item:1}))
+  assert.ok(step(s,'equip',{name:'Bram',item:1}))
+  s.bag[0].plus=25
+  for(let i=0;i<5;i++)assert.equal(step(s,'upgrade',1,()=>.999).forged,false)
+  assert.equal(step(s,'upgrade',1,()=>.999).forged,true)
+  assert.equal(s.bag[0].plus,26)
 })
-test('Campaign defeat returns to previous stage and keeps unlocked heroes',()=>{
+test('Summon consumes scrolls, awards duplicates and guarantees a UR by pull 50',()=>{
   const s=fresh()
-  s.stage=s.best=5
-  s.party[0].hp=1
-  s.party[1].hp=0
-  s.cursor=5
-  step(s,'turn')
-  assert.equal(s.stage,4)
-  assert.ok(s.party[2].hp)
+  assert.equal(step(s,'summon',1),false)
+  s.scrolls=50
+  for(let i=0;i<5;i++)step(s,'summon',10,()=>.99)
+  assert.equal(s.pity,0)
+  assert.equal(s.scrolls,0)
+  assert.equal(Object.keys(s.heroes).length,4)
+  assert.equal(s.heroes.Ivo.dupes,49)
 })
-
 test('Private RPG session enters Infinite and resumes a turn without resetting',async t=>{
   const {default:Fastify}=await import('fastify')
   const {registerRpg}=await import('../src/web/rpgRoutes.js')
@@ -141,8 +167,6 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
   assert.equal(resumed.cursor,1)
   assert.deepEqual(resumed.mobs,hit.mobs)
   assert.equal(resumed.version,hit.version)
-  const chapter=await call('tower',resumed.version)
-  assert.equal(chapter.wave,0)
   assert.equal((await call('enter')).wave,1)
   const {default:sharp}=await import('sharp')
   const unique=new Set()
@@ -244,24 +268,17 @@ test('Hero gallery matches the party and uses 36 distinct portrait slots',async(
 import {bonus,team,resonance,official,resolve} from '../src/web/rpg/skills.js'
 import {stats} from '../src/web/rpg/game.js'
 test('Resonance counts unlocked slots, never HP or stacked pairs',()=>{
-  const s=fresh()
-  assert.equal(bonus(s).power,0)
-  s.best=30
-  step(s,'tower')
+  assert.equal(bonus(fresh()).power,0)
+  const s=full()
   s.party[0].hp=0
   assert.equal(bonus(s).name,'Harmony')
   assert.equal(team(s).length,5)
-  s.bag.push({id:99,power:20})
-  s.gear[1]=99
-  assert.equal(stats(s).defense,21)
-  assert.equal(s.party[1].max,108)
+  assert.equal(stats(s,'Zuri').max,108)
   assert.equal(resonance(['Air','Air','Es','Es']).power,5)
   for(let n=2;n<=5;n++)assert.equal(resonance(Array(n).fill('Air')).power,5*(n-1))
 })
 test('Formation swaps wait for the next wave, reject duplicates, and keep MP by name',()=>{
-  const s=fresh()
-  s.best=30
-  step(s,'tower')
+  const s=full()
   assert.equal(step(s,'formation',Array(5).fill('Bram')),false)
   assert.equal(step(s,'formation',['Eira',...s.lineup.slice(1)]),false)
   const next=['Lumi','Bram','Sylva','Raigor','Amara']
@@ -275,14 +292,13 @@ test('Formation swaps wait for the next wave, reject duplicates, and keep MP by 
   assert.equal(s.party[1].energy,100)
   assert.equal(s.party[0].energy,0)
   assert.equal(bonus(s).name,'Affinity')
-  assert.equal(s.party[0].max,105)
+  assert.equal(s.party[0].max,152)
 })
 test('All official heroes have a basic and an automatic ultimate',()=>{
   for(const h of official){
-    const s=fresh()
-    s.best=30
+    const s=full()
     s.lineup=[h.name,...official.map(a=>a.name).filter(n=>n!==h.name).slice(0,4)]
-    step(s,'tower')
+
     for(const m of s.mobs)m.hp=m.max=10000
     const go=()=>{s.cursor=0;return resolve(s,stats(s),()=>.9)}
     const basic=go()
@@ -314,10 +330,10 @@ test('Burn can win on an enemy turn, freeze skips and incoming attacks grant MP'
   assert.equal(step(s,'turn').win,true)
 })
 test('Legacy save migration preserves damage and Amara revives one fallen ally',()=>{
-  const s=fresh()
+  const s=full()
+  delete s.heroes
   s.best=30
-  step(s,'tower')
-  delete s.lineup
+  migrate(s)
   s.party[0].hp=0
   s.party[2].hp=0
   migrate(s)

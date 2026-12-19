@@ -1,8 +1,8 @@
-import {showFigure,animateFigure} from './figures.js?v=team1'
-import {heroes,tiers} from './heroes.js?v=team1'
-import {attack,idle,prepareClip} from './combat.js?v=team1'
-import {official,roster as byName,skills,bonuses,bonus,team,maxHP,power} from './skills.js?v=team1'
-import {stats,slots,rarity,price,cost,names,unlock} from './game.js?v=team1'
+import {showFigure,animateFigure} from './figures.js?v=tower2'
+import {heroes,tiers} from './heroes.js?v=tower2'
+import {attack,idle,prepareClip} from './combat.js?v=tower2'
+import {official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=tower2'
+import {stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=tower2'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -26,7 +26,7 @@ async function request(action,id,details={}){
   }finally{clearTimeout(timeout)}
 }
 let s,selected,timer,scene,toast,speed=1,busy=false,view='',queue=[]
-let switching=false
+
 const colors=['#dedacc','#66caff','#cd92ff','#ffbf45']
 const frames=[[30,60,373,350],[463,80,329,325],[901,13,320,399],[1318,95,456,315],
   [43,558,332,308],[422,523,437,290],[879,505,356,354],[1268,443,490,429]]
@@ -72,12 +72,12 @@ function create(){
   begin()
 }
 function render(){
-  const n=s.wave||s.stage
   syncTeam()
-  $('level').textContent=profile.nickname+' · Lv. '+s.level
+  $('cards').classList.toggle('eternal',s.record>=10000)
+  $('level').textContent=(s.record>=5000?'Penakluk ':'')+profile.nickname+' · '+fmt(teamCP(s))+' CP'
   $('xp').style.width=s.xp+'%'
   $('gold').textContent=s.gold
-  $('run').textContent=s.wave?'Menara · Wave '+n:'Chapter '+Math.ceil(n/50)+'  ·  '+((n-1)%50+1)+'/50'
+  $('run').textContent='Floor '+s.wave+'  ›'
   const all=[...s.party,...s.mobs]
   units.forEach(({node,sprite,fill},i)=>{
     const a=all[i]
@@ -93,37 +93,48 @@ function render(){
     units[i].max=a.max
     fill.scaleX=a.hp/a.max
   })
-  $('cards').innerHTML=s.party.map((a,i)=>'<button data-hero="'+i+'" class="'+(!a.hp?'faint':a.energy===100?'charged':'')+'"><img src="/rpg/hd/Detail/'+s.lineup[i]+'/portrait-1024.png">'+(s.best<unlock[i]?'1-'+unlock[i]:s.lineup[i])+'<div class="bar"><i style="width:'+100*a.hp/a.max+'%"></i></div><div class="bar"><i class="energy" style="width:'+a.energy+'%"></i></div></button>').join('')
+  $('cards').innerHTML=s.party.map((a,i)=>'<button data-hero="'+i+'" class="'+(!a.hp?'faint':a.energy===100?'charged':'')+'"><img src="/rpg/hd/Detail/'+s.lineup[i]+'/portrait-1024.png">'+(i>=s.activeCount?'Terkunci':s.lineup[i])+'<div class="bar"><i style="width:'+100*a.hp/a.max+'%"></i></div><div class="bar"><i class="energy" style="width:'+a.energy+'%"></i></div></button>').join('')
+}
+const fmt=n=>Number(n).toLocaleString('id-ID')
+let bagHero='Zuri',trained=0
+const portrait=n=>'/rpg/hd/Detail/'+n+'/portrait-1024.png'
+function wallet(){
+  return '<div class="wallet">'+[['Emas',s.gold],['EXP',s.exp],['Batu',s.stones],['Buku',s.books],['Kristal',s.crystals],['Scroll',s.scrolls]].map(([k,v])=>'<span>'+k+' <b>'+fmt(v)+'</b></span>').join('')+'</div>'
 }
 function inventory(id){
   view='bag'
   activeTab('bag')
   const a=s.bag.find(i=>i.id===id)||s.bag.at(-1)
-  selected=a.id
-  const equipped=s.gear.includes(a.id)
-  const diff=a.power-(s.bag.find(i=>i.id===s.gear[a.type])?.power||0)
-  const icon=i=>'<span class="icon i'+i.type+'"></span>'
-  $('heading').textContent=('Tas '+s.bag.length+'/32')+' · '+s.gold+' emas'
-  $('content').style.setProperty('--tier',colors[a.rank])
-  $('content').innerHTML='<div class="grid">'+s.bag.slice().reverse().map(i=>
-    '<button data-id="'+i.id+'" class="'+(i===a?'chosen':'')+'" style="--tier:'+colors[i.rank]+'">'+icon(i)+(s.gear.includes(i.id)?'Dipakai':'+'+i.plus)+'</button>').join('')+
-    '</div>'+icon(a)+'<h2 style="color:var(--tier)">'+slots[a.type]+' '+rarity[a.rank]+' +'+a.plus+'</h2><p>'+(a.type%2?'DEF':'ATK')+' +'+a.power+
-    (equipped?' · Dipakai':' · Selisih '+(diff>0?'+':'')+diff)+'</p><div class="row">'+
-    (equipped?'':'<button data-act="equip">Pakai</button><button data-act="sell">Jual +'+price(a)+'</button>')+
-    '<button data-act="upgrade" '+(a.plus>=10||s.gold<cost(a)?'disabled':'')+'>'+(a.plus>=10?'Maksimal':'Tempa +2 · '+cost(a)+' emas')+'</button></div>'
-  $('content').insertAdjacentHTML('beforeend','<p><label>Jual otomatis <select id="filter">'+['Saat tas penuh','Biasa','≤ Langka','≤ Epik'].map((name,i)=>'<option value="'+(i-1)+'">'+name+'</option>').join('')+'</select></label></p><small>Saat penuh, semua drop baru dijual.</small>')
+  selected=a?.id
+  $('heading').textContent='Tas · '+s.bag.length+'/80'
+  const html=wallet()+'<label>Equipment untuk <select id="wearer">'+Object.keys(s.heroes).map(n=>'<option '+(bagHero===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'
+  const grid='<div class="grid">'+s.bag.slice().reverse().map(i=>
+    '<button data-id="'+i.id+'" class="'+(i===a?'chosen':'')+'" style="--tier:'+rankColor(i.rank)+'">'+slots[i.type]+' +'+i.plus+'<small>'+ (owner(s,i.id)||rarity[i.rank])+'</small></button>').join('')+'</div>'
+  let panel='<p>Tas kosong. Kalahkan musuh untuk mencari equipment.</p>'
+  if(a){
+    const wearer=owner(s,a.id)
+    const desc=['ATK','DEF','ATK & Crit','HP & Crit DMG','HP','HP & DEF'][a.type]
+    const old=s.bag.find(i=>i.id===s.heroes[bagHero].gear[a.type])
+    const diff=a.power-(old?.power||0)
+    panel='<h3 style="color:'+rankColor(a.rank)+'">'+slots[a.type]+' · '+rarity[a.rank]+' +'+a.plus+'</h3><p>'+desc+' · Power '+fmt(a.power)+(wearer?' · '+wearer:' · '+(diff>0?'+':'')+diff+' vs '+bagHero)+'</p><div class="ops">'+
+      (wearer?'<button data-act="unequip">Lepas</button>':'<button data-act="equip">Pakai</button><button data-act="sell">Jual · '+fmt(price(a))+'</button><button data-act="recycle">Daur ulang · '+(a.rank+1)+' batu</button>')+'</div>'+
+      (a.plus>=30?'<p>Tempa maksimal</p>':'<button class="wide" data-act="upgrade" '+(s.gold<cost(a)||s.stones<stones(a)?'disabled':'')+'>Tempa '+chance(a)+'% · '+fmt(cost(a))+' emas + '+stones(a)+' batu</button><small>Gagal '+(a.fails||0)+'/5 · Setelah 5 gagal, tempa berikutnya pasti berhasil.</small>')
+  }
+  const scroll=$('content').querySelector('.grid')?.scrollTop||0
+  $('content').innerHTML=html+panel+grid+'<label>Jual otomatis <select id="filter">'+['Hanya saat penuh',...rarity.map(n=>'≤ '+n)].map((v,i)=>'<option value="'+(i-1)+'">'+v+'</option>').join('')+'</select></label><div id="feedback" role="status"></div>'
+  $('content').querySelector('.grid').scrollTop=scroll
+  $('wearer').onchange=e=>{bagHero=e.target.value;inventory(selected)}
   $('filter').value=s.sellRank??-1
   $('filter').onchange=e=>send('filter',Number(e.target.value))
   if(!modal.open)modal.showModal()
 }
-
-
+function rankColor(rank){return ['#c3cad7','#90edac','#74bcff','#ca98ff','#ffd464','#ff726b','#f39aca','#a6fff4','#ffdaa7','#fff2ca'][rank]}
 
 let filter='Semua',roleFilter='Semua',galleryScroll=0,inspecting=0
 const page=$('characters')
 function status(i){
   const slot=s.lineup.indexOf(heroes[i].name)
-  return slot<0?'Cadangan':s.best>=unlock[slot]?'Aktif':'Tahap 1-'+unlock[slot]
+  return !s.heroes[heroes[i].name]?'Pratinjau':slot>=0&&slot<s.activeCount?'Aktif':'Cadangan'
 }
 function showCharacters(mode){
   view=mode
@@ -135,7 +146,7 @@ function showCharacters(mode){
 function filteredHeroes(){
   return heroes.map((_,i)=>i).filter(i=>
     heroes[i].pack&&(roleFilter==='Semua'||heroes[i].role===roleFilter)&&
-    (filter==='Semua'||(filter==='Tim'?s.lineup.includes(heroes[i].name):heroes[i].tier===filter)))
+    (filter==='Semua'||(filter==='Tim'?team(s).includes(heroes[i].name):heroes[i].tier===filter)))
 }
 const elements={
   Tanah:['#edbc77','M1 18 8 6l4 6 4-10 7 16Z'],
@@ -167,7 +178,7 @@ function roster(){
     const art=pack?'background:center/cover url('+portrait+')':'background-size:'+cols*100+'% 200%;background-image:url(/rpg/'+sheet+'.webp);background-position:'+pos
     return '<button class="heroCard tier'+tier+'" data-state="'+status(i)+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="'+art+'"></span>'+
       '<strong class="badge">'+tier+'</strong>'+elementIcon(element)+'<span class="requirement">'+status(i)+'</span>'+
-      '<span class="heroName">'+name+'<em>'+role+'</em></span></button>'
+      '<span class="heroName">'+name+'<em>'+(s.heroes[name]?'Lv. '+s.heroes[name].level+' · '+s.heroes[name].stars+'★':role)+'</em></span></button>'
   }).join('')+'</div>'
   const list=page.querySelector('.heroList')
   if(!ids.length)list.innerHTML='<div class="emptyHeroes">Tidak ada hero yang cocok.<button data-reset="1">Reset filter</button></div>'
@@ -176,14 +187,32 @@ function roster(){
   active.parentNode.scrollLeft=active.offsetLeft-(active.parentNode.clientWidth-active.offsetWidth)/2
 }
 function updateVitals(){
-  const {name}=heroes[inspecting]
-  const slot=s.lineup.indexOf(name)
-  const a=s.party[slot],p=stats(s)
-  $('vitals').textContent=a&&s.best>=unlock[slot]?'HP '+a.hp+'/'+a.max+'   ·   MP '+a.energy+'/100'+(a.shield?'   ·   Perisai '+a.shield:''):status(inspecting)
-  $('numbers').innerHTML=[['HP maks.',maxHP(s,name)],['ATK',Math.round(power(p,name))],['DEF tim',+p.defense.toFixed(2)],['MP ult.',100]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')
-  $('lineup').textContent=s.pendingLineup?'Formasi berikutnya · '+s.pendingLineup.slice(0,team(s).length).join(' · '):'Atur formasi'
+  const {name}=heroes[inspecting],h=s.heroes[name]
+  const slot=s.lineup.indexOf(name),a=s.party[slot],p=stats(s,name)
+  const [rate,cap,stars]=limits(name)
+  $('vitals').textContent=h?'★'.repeat(h.stars)+'☆'.repeat(stars-h.stars)+'  ·  Lv. '+h.level+'/'+cap+'  ·  CP '+fmt(p.cp):'Belum dimiliki · '+(name==='Veya'?'Floor 10 atau Summon':'Summon')
+  $('numbers').innerHTML=[['HP',p.max],['ATK',p.attack],['DEF',p.defense],['Crit',Math.round(p.critical*100)+'%'],['Crit DMG',Math.round(p.multiplier*100)+'%'],['MP',a&&slot<s.activeCount?a.energy+'/100':'—']].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')
+  $('lineup').hidden=!h
+  $('lineup').textContent=s.pendingLineup?'Formasi berikutnya · '+s.pendingLineup.slice(0,s.activeCount).join(' · '):'Atur formasi'
+  const panel=$('growth')
+  if(!h){delete panel.dataset.key;panel.innerHTML='<button class="wide" data-pool>Summon</button>';return}
+  const l=h.skills[trained],need=copies[h.stars],q=levelQuote(s,name,1)
+  const key=[name,h.level,h.stars,h.dupes,h.gear,h.skills,trained,s.gold,s.exp,s.crystals,s.books,s.version&&s.bag.filter(i=>h.gear.includes(i.id)).map(i=>i.plus)].join('/')
+  if(panel.dataset.key===key)return
+  panel.dataset.key=key
+  panel.innerHTML='<button class="wide" data-grow="skill" '+(l===10||s.books<l||s.gold<l*l*250?'disabled':'')+'>'+skills[name][trained][0]+' · Lv. '+l+(l<10?' → '+(l+1)+' · '+l+' buku + '+fmt(l*l*250)+' emas':' MAX')+'</button>'+wallet()+
+    '<h3>Level '+h.level+' / '+cap+'</h3>'+(h.level<cap?'<small>Level berikutnya · '+fmt(q.need)+' EXP + '+fmt(4*q.need)+' emas</small><div class="ops">'+[1,10,400].map(count=>{
+      const x=levelQuote(s,name,count)
+      return '<button data-grow="level" data-count="'+count+'" '+(!x.levels?'disabled':'')+'>'+(count===400?'MAX ':'')+'+'+(x.levels||(count===400?0:count))+(x.levels?'<small>'+fmt(x.exp)+' EXP<br>'+fmt(x.gold)+' emas</small>':'')+'</button>'
+    }).join('')+'</div>':'')+
+    (h.stars<stars?'<button class="wide" data-grow="ascend" '+(h.dupes<need||s.crystals<need?'disabled':'')+'>Ascend '+(h.stars+1)+'★ · '+h.dupes+'/'+need+' duplikat · '+s.crystals+'/'+need+' kristal</button>':'<p>Bintang maksimal</p>')+
+    '<h3>Equipment</h3><div class="gearSix">'+slots.map((label,i)=>{
+      const item=s.bag.find(x=>x.id===h.gear[i])
+      return '<button data-gear="'+(item?.id||0)+'" style="color:'+(item?rankColor(item.rank):'#9baac0')+'">'+label+'<small>'+(item?rarity[item.rank]+' +'+item.plus:'＋')+'</small></button>'
+    }).join('')+'</div>'
 }
 function inspect(i){
+  trained=0
   if(view==='char')galleryScroll=page.querySelector('.heroList').scrollTop
   else if(page.hidden){filter='Semua';roleFilter='Semua';galleryScroll=0}
   showCharacters('hero')
@@ -193,14 +222,20 @@ function inspect(i){
   page.style.setProperty('--tone',tiers[tier])
   page.innerHTML='<div class="charTop"><button data-roster="1">‹ Karakter</button><span>'+tier+' · '+role+' · '+element+'</span></div>'+
     '<div class="dossier"><h1>'+name+'</h1><div class="byline">'+title+'</div><div class="stage"><button data-cycle="-1" aria-label="Sebelumnya">‹</button><div class="figure"></div><button data-cycle="1" aria-label="Berikutnya">›</button></div>'+
-    '<div id="vitals"></div><div class="statTitle">'+'Statistik'+' · Lv. '+s.level+'</div><div id="numbers"></div>'+
+    '<div id="vitals"></div><div class="statTitle">Statistik</div><div id="numbers"></div>'+
     skillPanel(name)+'<p class="story">'+lore+'</p></div>'
   showFigure(page.querySelector('.figure'),i,name,originalFigures)
   updateVitals()
 }
 page.onclick=e=>{
   const d=e.target.closest('button')?.dataset
+  const name=heroes[inspecting]?.name
+  if(d?.pool!==undefined)openPool()
+  if(d?.gear!==undefined){bagHero=name;inventory(+d.gear)}
+  if(d?.grow)send(d.grow,{name,count:+d.count||1,skill:trained})
   if(d?.skill!==undefined){
+    trained=+d.skill
+    updateVitals()
     const n=+d.skill
     $('skillText').textContent=skills[heroes[inspecting].name][n][1]
     page.querySelectorAll('[data-skill]').forEach(b=>b.setAttribute('aria-pressed',b===e.target.closest('button')))
@@ -227,11 +262,6 @@ async function tick(){
   const [action,id]=queue.shift()||[s?'turn':'load']
   let delay=45
   try{
-    if(action==='tower'&&id!==!!s.wave){
-      switching=false
-      if(view==='tower')modal.close()
-      return
-    }
     const next=await request(action,id)
     const event=next.event
     delete next.event
@@ -242,31 +272,26 @@ async function tick(){
       if(event.win)for(const unit of units)if(unit.pack&&unit.node.visible)unit.victoryAt=scene.time.now
       if(event.win!==undefined){
         const item=event.item
-        notice(event.win?(event.gold?'+'+event.gold+' emas':'Wave selesai')+(item?' · '+slots[item.type]+' '+rarity[item.rank]+(item.sold?' terjual':''):''):s.wave?'Menara selesai · Wave '+s.wave:'Kalah · Kembali berlatih')
-        delay=550
+        notice(event.win?'+'+fmt(event.gold)+' emas · +'+fmt(event.exp)+' EXP'+(event.milestone?' · '+event.milestone:item?' · '+rarity[item.rank]:''):(next.losses>=3?'Auto Recovery':'Kalah')+' · Floor '+event.floor+' → '+next.wave)
+        delay=event.win?550:2000
       }
     }
-    const changed=action==='tower'&&!!s.wave!==!!next.wave
     await loadTeam(next.lineup)
     s=next
     render()
     if(action==='formation'&&(s.pendingLineup||s.lineup).join()!==id.join())notice('Formasi gagal disimpan')
     if(view==='char'&&filter==='Tim'&&event?.win){galleryScroll=page.querySelector('.heroList').scrollTop;roster()}
-    if(action==='tower'){
-      switching=false
-      if(changed){
-        if(view==='tower')modal.close()
-        notice(s.wave?'Menara Abadi · Wave 1':'Kembali ke chapter')
-      }else towerMessage('Mode belum berubah. Coba lagi.')
+    if(view==='pool'){
+      refreshPool()
+      if(event?.pulls)$('pulls').innerHTML=event.pulls.map(({name,duplicate})=>'<div><img src="'+portrait(name)+'"><b>'+name+'</b><small>'+byName[name].tier+' · '+(duplicate?'+1':'Baru')+'</small></div>').join('')
     }
-    if(view==='hero')updateVitals()
+    if($('vitals'))updateVitals()
     if(!page.hidden&&event?.win)document.querySelectorAll('.heroList [data-member]').forEach(b=>b.querySelector('.requirement').textContent=b.dataset.state=status(+b.dataset.member))
     if(view==='tower')refreshTower()
     if(view==='bag'&&(action!=='turn'||event?.win))inventory(selected)
+    if($('feedback')&&event?.forged!==undefined)$('feedback').textContent=event.forged?'Tempa berhasil':'Tempa gagal · Level tetap'
   }catch(err){
-    if(action==='tower')switching=false
-    if(view==='tower')towerMessage(err.message)
-    else notice(err.message)
+    if($('feedback'))$('feedback').textContent=err.message;else notice(err.message)
     delay=3500
   }
   finally{busy=false;schedule(queue.length?10:delay)}
@@ -276,34 +301,28 @@ function send(action,id){
   queue.push([action,id])
   schedule(1)
 }
-function towerMessage(message){
-  if(view!=='tower')return notice(message)
-  $('towerStatus').textContent=message
-  $('switch').disabled=!s||switching
-  if(!switching&&s)$('switch').textContent=s.wave?'Akhiri percobaan':'Masuk Menara'
+function openPool(){
+  view='pool'
+  $('heading').textContent='Summon Hero'
+  $('content').innerHTML='<div class="summonArt">'+official.filter(h=>h.tier==='UR').map(h=>'<img src="'+portrait(h.name)+'" alt="'+h.name+'">').join('')+'</div><div id="poolInfo"></div><div class="ops"><button data-pull="1">Summon ×1</button><button data-pull="10">Summon ×10</button></div><p id="feedback" role="status"></p><div id="pulls"></div><small>R 80% · SSR 16% · UR 4%. Peluang sama dalam satu tier. Setiap duplikat menjadi bahan Ascension.</small>'
+  refreshPool()
+  if(!modal.open)modal.showModal()
+}
+function refreshPool(){
+  $('poolInfo').textContent=s.scrolls+' Scroll · UR dijamin dalam '+(50-s.pity)+' tarikan'
+  for(const b of $('content').querySelectorAll('[data-pull]'))b.disabled=s.scrolls<+b.dataset.pull
 }
 function refreshTower(){
-  if(!s||switching)return
-  $('record').textContent='Rekor pribadi · '+s.record+' wave'
-  if($('switch').disabled)towerMessage('')
-  $('switch').textContent=s.wave?'Akhiri percobaan':'Masuk Menara'
+  const f=floorInfo(s.wave)
+  $('record').innerHTML='<b>Floor '+s.wave+' · '+f.title+'</b><p>Rekor '+s.record+' · Checkpoint '+checkpoint(s)+' · '+fmt(teamCP(s))+' CP</p><p>HP '+fmt(f.hp)+' · ATK '+fmt(f.atk)+' · DEF '+fmt(f.def)+'</p><p>+'+fmt(f.gold)+' emas · +'+fmt(f.exp)+' EXP · '+Math.round(f.drop*100)+'% drop</p><small>Kalah '+s.losses+'× tanpa rekor baru. Jika kalah lagi, mulai di Floor '+restart({...s,losses:s.losses+1})+'. Setiap 3 kekalahan mundur 35 floor dari checkpoint secara kumulatif.</small>'
 }
 async function openTower(){
-  if(modal.open)return
+  if(modal.open||!s)return
   view='tower'
   activeTab('tower')
   $('heading').textContent='Menara Abadi'
-  $('content').innerHTML='<p id="record"></p><button class="primary" id="switch" disabled>Memuat progres…</button><p role="status" id="towerStatus"></p><h3>Top 10 Global</h3><div id="board"></div>'
+  $('content').innerHTML='<div id="record"></div><button data-pool class="wide">Summon Hero</button><details><summary>Hadiah pencapaian</summary>'+Object.entries(milestones).map(([n,v])=>'<p>'+n+' · '+v+' '+(s.record>=n?'✓':'')+'</p>').join('')+'</details><h3>Top 10 Global</h3><div id="board"></div>'
   refreshTower()
-  $('switch').onclick=()=>{
-    if(!s||switching)return
-    switching=true
-    $('switch').disabled=true
-    $('switch').textContent=s.wave?'Kembali ke chapter…':'Memasuki Menara…'
-    $('towerStatus').textContent=''
-    queue.push(['tower',!!s.wave])
-    schedule(1)
-  }
   modal.showModal()
   const board=$('board')
   if(!token){board.textContent='Buka lewat .rpg untuk ikut peringkat.';return}
@@ -315,7 +334,7 @@ async function openTower(){
     board.textContent=list.length?'':'Belum ada rekor.'
     list.forEach(({name,wave},i)=>{
       const row=document.createElement('p')
-      row.textContent=(i+1)+'. '+name+' · '+wave+' wave'
+      row.textContent=(i+1)+'. '+name+' · '+'Floor '+wave
       board.append(row)
     })
   }catch{board.textContent='Peringkat belum tersedia.'}
@@ -328,6 +347,7 @@ function activeTab(id){
 }
 $('fight').onclick=()=>{if(modal.open)modal.close();view='';page.hidden=true;document.querySelector('main').classList.remove('browsing');activeTab('fight')}
 $('char').onclick=()=>{filter='Semua';roleFilter='Semua';galleryScroll=0;roster()}
+$('run').onclick=openTower
 $('tower').onclick=openTower
 $('tower').addEventListener('touchend',e=>{
   if(e.changedTouches.length!==1)return
@@ -343,12 +363,14 @@ $('cards').onclick=e=>{
 }
 $('bag').onclick=()=>{if(s)inventory(selected)}
 $('close').onclick=()=>modal.close()
-modal.onclose=()=>{view=page.hidden?'':$('vitals')?'hero':'char';activeTab(page.hidden?'fight':'char');if(view==='hero')updateVitals()}
+modal.onclose=()=>{view=page.hidden?'':$('vitals')?'hero':'char';activeTab(page.hidden?'fight':'char');if(view==='hero')updateVitals();if(view==='char')roster()}
 $('content').onclick=e=>{
   const d=e.target.closest('button')?.dataset
 
   if(d?.id)inventory(+d.id)
-  if(d?.act)send(d.act,selected)
+  if(d?.pool!==undefined)openPool()
+  if(d?.pull)send('summon',+d.pull)
+  if(d?.act)send(d.act,{item:selected,name:d.act==='unequip'?owner(s,selected):bagHero})
 }
 $('full').onclick=async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen()
@@ -381,6 +403,7 @@ function locked(){
   $('accountInfo').textContent='Ketik .rpg di grup atau chat pribadi bot, lalu buka tombol Main Mution Chronicles.'
 }
 function displayAvatar(){
+  $('profile').classList.toggle('guardian',s.record>=1000)
   $('profile').style.backgroundImage='url('+portraits[profile.avatar]+')'
 }
 function editProfile(){
@@ -428,6 +451,7 @@ $('identity').onsubmit=async e=>{
 async function boot(){
   if(!token)return locked()
   const data=await request('enter')
+  if(!data.register&&!data.heroes)throw Error('Versi server belum sesuai. Coba lagi setelah server diperbarui.')
   if(data.register)registering=true
   else {s=data;profile=data.profile}
   begin()
@@ -435,7 +459,7 @@ async function boot(){
 boot().catch(err=>{clearTimeout(window.rpgTimer);window.rpgFail(err.message)})
 if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390*density,height:520*density,parent:'scene',transparent:true,pixelArt:false,antialias:true,
  scene:{preload(){this.load.on('loaderror',preloadFailure);
-  this.load.json('compact','/rpg/hd/Compact/index.json?v=team1')
+  this.load.json('compact','/rpg/hd/Compact/index.json?v=tower2')
   for(const {pack} of heroes.slice(0,5)){
     if(pack)this.load.spritesheet(pack,'/rpg/hd/Compact/'+pack+'.webp',{frameWidth:128,frameHeight:128})
   }
@@ -449,7 +473,7 @@ function skillPanel(name){
   const icons=['M4 19 18 5l3-1-1 4L6 21M3 13l8 8','M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z M12 6v12','M12 1 15 9 23 12 15 15 12 23 9 15 1 12 9 9Z']
   return '<div class="skills">'+skills[name].map(([title],i)=>
     '<button data-skill="'+i+'" aria-pressed="'+(i===0)+'"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="'+icons[i]+'"/></svg><small>'+['Basic','Pasif','Ultimate'][i]+'</small>'+title+'</button>'
-  ).join('')+'</div><p id="skillText">'+skills[name][0][1]+'</p><button data-lineup id="lineup">Atur formasi</button>'
+  ).join('')+'</div><p id="skillText">'+skills[name][0][1]+'</p><div id="growth"></div><button data-lineup id="lineup">Atur formasi</button>'
 }
 
 async function loadTeam(lineup){
@@ -504,9 +528,9 @@ function chooseSlot(name){
   const source=arrangement.indexOf(name)
   const count=team(s).length
   $('heading').textContent='Pasang '+name
-  $('content').innerHTML='<p>Posisi mulai berlaku di wave atau tahap berikutnya.</p>'+
+  $('content').innerHTML='<p>Perubahan berlaku mulai pertarungan berikutnya.</p>'+
     arrangement.slice(0,count).map((n,i)=>'<button class="slotPick" data-position="'+i+'" '+(source===i||source>=count?'disabled':'')+'>'+elementIcon(byName[n].element)+n+'<small>Slot '+(i+1)+'</small></button>').join('')+
-    (source>=count?'<p>Terbuka di tahap 1-'+unlock[source]+'.</p>':'')+
+    (source>=count?'<p>Masuk otomatis pada pertarungan berikutnya.</p>':'')+
     (s.pendingLineup?'<button id="undoTeam">Batalkan perubahan</button>':'')
   for(const btn of $('content').querySelectorAll('[data-position]'))btn.onclick=()=>{
     const i=+btn.dataset.position

@@ -1,9 +1,8 @@
-import {heroes} from './heroes.js?v=team1'
+import {heroes} from './heroes.js?v=tower2'
 
 export const official=heroes.filter(h=>h.pack)
 export const roster=Object.fromEntries(official.map(h=>[h.name,h]))
 export const names=official.slice(0,5).map(h=>h.name)
-export const unlock=[1,1,5,15,30]
 export const base={Tank:[1.45,.8],Fighter:[1,1.25],Archer:[.85,1.1],Mage:[.8,1.3],Healer:[.9,.9]}
 export const skills={
   Bram:[['Shield Bash','90% ATK. Peluang 30% memancing target selama 2 giliran.'],['Iron Body','Damage masuk berkurang 15%.'],['Fortress of Earth','Semua rekan mendapat perisai 20% HP maks. Bram dan pengurangan damage 20% selama 2 giliran.']],
@@ -27,14 +26,9 @@ export function resonance(elements){
   return {name,power,defense,element:count>1?element:null}
 }
 export function team(s){
-  return (s.lineup||names).filter((_,i)=>s.best>=unlock[i])
+  return s.lineup.slice(0,s.activeCount)
 }
 export function bonus(s){return resonance(team(s).map(n=>roster[n].element))}
-export function maxHP(s,name){
-  return Math.round((90+s.level*10)*base[roster[name].role][0]*(1+bonus(s).power/100))
-}
-export function power(p,name){return p.attack*base[roster[name].role][1]}
-
 export function resolve(s,p,random){
   const all=[...s.party,...s.mobs]
   while(!all[s.cursor]?.hp)s.cursor=(s.cursor+1)%all.length
@@ -44,6 +38,10 @@ export function resolve(s,p,random){
   const living=()=>s.mobs.filter(m=>m.hp)
   const allies=()=>s.party.filter(h=>h.hp)
   const hits=[]
+  const skill=name?s.heroes[name].skills:[1,1,1]
+  const passive=1+.06*(skill[1]-1)
+  const scale=1+.08*(skill[ult?2:0]-1)
+  const strength=n=>1+.06*(s.heroes[n].skills[1]-1)
   function record(target,amount,kind,crit=false){
     hits.push({to:all.indexOf(target),amount,kind,crit,remaining:target.hp})
   }
@@ -53,7 +51,7 @@ export function resolve(s,p,random){
   function heal(t,n,lotus=false){
     const amount=Math.min(t.max-t.hp,Math.round(n))
     t.hp+=amount
-    if(lotus)t.regen=2
+    if(lotus){t.regen=2;t.regenRate=.05*passive}
     record(t,amount,'heal')
   }
   function shield(t,n){
@@ -75,37 +73,39 @@ export function resolve(s,p,random){
     }
     const t=a.taunt&&s.party[a.bait]?.hp?s.party[a.bait]:allies()[0]
     if(a.taunt)a.taunt--
-    const raw=Math.max(2,a.atk*(a.weak?.7:1)-p.defense)
+    const victim=s.lineup[all.indexOf(t)]
+    const critical=random()<(a.crit||0)
+    const raw=Math.max(2,a.atk*(a.weak?.7:1)*(critical?1.5:1)-p[victim].defense)
     if(a.weak)a.weak--
-    const dmg=Math.round(raw*(s.lineup[all.indexOf(t)]==='Bram'?.85:1)*(t.guard?.8:1))
+    const dmg=Math.round(raw*(victim==='Bram'?1-.15*strength(victim):1)*(t.guard?.8:1))
     const absorbed=Math.min(t.shield||0,dmg)
     t.shield=(t.shield||0)-absorbed
     const amount=Math.min(t.hp,dmg-absorbed)
     t.hp-=amount
     t.energy=Math.min(100,t.energy+5)
-    record(t,amount,'damage')
+    record(t,amount,'damage',critical)
     return result(hits.at(-1))
   }
   if(a.guard&&!--a.guard)a.shield=0
-  if(a.regen){a.regen--;heal(a,.05*a.max)}
-  if(name==='Neris')heal(a,.05*a.max)
+  if(a.regen){a.regen--;heal(a,(a.regenRate||.05)*a.max)}
+  if(name==='Neris')heal(a,.05*passive*a.max)
   const first=hits.length
   a.energy=ult?0:Math.min(100,a.energy+20)
-  const atk=power(p,name)*(1+(a.souls||0)*.05)
+  const atk=p[name].attack*scale*(1+(a.souls||0)*.05*passive)
   const enemies=living(),front=enemies[0]
   function strike(t,mult){
     if(!t?.hp)return
-    const crit=random()<(name==='Lumi'?.32:.12)
+    const crit=random()<p[name].critical
     if(crit&&name==='Lumi')a.energy=Math.min(100,a.energy+10)
-    if(name==='Zuri'&&t.burn)mult*=1.25
+    if(name==='Zuri'&&t.burn)mult*=1+.25*passive
     if(name==='Sylva'){
       const id=all.indexOf(t)
       a.focus=a.last===id?Math.min(5,(a.focus||0)+1):0
       a.last=id
-      mult*=1+a.focus*.08
+      mult*=1+a.focus*.08*passive
     }
     const def=(t.def||0)*(name==='Sylva'&&!ult?.8:1)
-    let amount=Math.min(t.hp,Math.max(1,Math.round(atk*mult*(crit?1.6:1)-def)))
+    let amount=Math.min(t.hp,Math.max(1,Math.round(atk*mult*(crit?p[name].multiplier:1)-def)))
     if(name==='Veya'&&ult&&t.art!==7&&t.hp-amount<t.max*.2)amount=t.hp
     t.hp-=amount
     if(!t.hp&&name==='Veya'){
@@ -115,11 +115,11 @@ export function resolve(s,p,random){
     record(t,amount,'damage',crit)
   }
   function freeze(t,chance){
-    if(random()<chance*(t.art===7?.5:1))t.skip=true
+    if(random()<chance*(1-(t.resist||0)))t.skip=true
   }
   switch(name){
     case 'Bram':
-      if(ult)for(const h of allies()){shield(h,.2*a.max);h.guard=2}
+      if(ult)for(const h of allies()){shield(h,.2*scale*a.max);h.guard=2}
       else {strike(front,.9);if(random()<.3){front.bait=from;front.taunt=2}}
       break
     case 'Zuri':
@@ -131,7 +131,8 @@ export function resolve(s,p,random){
       else {
         strike(front,1)
         front.frost=(front.frost||0)+1
-        if(front.frost===3){front.frost=0;freeze(front,1)}
+        if(skill[1]>1&&random()<.04*(skill[1]-1))front.frost++
+        if(front.frost>=3){front.frost=0;freeze(front,1)}
       }
       break
     case 'Veya':
@@ -157,13 +158,13 @@ export function resolve(s,p,random){
       if(ult)for(const t of enemies){strike(t,4.2);freeze(t,.4)}
       else {strike(front,1);strike(enemies[1],.6)}
       a.charge=((a.charge||0)+1)%3
-      if(!a.charge)living().forEach(t=>strike(t,.8))
+      if(!a.charge)living().forEach(t=>strike(t,.8*passive))
       break
     case 'Amara': {
       const sorted=allies().sort((x,y)=>x.hp/x.max-y.hp/y.max)
       if(ult){
         sorted.forEach(t=>heal(t,atk*2.5,true))
-        const dead=s.party.find((t,i)=>!t.hp&&s.best>=unlock[i])
+        const dead=s.party.find((t,i)=>!t.hp&&i<s.activeCount)
         if(dead){dead.hp=Math.round(dead.max*.35);dead.regen=2;record(dead,dead.hp,'revive')}
       }else if(sorted[0].hp<sorted[0].max)heal(sorted[0],atk,true)
       else strike(front,1)

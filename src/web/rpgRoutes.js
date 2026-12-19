@@ -96,12 +96,11 @@ export async function registerRpg(app,db){
     }
     const {state}=game
     const enter=action==='enter'||action==='register'
-    if(!state.party||!state.lineup||enter){
-      const legacy=!state.party||!state.lineup
+    if(!state.heroes||enter){
+      const legacy=!state.heroes
       const previous=state.version
       migrate(state)
-      if(enter&&!state.wave)step(state,'tower')
-      else if(legacy)state.version++
+      if(legacy)state.version++
       else return {...state,profile:game.profile}
       await games.updateOne({_id,'state.version':previous},{$set:{state}})
       return {...(await games.findOne({_id})).state,profile:game.profile}
@@ -109,7 +108,7 @@ export async function registerRpg(app,db){
     if(action==='load'||state.version!==version)return state
     const strike=action==='turn'
     if(strike && Date.now()<game.next)return state
-    const event=step(state,action,id)
+    const event=step(state,action,id,()=>randomInt(0x100000000)/0x100000000)
     if(!event)return state
     const result=await games.updateOne({_id,'state.version':version},{$set:{state,...(strike?{next:Date.now()+(event.ult?380:180)}:{})}})
     return result.modifiedCount?{...state,event}:(await games.findOne({_id})).state
