@@ -1,0 +1,906 @@
+{
+  "renderSize": 512,
+  "origin": [
+    0.45703125,
+    0.85546875
+  ],
+  "originPx": [
+    234,
+    438
+  ],
+  "recommendedScaleRelativeTo256": 0.5,
+  "maxPageSide": 2048,
+  "heroes": {
+    "Lumi": {
+      "role": "Fighter / Light",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Lumi/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 8680008
+        },
+        "run": {
+          "asset": "Battle/Lumi/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6534000
+        },
+        "attack_1": {
+          "asset": "Battle/Lumi/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7137800
+        },
+        "attack_2": {
+          "asset": "Battle/Lumi/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9702780
+        },
+        "attack_3": {
+          "asset": "Battle/Lumi/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9209820
+        },
+        "ultimate": {
+          "asset": "Battle/Lumi/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 12554080
+        },
+        "hit": {
+          "asset": "Battle/Lumi/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 6391000
+        },
+        "death": {
+          "asset": "Battle/Lumi/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 9199008
+        },
+        "victory": {
+          "asset": "Battle/Lumi/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 10128784
+        }
+      },
+      "detail": {
+        "hero": "Detail/Lumi/hero-768.png",
+        "portrait": "Detail/Lumi/portrait-1024.png"
+      }
+    },
+    "Neris": {
+      "role": "Tank / Water",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Neris/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7163580
+        },
+        "run": {
+          "asset": "Battle/Neris/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6801396
+        },
+        "attack_1": {
+          "asset": "Battle/Neris/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7068480
+        },
+        "attack_2": {
+          "asset": "Battle/Neris/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7107456
+        },
+        "attack_3": {
+          "asset": "Battle/Neris/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7114592
+        },
+        "ultimate": {
+          "asset": "Battle/Neris/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 9313212
+        },
+        "hit": {
+          "asset": "Battle/Neris/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4807488
+        },
+        "death": {
+          "asset": "Battle/Neris/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8148492
+        },
+        "victory": {
+          "asset": "Battle/Neris/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7807352
+        }
+      },
+      "detail": {
+        "hero": "Detail/Neris/hero-768.png",
+        "portrait": "Detail/Neris/portrait-1024.png"
+      }
+    },
+    "Sylva": {
+      "role": "Archer / Wind",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Sylva/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6844960
+        },
+        "run": {
+          "asset": "Battle/Sylva/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7112160
+        },
+        "attack_1": {
+          "asset": "Battle/Sylva/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7151116
+        },
+        "attack_2": {
+          "asset": "Battle/Sylva/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9410996
+        },
+        "attack_3": {
+          "asset": "Battle/Sylva/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9509412
+        },
+        "ultimate": {
+          "asset": "Battle/Sylva/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 11678112
+        },
+        "hit": {
+          "asset": "Battle/Sylva/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 6696960
+        },
+        "death": {
+          "asset": "Battle/Sylva/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 9078368
+        },
+        "victory": {
+          "asset": "Battle/Sylva/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7714520
+        }
+      },
+      "detail": {
+        "hero": "Detail/Sylva/hero-768.png",
+        "portrait": "Detail/Sylva/portrait-1024.png"
+      }
+    },
+    "Raigor": {
+      "role": "Mage / Lightning",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Raigor/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7245920
+        },
+        "run": {
+          "asset": "Battle/Raigor/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7219920
+        },
+        "attack_1": {
+          "asset": "Battle/Raigor/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 6902196
+        },
+        "attack_2": {
+          "asset": "Battle/Raigor/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9290520
+        },
+        "attack_3": {
+          "asset": "Battle/Raigor/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9386304
+        },
+        "ultimate": {
+          "asset": "Battle/Raigor/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 11506896
+        },
+        "hit": {
+          "asset": "Battle/Raigor/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 7028320
+        },
+        "death": {
+          "asset": "Battle/Raigor/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 9042560
+        },
+        "victory": {
+          "asset": "Battle/Raigor/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7859772
+        }
+      },
+      "detail": {
+        "hero": "Detail/Raigor/hero-768.png",
+        "portrait": "Detail/Raigor/portrait-1024.png"
+      }
+    },
+    "Amara": {
+      "role": "Healer / Light",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Amara/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 8715168
+        },
+        "run": {
+          "asset": "Battle/Amara/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6617184
+        },
+        "attack_1": {
+          "asset": "Battle/Amara/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 6976116
+        },
+        "attack_2": {
+          "asset": "Battle/Amara/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9369360
+        },
+        "attack_3": {
+          "asset": "Battle/Amara/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9658784
+        },
+        "ultimate": {
+          "asset": "Battle/Amara/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 11784740
+        },
+        "hit": {
+          "asset": "Battle/Amara/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 6586776
+        },
+        "death": {
+          "asset": "Battle/Amara/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 9337832
+        },
+        "victory": {
+          "asset": "Battle/Amara/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 9296400
+        }
+      },
+      "detail": {
+        "hero": "Detail/Amara/hero-768.png",
+        "portrait": "Detail/Amara/portrait-1024.png"
+      }
+    },
+    "Zuri": {
+      "role": "R / Fighter / Fire",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Zuri/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6895080
+        },
+        "run": {
+          "asset": "Battle/Zuri/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7059600
+        },
+        "attack_1": {
+          "asset": "Battle/Zuri/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7056972
+        },
+        "attack_2": {
+          "asset": "Battle/Zuri/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7269288
+        },
+        "attack_3": {
+          "asset": "Battle/Zuri/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7136000
+        },
+        "ultimate": {
+          "asset": "Battle/Zuri/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 11865640
+        },
+        "hit": {
+          "asset": "Battle/Zuri/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4583796
+        },
+        "death": {
+          "asset": "Battle/Zuri/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8740512
+        },
+        "victory": {
+          "asset": "Battle/Zuri/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7561796
+        }
+      },
+      "detail": {
+        "hero": "Detail/Zuri/hero-768.png",
+        "portrait": "Detail/Zuri/portrait-1024.png"
+      }
+    },
+    "Bram": {
+      "role": "R / Tank / Earth",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Bram/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6684712
+        },
+        "run": {
+          "asset": "Battle/Bram/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6761664
+        },
+        "attack_1": {
+          "asset": "Battle/Bram/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7115424
+        },
+        "attack_2": {
+          "asset": "Battle/Bram/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9402240
+        },
+        "attack_3": {
+          "asset": "Battle/Bram/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9539120
+        },
+        "ultimate": {
+          "asset": "Battle/Bram/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 12225844
+        },
+        "hit": {
+          "asset": "Battle/Bram/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4705216
+        },
+        "death": {
+          "asset": "Battle/Bram/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8591704
+        },
+        "victory": {
+          "asset": "Battle/Bram/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7675312
+        }
+      },
+      "detail": {
+        "hero": "Detail/Bram/hero-768.png",
+        "portrait": "Detail/Bram/portrait-1024.png"
+      }
+    },
+    "Ivo": {
+      "role": "R / Archer / Ice",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Ivo/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6926108
+        },
+        "run": {
+          "asset": "Battle/Ivo/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 4832040
+        },
+        "attack_1": {
+          "asset": "Battle/Ivo/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7014688
+        },
+        "attack_2": {
+          "asset": "Battle/Ivo/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7058272
+        },
+        "attack_3": {
+          "asset": "Battle/Ivo/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7122568
+        },
+        "ultimate": {
+          "asset": "Battle/Ivo/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 9570528
+        },
+        "hit": {
+          "asset": "Battle/Ivo/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4741240
+        },
+        "death": {
+          "asset": "Battle/Ivo/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8046720
+        },
+        "victory": {
+          "asset": "Battle/Ivo/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7527192
+        }
+      },
+      "detail": {
+        "hero": "Detail/Ivo/hero-768.png",
+        "portrait": "Detail/Ivo/portrait-1024.png"
+      }
+    },
+    "Veya": {
+      "role": "Original / Eclipse Hunter",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Veya/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6643920
+        },
+        "run": {
+          "asset": "Battle/Veya/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6910580
+        },
+        "attack_1": {
+          "asset": "Battle/Veya/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7206368
+        },
+        "attack_2": {
+          "asset": "Battle/Veya/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7250860
+        },
+        "attack_3": {
+          "asset": "Battle/Veya/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7277160
+        },
+        "ultimate": {
+          "asset": "Battle/Veya/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 11810720
+        },
+        "hit": {
+          "asset": "Battle/Veya/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4462128
+        },
+        "death": {
+          "asset": "Battle/Veya/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8493868
+        },
+        "victory": {
+          "asset": "Battle/Veya/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7597152
+        }
+      },
+      "detail": {
+        "hero": "Detail/Veya/hero-768.png",
+        "portrait": "Detail/Veya/portrait-1024.png"
+      }
+    }
+  }
+}

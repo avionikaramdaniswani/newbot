@@ -15,9 +15,10 @@ export function nextMotion(unit,random=Math.random){
   return move
 }
 
-function poseHero({sprite,pack},action,frame){
-  const key=pack+'-'+action
-  if(sprite.texture.key!==key||sprite.frame.name!==frame)sprite.setTexture(key,frame).setOrigin(.5,141/160)
+function poseHero({sprite,clips},action,progress){
+  const {start,count}=clips[action]
+  const frame=start+Math.min(count-1,Math.floor(clamp(progress)*count))
+  if(sprite.frame.name!==frame)sprite.setFrame(frame)
 }
 
 // The shadow stays on the ground, including during jumps and knockback.
@@ -26,8 +27,9 @@ export function idle(units,time){
     if(moving||!node.visible)return
     if(units[i].pack){
       const elapsed=time-units[i].victoryAt
-      if(elapsed>=0&&elapsed<520)poseHero(units[i],'victory',Math.floor(elapsed/130))
-      else poseHero(units[i],'idle',Math.floor(time/200)%4)
+      const {idle}=units[i].clips
+      if(elapsed>=0&&elapsed<520)poseHero(units[i],'victory',elapsed/520)
+      else poseHero(units[i],'idle',(time*idle.fps/1000%idle.count)/idle.count)
       return
     }
     const bat=sprite.frame.name==='p5'
@@ -177,12 +179,18 @@ export function attack(scene,units,e,speed){
   }
   function draw(t){
     fx.clear()
-    if(actor.pack)poseHero(actor,e.ult?'ultimate':'attack_'+(motion+1),Math.min(3,Math.floor(2*t/impact)))
-    if(victim.pack&&!e.heal&&t>=impact)poseHero(victim,e.remaining?'hit':'death',Math.min(3,Math.floor(4*(t-impact)/(1-impact))))
+    const reaction=clamp((t-impact)/(1-impact))
+    if(actor.pack){
+      const action=e.ult?'ultimate':'attack_'+(motion+1)
+      const clip=actor.clips[action]
+      const marker=(clip.impact??clip.count/2)/clip.count
+      poseHero(actor,action,t<impact?t/impact*marker:marker+reaction*(1-marker))
+    }
+    if(victim.pack&&!e.heal&&t>=impact)poseHero(victim,e.remaining?'hit':'death',reaction)
     const wind=impact*[.35,.26,.48][motion]
     const charge=smooth(clamp(t/wind))
     const travel=clamp((t-wind)/(impact-wind))
-    const reaction=clamp((t-impact)/(1-impact))
+
     const back=smooth(clamp((reaction-(leap?.22:.11))/(leap?.74:.85)))
     const lunge=leap?travel:out(travel)
     const lean=charge*(1-travel)

@@ -153,7 +153,15 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
     ['Amara','Healer','Cahaya'],['Neris','Tank','Air']
   ])
   const manifest=(await app.inject('/rpg/hd/animations.json')).json()
-  for(const hero of ur){
+  const compact=(await app.inject('/rpg/hd/Compact/index.json')).json()
+  assert.equal(Object.keys(manifest.heroes).length,9)
+  for(const hero of heroes.filter(h=>h.pack)){
+    if(hero.tier!=='UR'){
+      const sheet=await app.inject('/rpg/hd/Compact/'+hero.name+'.webp')
+      assert.equal(sheet.statusCode,200)
+      assert.equal(sheet.headers['content-type'],'image/webp')
+      assert.equal(Object.values(compact.heroes[hero.name]).reduce((n,c)=>n+c.count,0),208)
+    }
     const {battle,detail}=manifest.heroes[hero.name]
     async function checkImage(path,w,h){
       const response=await app.inject('/rpg/hd/'+path)

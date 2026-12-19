@@ -1,7 +1,7 @@
-import {showFigure,animateFigure} from './figures.js?v=idleHD3'
-import {heroes,tiers} from './heroes.js?v=chibi1'
-import {attack,idle} from './combat.js?v=ur3'
-import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=ur3'
+import {showFigure,animateFigure} from './figures.js?v=heroes9'
+import {heroes,tiers} from './heroes.js?v=heroes9'
+import {attack,idle} from './combat.js?v=heroes9'
+import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=heroes9'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -47,16 +47,17 @@ function create(){
     const key=i===1||i>=5?'actors':'party'
     const frame=['h0','p0','h1','h2','h3'][i]||'p4'
     const pack=i<5?heroes[i].pack:null
+    const atlas=this.cache.json.get('compact')
     if(i<5){
       originalFigures[i]=this.textures.getBase64(key,frame)
-      portraits.push(pack?'/rpg/'+pack+'/portrait.png':originalFigures[i])
+      portraits.push(pack?'/rpg/hd/Detail/'+pack+'/portrait-1024.png':originalFigures[i])
     }
     const sprite=this.add.sprite(0,0,key,frame).setOrigin(.5,1)
-    if(pack)sprite.setTexture(pack+'-idle',0).setOrigin(.5,141/160)
+    if(pack)sprite.setTexture(pack,atlas.heroes[pack].idle.start).setOrigin(...atlas.origin)
     const bar=this.add.rectangle(-21,4,42,4,0x080911).setOrigin(0)
     const fill=this.add.rectangle(-21,4,42,3,i<5?0x60ed97:0xf76356).setOrigin(0)
     const node=this.add.container(0,0,[this.add.ellipse(0,0,49,11,0x000000,.5),sprite,bar,fill]).setVisible(false)
-    units.push({node,sprite,fill,pack})
+    units.push({node,sprite,fill,pack,clips:atlas.heroes[pack]})
   }
   for(let i=0;i<32;i++){
     const dot=this.add.circle(Math.random()*390,120+Math.random()*400,1,i%2?0xffda71:0x81ffdf)
@@ -81,7 +82,7 @@ function render(){
       (boss?[300,386]:s.mobs.length===2?[[294,337],[318,420]][i-5]:[[314,303],[265,380],[324,457]][i-5])
     node.setPosition(x,y).setDepth(y)
     if(i>=5)sprite.setFrame('p'+a.art)
-    sprite.setScale((boss?150:units[i].pack?113:i<5?81:a.art===6?78:63)/sprite.height)
+    sprite.setScale((boss?150:units[i].pack?138:i<5?81:a.art===6?78:63)/sprite.height)
     units[i].max=a.max
     fill.scaleX=a.hp/a.max
   })
@@ -161,15 +162,7 @@ function roster(){
     const {tier,name,role,sheet,tile,pack,element}=heroes[i]
     const cols=sheet==='heroes'?3:4
     const pos=(tile%cols)*100/(cols-1)+'% '+Math.floor(tile/cols)*100+'%'
-    const portrait=tier==='UR'?'/rpg/hd/Detail/'+name+'/portrait-1024.png':'/rpg/'+pack+'/portrait.png'
-    if(tier==='UR'){
-      const probe=new Image()
-      probe.onerror=()=>{
-        const card=page.querySelector('[data-member="'+i+'"] .heroArt')
-        if(card)card.style.backgroundImage='url(/rpg/'+pack+'/portrait.png)'
-      }
-      probe.src=portrait
-    }
+    const portrait='/rpg/hd/Detail/'+name+'/portrait-1024.png'
     const art=pack?'background:center/cover url('+portrait+')':'background-size:'+cols*100+'% 200%;background-image:url(/rpg/'+sheet+'.webp);background-position:'+pos
     return '<button class="heroCard tier'+tier+'" data-state="'+status(i)+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="'+art+'"></span>'+
       '<strong class="badge">'+tier+'</strong>'+elementIcon(element)+'<span class="requirement">'+status(i)+'</span>'+
@@ -429,11 +422,9 @@ async function boot(){
 boot().catch(err=>{clearTimeout(window.rpgTimer);window.rpgFail(err.message)})
 if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390,height:520,parent:'scene',transparent:true,pixelArt:true,
  scene:{preload(){this.load.on('loaderror',()=>window.rpgFail('Sprite gagal dimuat'));
+  this.load.json('compact','/rpg/hd/Compact/index.json')
   for(const {pack} of heroes.slice(0,5)){
-    if(!pack)continue
-    for(const name of ['idle','attack_1','attack_2','attack_3','ultimate','hit','death','victory']){
-      this.load.spritesheet(pack+'-'+name,'/rpg/'+pack+'/'+name+'.png',{frameWidth:160,frameHeight:160})
-    }
+    if(pack)this.load.spritesheet(pack,'/rpg/hd/Compact/'+pack+'.webp',{frameWidth:128,frameHeight:128})
   }
   this.load.image('actors','/rpg/actors.webp');this.load.image('party','/rpg/party.webp')},create,
  update(t){

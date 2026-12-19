@@ -1,4 +1,4 @@
-import {heroes} from './heroes.js?v=chibi1'
+import {heroes} from './heroes.js?v=heroes9'
 
 let current
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -18,7 +18,7 @@ async function showChibi(host,hero){
   host.replaceChildren(canvas)
   function staticPose(){
     const preview=new Image()
-    preview.onerror=()=>{canvas.style.background='center / contain no-repeat url(/rpg/'+hero.pack+'/portrait.png)'}
+    preview.onerror=()=>{canvas.style.background='center / contain no-repeat url(/rpg/hd/Detail/'+hero.name+'/portrait-1024.png)'}
     preview.src='/rpg/hd/Detail/'+hero.name+'/hero-768.png'
     canvas.style.background='center / contain no-repeat url('+preview.src+')'
   }
@@ -52,22 +52,7 @@ async function showChibi(host,hero){
   }
   const actions=['attack_1','attack_2','attack_3','ultimate','run','hit','death','victory']
   let turn=0,busy=true,animations,idle
-  // During a rolling deploy the running server may still expose the 256px sheets.
-  let legacy=false
-  async function loadLegacy(action){
-    const img=new Image()
-    img.src='/rpg/'+hero.pack+'/'+action+'.png'
-    await img.decode()
-    if(img.naturalWidth!==1024||img.naturalHeight%256)throw Error('Sprite')
-    const frames=img.naturalHeight/256*4
-    const sequence=Array.from({length:frames},(_,i)=>({
-      img,frame:{x:i%4*256,y:Math.floor(i/4)*256,w:256,h:256},
-      spriteSourceSize:{x:0,y:0,w:256,h:256},sourceSize:{w:256}
-    }))
-    return {sequence,frames,fps:action==='idle'?15:['death','victory'].includes(action)?20:24}
-  }
   async function load(action){
-    if(legacy)return loadLegacy(action)
     const spec=animations[action]
     const url='/rpg/hd/'+spec.asset
     const response=await fetch(url)
@@ -88,7 +73,7 @@ async function showChibi(host,hero){
     return {sequence,frames:spec.count,fps:spec.fps}
   }
   try{
-    manifest??=fetch('/rpg/hd/animations.json').then(r=>{
+    manifest??=fetch('/rpg/hd/animations.json?v=heroes9').then(r=>{
       if(!r.ok)throw Error('Manifest')
       return r.json()
     }).catch(err=>{manifest=null;throw err})
@@ -98,16 +83,10 @@ async function showChibi(host,hero){
     if(!canvas.isConnected)return
   }catch{
     if(!canvas.isConnected)return
-    legacy=true
-    try{
-      idle=await loadLegacy('idle')
-      if(!canvas.isConnected)return
-    }catch{
-      staticPose()
-      canvas.setAttribute('aria-label','Coba lagi animasi '+hero.name)
-      canvas.onclick=()=>showChibi(host,hero)
-      return
-    }
+    staticPose()
+    canvas.setAttribute('aria-label','Coba lagi animasi '+hero.name)
+    canvas.onclick=()=>showChibi(host,hero)
+    return
   }finally{
     clearTimeout(wait)
     loading.remove()
@@ -163,47 +142,7 @@ async function showChibi(host,hero){
 export function showFigure(host,index,name,portraits){
   current=null
   host.style.backgroundImage='url(/rpg/lantern-forest.png)'
-  const {pack}=heroes[index]
-  if(heroes[index].tier==='UR')return showChibi(host,heroes[index])
-  if(pack){
-    const figure=document.createElement('div')
-    figure.className='idleCanvas'
-    figure.setAttribute('role','img')
-    figure.setAttribute('aria-label',name)
-    figure.style.cssText='aspect-ratio:1;height:80%;bottom:8%;max-width:none;background:url(/rpg/'+pack+'/idle.png) 0 0/400% 100% no-repeat'
-    host.replaceChildren(figure)
-    if(reduced.matches||!figure.animate)return
-    const frames=[{backgroundPositionX:'0%'},{backgroundPositionX:'133.333333%'}]
-    const idle=figure.animate(frames,{duration:800,easing:'steps(4,end)',iterations:Infinity})
-    figure.setAttribute('role','button')
-    figure.setAttribute('aria-label','Lihat serangan '+name)
-    figure.tabIndex=0
-    let turn=0,busy=false
-    figure.onkeydown=e=>{
-      if(e.key==='Enter'||e.key===' '){e.preventDefault();figure.click()}
-    }
-    figure.onclick=async()=>{
-      if(busy)return
-      busy=true
-      const action=['attack_1','attack_2','attack_3','ultimate','run','hit','death','victory'][turn%8]
-      const sheet=new Image()
-      sheet.src='/rpg/'+pack+'/'+action+'.png'
-      try{
-        await sheet.decode()
-        if(!figure.isConnected)return
-        idle.pause()
-        figure.style.backgroundImage='url('+sheet.src+')'
-        await figure.animate(frames,{duration:action==='ultimate'?840:600,easing:'steps(4,end)'}).finished
-        turn++
-      }catch{ /* Keep the idle pose if loading fails. */ }
-      finally{
-        figure.style.backgroundImage='url(/rpg/'+pack+'/idle.png)'
-        idle.play()
-        busy=false
-      }
-    }
-    return
-  }
+  if(heroes[index].pack)return showChibi(host,heroes[index])
   const img=new Image()
   img.onerror=()=>{
     const retry=document.createElement('button')

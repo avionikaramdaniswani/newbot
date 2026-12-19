@@ -47,7 +47,7 @@ const entries=[
 // Keep the original atlas coordinates when swapping party and gallery slots.
 export const heroes=entries.map(([name,tier,role,element,title,lore],i)=>({
   name,tier,role,element,title,lore,
-  pack:tier==='UR'?'chibi/'+name.toLowerCase():['Bram','Veya','Zuri','Ivo'].includes(name)?name.toLowerCase():null,
+  pack:tier==='UR'||['Bram','Veya','Zuri','Ivo'].includes(name)?name:null,
   originalSlot:i,
   sheet:i<5?'heroes':'atlas'+Math.floor((i-5)/8),
   tile:i<5?i:(i-5)%8
