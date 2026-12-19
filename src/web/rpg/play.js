@@ -1,6 +1,6 @@
 import {showFigure,animateFigure} from './figures.js?v=heroes9'
 import {heroes,tiers} from './heroes.js?v=heroes9'
-import {attack,idle} from './combat.js?v=heroes9'
+import {attack,idle,prepareClip} from './combat.js?v=fightHD1'
 import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=heroes9'
 
 const $=id=>document.getElementById(id)
@@ -36,7 +36,11 @@ function notice(msg){
   $('notice').hidden=false
   toast=setTimeout(()=>$('notice').hidden=true,1800)
 }
+const density=Math.min(3,Math.max(1,Math.ceil(window.devicePixelRatio||1)))
+function preloadFailure(){window.rpgFail('Sprite gagal dimuat')}
 function create(){
+  this.load.off('loaderror',preloadFailure)
+  this.cameras.main.setZoom(density).centerOn(195,260)
   if(!this.textures.exists('party')||!this.textures.exists('actors'))return window.rpgFail('Sprite gagal dimuat')
   scene=this
   frames.forEach(([x,y,w,h],i)=>this.textures.get('actors').add('p'+i,0,...[x,y,w,h].map(v=>Math.round(v*888/1774))))
@@ -77,6 +81,7 @@ function render(){
     const a=all[i]
     node.setVisible(!!a?.hp)
     if(!a)return
+    if(a.hp&&units[i].pack)prepareClip(units[i],'idle')
     const boss=a.art===7
     const [x,y]=[[135,338],[140,420],[47,303],[47,380],[49,457]][i]||
       (boss?[300,386]:s.mobs.length===2?[[294,337],[318,420]][i-5]:[[314,303],[265,380],[324,457]][i-5])
@@ -232,6 +237,7 @@ async function tick(){
     const event=next.event
     delete next.event
     if(action==='turn'&&event){
+      if(event.win)for(const u of units)if(u.pack&&u.node.visible)prepareClip(u,'victory')
       await attack(scene,units,event,speed)
       if(event.win)for(const unit of units)if(unit.pack&&unit.node.visible)unit.victoryAt=scene.time.now
       if(event.win!==undefined){
@@ -420,8 +426,8 @@ async function boot(){
   begin()
 }
 boot().catch(err=>{clearTimeout(window.rpgTimer);window.rpgFail(err.message)})
-if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390,height:520,parent:'scene',transparent:true,pixelArt:true,
- scene:{preload(){this.load.on('loaderror',()=>window.rpgFail('Sprite gagal dimuat'));
+if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390*density,height:520*density,parent:'scene',transparent:true,pixelArt:false,antialias:true,
+ scene:{preload(){this.load.on('loaderror',preloadFailure);
   this.load.json('compact','/rpg/hd/Compact/index.json')
   for(const {pack} of heroes.slice(0,5)){
     if(pack)this.load.spritesheet(pack,'/rpg/hd/Compact/'+pack+'.webp',{frameWidth:128,frameHeight:128})

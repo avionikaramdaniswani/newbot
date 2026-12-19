@@ -15,10 +15,52 @@ export function nextMotion(unit,random=Math.random){
   return move
 }
 
-function poseHero({sprite,clips},action,progress){
+// Keep idle atlases resident. Limit the much larger action textures on mobile.
+const pending=new Map(), recent=new Map(), retries=new Map()
+function hdKey(pack,action){return 'hd-'+pack+'-'+action}
+function trimActions(scene){
+  for(const [key,unit] of recent){
+    if(recent.size<=4)break
+    if(unit.moving||unit.sprite.texture.key===key)continue
+    recent.delete(key)
+    scene.textures.remove(key)
+  }
+}
+export function prepareClip(unit,action){
+  if(!unit.pack)return
+  const scene=unit.sprite.scene
+  const key=hdKey(unit.pack,action)
+  if(scene.textures.exists(key)){
+    if(recent.has(key)){recent.delete(key);recent.set(key,unit)}
+    return
+  }
+  if(pending.has(key))return pending.get(key)
+  if(Date.now()<retries.get(key))return
+  const base='/rpg/hd/Battle/'+unit.pack+'/'+action+'/'
+  const load=scene.load
+  const ready=new Promise(resolve=>{
+    load.once('complete',()=>{
+      pending.delete(key)
+      if(!scene.textures.exists(key))retries.set(key,Date.now()+30000)
+      else if(action!=='idle'){recent.set(key,unit);trimActions(scene)}
+      resolve()
+    })
+  })
+  pending.set(key,ready)
+  load.multiatlas(key,base+action+'.json',base)
+  if(!load.isLoading())load.start()
+  return ready
+}
+function poseHero({sprite,clips,pack},action,progress){
   const {start,count}=clips[action]
-  const frame=start+Math.min(count-1,Math.floor(clamp(progress)*count))
-  if(sprite.frame.name!==frame)sprite.setFrame(frame)
+  const offset=Math.min(count-1,Math.floor(clamp(progress)*count))
+  const hd=hdKey(pack,action)
+  const available=sprite.scene.textures.exists(hd)
+  const key=available?hd:pack
+  const frame=available?action+'_'+String(offset).padStart(2,'0'):start+offset
+  if(sprite.texture.key!==key){
+    sprite.setTexture(key,frame).setOrigin(234/512,438/512).setScale(138/sprite.height)
+  }else if(sprite.frame.name!==frame)sprite.setFrame(frame)
 }
 
 // The shadow stays on the ground, including during jumps and knockback.
@@ -39,7 +81,7 @@ export function idle(units,time){
   })
 }
 
-export function attack(scene,units,e,speed){
+export async function attack(scene,units,e,speed){
   const actor=units[e.from],victim=units[e.to]
   const {node,sprite}=actor
   const target=victim.sprite
@@ -48,6 +90,9 @@ export function attack(scene,units,e,speed){
   const color=palette[e.from]??0xff5367
   const heavy=e.ult||e.crit
   const motion=nextMotion(actor)
+  const loading=[prepareClip(actor,e.ult?'ultimate':'attack_'+(motion+1))]
+  if(!e.heal)loading.push(prepareClip(victim,e.remaining?'hit':'death'))
+  if(loading.some(Boolean))await Promise.race([Promise.all(loading),new Promise(resolve=>setTimeout(resolve,160))])
   const leap=motion===1
   const sweep=motion===2
   const fighter=e.from===1
@@ -58,7 +103,7 @@ export function attack(scene,units,e,speed){
   const reach=tx-dir*(target.displayWidth*.27+27)
   const fx=scene.add.graphics().setDepth(650)
   const text=scene.add.text(tx,mid,(e.heal?'+':'−')+e.amount+(e.crit?'!':''),{
-    font:'bold '+(heavy?26:20)+'px Arial',color:e.heal?'#8effba':enemy?'#ff9c94':heavy?'#ffcf42':'#fff6cc',
+    resolution:scene.cameras.main.zoom,font:'bold '+(heavy?26:20)+'px Arial',color:e.heal?'#8effba':enemy?'#ff9c94':heavy?'#ffcf42':'#fff6cc',
     stroke:'#151129',strokeThickness:4
   }).setOrigin(.5).setDepth(700).setVisible(false)
   const sparks=Array.from({length:e.ult?30:heavy?22:14},(_,i)=>{
@@ -174,7 +219,7 @@ export function attack(scene,units,e,speed){
     ghosts.forEach((ghost,i)=>{
       const sample=history[2+i*2]
       if(!sample||travel>=1||Math.abs(node.x-sample.x)<6){ghost.setAlpha(0);return}
-      ghost.setPosition(sample.x,sample.y).setTexture(sample.key,sample.pose).setAlpha((3-i)*.085)
+      ghost.setPosition(sample.x,sample.y).setTexture(sample.key,sample.pose).setScale(138/ghost.height).setAlpha((3-i)*.085)
     })
   }
   function draw(t){
@@ -268,7 +313,9 @@ export function attack(scene,units,e,speed){
           u.sprite.setPosition(0,0).setAngle(0).setAlpha(1).clearTint()
           u.moving=false
         }
+        if(victim.pack)poseHero(victim,'idle',0)
         if(!e.remaining)victim.node.setVisible(false)
+        trimActions(scene)
         resolve()
       }})
   })

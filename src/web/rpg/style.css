@@ -50,7 +50,7 @@ dialog::backdrop{background:#030813bd}
 [hidden]{display:none!important}
 #cards{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 #cards button{min-width:0;display:block;padding:4px;font-size:12px;background:linear-gradient(#283b50,#101725);border-color:#b59964}
-#cards img{display:block;width:100%;aspect-ratio:1;object-fit:contain;image-rendering:pixelated}
+#cards img{display:block;width:100%;aspect-ratio:1;object-fit:contain;image-rendering:auto}
 #cards .bar{height:6px;margin-top:3px;border:0}
 #cards .energy{background:#44b5ff}
 #cards .faint{opacity:.5;filter:grayscale(1)}
@@ -89,7 +89,7 @@ nav [aria-current]{color:#ffda83;background:linear-gradient(#e5a53a21,transparen
 #fields{border:0;padding:0;min-width:0}
 #avatars{display:flex;gap:5px;margin:24px 0}
 #avatars button{min-width:0;flex:1;padding:2px;aspect-ratio: .78;border-color:#58647b}
-#avatars img{width:100%;image-rendering:pixelated}
+#avatars img{width:100%;image-rendering:auto}
 #avatars [aria-pressed=true]{border:2px solid #ffcd68;box-shadow:0 0 14px #ffb94455;background:#594230;transform:translateY(-5px)}
 #identity label{display:block;text-align:left;font-weight:bold}
 #nickname{width:100%;margin-top:8px;background:#0a1120;border:1px solid #70654f;border-radius:6px;font-size:16px;padding:12px;color:white}
