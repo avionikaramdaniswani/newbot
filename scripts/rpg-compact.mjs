@@ -9,8 +9,12 @@ const manifest=await json('animations.json')
 await mkdir(new URL('Compact/',root),{recursive:true})
 const size=128,columns=16
 const index={size,columns,origin:manifest.origin,heroes:{}}
-for(const {name,pack} of heroes.slice(0,5)){
+for(const {name,pack} of heroes){
   if(!pack)continue
+  if(process.argv.includes('--missing')){
+    const old=await json('Compact/index.json')
+    if(old.heroes[name]){index.heroes[name]=old.heroes[name];continue}
+  }
   const clips=index.heroes[name]={}
   const tiles=[]
   for(const [action,spec] of Object.entries(manifest.heroes[name].battle)){

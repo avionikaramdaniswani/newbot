@@ -40,7 +40,7 @@ export async function registerRpg(app,db){
       return reply.type('image/webp').header('Cache-Control','public, max-age=86400').send(await cache)
     })
   }
-  for(const file of ['index.html','style.css','play.js','game.js','heroes.js','figures.js','combat.js','kael.js','sky.js','lantern-forest.png','actors.png','items.png','vault.png','party.png','phaser.js']){
+  for(const file of ['index.html','style.css','play.js','skills.js','game.js','heroes.js','figures.js','combat.js','kael.js','sky.js','lantern-forest.png','actors.png','items.png','vault.png','party.png','phaser.js']){
     const path=file==='phaser.js'?createRequire(import.meta.url).resolve('phaser/dist/phaser.min.js'):new URL('./rpg/'+file,import.meta.url)
     const mime={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',png:'image/png'}[file.split('.').pop()]
     app.get(file==='index.html'?'/rpg':'/rpg/'+file,async (_,reply)=>reply.type(mime)
@@ -96,12 +96,13 @@ export async function registerRpg(app,db){
     }
     const {state}=game
     const enter=action==='enter'||action==='register'
-    if(!state.party||enter){
-      const legacy=!state.party
+    if(!state.party||!state.lineup||enter){
+      const legacy=!state.party||!state.lineup
       const previous=state.version
       migrate(state)
       if(enter&&!state.wave)step(state,'tower')
-      else if(!legacy)return {...state,profile:game.profile}
+      else if(legacy)state.version++
+      else return {...state,profile:game.profile}
       await games.updateOne({_id,'state.version':previous},{$set:{state}})
       return {...(await games.findOne({_id})).state,profile:game.profile}
     }

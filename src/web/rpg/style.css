@@ -191,3 +191,29 @@ body:has(#account:not([hidden])) article{position:fixed;inset:0;margin:auto;max-
 .heroList [data-state="Aktif"] .requirement{color:#98f1c0;background:#0a211fe6}
 .emptyHeroes{grid-column:1/-1;text-align:center;padding:42px 0;color:#bbc4d7;font-size:14px}
 .emptyHeroes button{display:block;margin:14px auto;color:#ffda98}
+#resonance{position:absolute;top:14px;right:58px;width:38px;height:38px;border-radius:50%;background:#07121ad9;padding:6px}
+#resonance.active{box-shadow:0 0 10px #f4c57566;border-color:#ffe0a5}
+#resonance svg,.teamIcons svg,.slotPick svg{position:static;width:24px;height:24px;background:none;border:0;padding:0}
+.resPanel{text-align:center}
+.resPanel strong{font: bold 25px Georgia;color:#ffe0a5}
+.bonus,.teamIcons,.slotPick{display:flex;justify-content:space-evenly;gap:8px;margin:16px 0}
+.bonus b,.teamIcons span{display:grid;justify-items:center;gap:5px}
+.bonus b{color:#81edc0;font-size:19px}
+.teamIcons span,.bonusRow,.resPanel p{font-size:12px;color:#bbc6dc}
+.bonusRow{display:grid;grid-template-columns:1fr .85fr 1.6fr;text-align:left;align-items:center;padding:11px 6px;border-bottom:1px solid #ffffff17}
+.bonusRow span:last-child{text-align:right}
+.bonusRow.on{color:#ffdf99;background:#ffca6519;border-radius:6px}
+.slotPick{width:100%;margin:8px 0;justify-content:flex-start}
+.slotPick small{margin-left:auto}
+.skills{display:grid;grid-template-columns:repeat(3,1fr);margin:15px 12px 0;gap:5px}
+.skills button{display:block;font-size:12px;padding:8px 2px;background:#172131;border-color:#37465a}
+.skills button[aria-pressed=true]{border-color:var(--tone);background:#273448}
+.skills small,#ultimate small{display:block;color:var(--tone);margin-bottom:5px;text-transform:uppercase;letter-spacing:1px}
+#lineup{margin:auto;max-width:90%;color:#ffe0a5}
+#ultimate{position:absolute;pointer-events:none;inset:30% 0 auto;display:flex;align-items:center;gap:14px;background:linear-gradient(100deg,#070f1b,#101620f5,transparent);border-block:1px solid var(--glow);box-shadow:0 0 0 100vh #0006;z-index:3;color:white;font:bold 21px Georgia}
+#ultimate img{width:30%;mask-image:linear-gradient(90deg,black 65%,transparent)}
+#ultimate small{color:var(--glow);font:700 12px system-ui}
+#ultimate[hidden],#resonance[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){dialog[open]:has(.resPanel){animation:resIn .18s ease-out}}
+@keyframes resIn{from{opacity:0;transform:scale(.94)}}
+#characters .filters{grid-template-columns:1.5fr repeat(4,1fr)}

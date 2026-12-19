@@ -1,7 +1,8 @@
-import {showFigure,animateFigure} from './figures.js?v=heroes9'
-import {heroes,tiers} from './heroes.js?v=heroes9'
-import {attack,idle,prepareClip} from './combat.js?v=fightHD1'
-import {attackFactors,stats,slots,rarity,price,cost,names,unlock} from './game.js?v=heroes9'
+import {showFigure,animateFigure} from './figures.js?v=team1'
+import {heroes,tiers} from './heroes.js?v=team1'
+import {attack,idle,prepareClip} from './combat.js?v=team1'
+import {official,roster as byName,skills,bonuses,bonus,team,maxHP,power} from './skills.js?v=team1'
+import {stats,slots,rarity,price,cost,names,unlock} from './game.js?v=team1'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -72,6 +73,7 @@ function create(){
 }
 function render(){
   const n=s.wave||s.stage
+  syncTeam()
   $('level').textContent=profile.nickname+' · Lv. '+s.level
   $('xp').style.width=s.xp+'%'
   $('gold').textContent=s.gold
@@ -91,7 +93,7 @@ function render(){
     units[i].max=a.max
     fill.scaleX=a.hp/a.max
   })
-  $('cards').innerHTML=s.party.map((a,i)=>'<button data-hero="'+i+'" class="'+(!a.hp?'faint':a.energy===100?'charged':'')+'"><img src="'+portraits[i]+'">'+(s.best<unlock[i]?'1-'+unlock[i]:names[i])+'<div class="bar"><i style="width:'+100*a.hp/a.max+'%"></i></div><div class="bar"><i class="energy" style="width:'+a.energy+'%"></i></div></button>').join('')
+  $('cards').innerHTML=s.party.map((a,i)=>'<button data-hero="'+i+'" class="'+(!a.hp?'faint':a.energy===100?'charged':'')+'"><img src="/rpg/hd/Detail/'+s.lineup[i]+'/portrait-1024.png">'+(s.best<unlock[i]?'1-'+unlock[i]:s.lineup[i])+'<div class="bar"><i style="width:'+100*a.hp/a.max+'%"></i></div><div class="bar"><i class="energy" style="width:'+a.energy+'%"></i></div></button>').join('')
 }
 function inventory(id){
   view='bag'
@@ -115,19 +117,13 @@ function inventory(id){
   if(!modal.open)modal.showModal()
 }
 
-const traits=[
-  'Berdiri paling depan dan menerima serangan pertama selama masih hidup.',
-  'Menyerang musuh terdepan dengan tebasan pedang dari jarak dekat.',
-  'Membidik musuh terdepan dengan panah es dari barisan belakang.',
-  'Melontarkan sihir dengan daya serang dasar tertinggi di tim.',
-  'Memulihkan rekan dengan persentase HP terendah. Jika tim sehat, Eira menyerang.'
-]
+
 
 let filter='Semua',roleFilter='Semua',galleryScroll=0,inspecting=0
 const page=$('characters')
 function status(i){
-  if(i>=unlock.length)return 'Pratinjau'
-  return s.best>=unlock[i]?'Aktif':'Tahap 1-'+unlock[i]
+  const slot=s.lineup.indexOf(heroes[i].name)
+  return slot<0?'Cadangan':s.best>=unlock[slot]?'Aktif':'Tahap 1-'+unlock[slot]
 }
 function showCharacters(mode){
   view=mode
@@ -138,8 +134,8 @@ function showCharacters(mode){
 }
 function filteredHeroes(){
   return heroes.map((_,i)=>i).filter(i=>
-    (roleFilter==='Semua'||heroes[i].role===roleFilter)&&
-    (filter==='Semua'||(filter==='Tim'?i<5:heroes[i].tier===filter)))
+    heroes[i].pack&&(roleFilter==='Semua'||heroes[i].role===roleFilter)&&
+    (filter==='Semua'||(filter==='Tim'?s.lineup.includes(heroes[i].name):heroes[i].tier===filter)))
 }
 const elements={
   Tanah:['#edbc77','M1 18 8 6l4 6 4-10 7 16Z'],
@@ -161,8 +157,8 @@ function roster(){
   if(!s||!ready)return notice('Memuat progres…')
   showCharacters('char')
   const ids=filteredHeroes()
-  const tabs=['Semua','Tim',...Object.keys(tiers)].map(t=>'<button data-tier="'+t+'" aria-pressed="'+(t===filter)+'" style="--accent:'+(tiers[t]||'#ffda83')+'">'+t+'</button>').join('')
-  const roles=['Semua',...new Set(heroes.map(h=>h.role))].map(r=>'<button data-role="'+r+'" aria-pressed="'+(r===roleFilter)+'">'+(r==='Semua'?'Semua role':r)+'</button>').join('')
+  const tabs=['Semua','Tim',...Object.keys(tiers).filter(t=>official.some(h=>h.tier===t))].map(t=>'<button data-tier="'+t+'" aria-pressed="'+(t===filter)+'" style="--accent:'+(tiers[t]||'#ffda83')+'">'+t+'</button>').join('')
+  const roles=['Semua',...new Set(official.map(h=>h.role))].map(r=>'<button data-role="'+r+'" aria-pressed="'+(r===roleFilter)+'">'+(r==='Semua'?'Semua role':r)+'</button>').join('')
   page.innerHTML='<div class="charTop"><h1>Karakter</h1><span>'+ids.length+' hero</span></div><div class="roleTabs" aria-label="Role">'+roles+'</div><div class="filters" aria-label="Tier">'+tabs+'</div><div class="heroList">'+ids.map(i=>{
     const {tier,name,role,sheet,tile,pack,element}=heroes[i]
     const cols=sheet==='heroes'?3:4
@@ -180,16 +176,12 @@ function roster(){
   active.parentNode.scrollLeft=active.offsetLeft-(active.parentNode.clientWidth-active.offsetWidth)/2
 }
 function updateVitals(){
-  const i=inspecting
-  const active=i<5
-  const role=heroes[i].role
-  const p=stats(s)
-  const a=s.party[i]
-  const [health,factor]={Tank:[1.45,.8],Fighter:[1,1.25],Archer:[.85,1.1],Mage:[.8,1.3],Healer:[.9,.9],Assassin:[.85,1.25]}[role]
-  const power=p.attack*(active?attackFactors[i]:factor)
-  const live=active&&s.best>=unlock[i]
-  $('vitals').textContent=live?'HP '+a.hp+'/'+a.max+'   ·   Energi '+a.energy+'/100':active?'Terbuka di Chapter 1 · Tahap '+unlock[i]:'Pratinjau · Belum bisa direkrut'
-  $('numbers').innerHTML=[['HP maks.',active?a.max:Math.round((90+s.level*10)*health)],['ATK',Math.round(power)],['DEF tim',p.defense],['Ultimate',Math.round(power*3)]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')
+  const {name}=heroes[inspecting]
+  const slot=s.lineup.indexOf(name)
+  const a=s.party[slot],p=stats(s)
+  $('vitals').textContent=a&&s.best>=unlock[slot]?'HP '+a.hp+'/'+a.max+'   ·   MP '+a.energy+'/100'+(a.shield?'   ·   Perisai '+a.shield:''):status(inspecting)
+  $('numbers').innerHTML=[['HP maks.',maxHP(s,name)],['ATK',Math.round(power(p,name))],['DEF tim',+p.defense.toFixed(2)],['MP ult.',100]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')
+  $('lineup').textContent=s.pendingLineup?'Formasi berikutnya · '+s.pendingLineup.slice(0,team(s).length).join(' · '):'Atur formasi'
 }
 function inspect(i){
   if(view==='char')galleryScroll=page.querySelector('.heroList').scrollTop
@@ -201,13 +193,20 @@ function inspect(i){
   page.style.setProperty('--tone',tiers[tier])
   page.innerHTML='<div class="charTop"><button data-roster="1">‹ Karakter</button><span>'+tier+' · '+role+' · '+element+'</span></div>'+
     '<div class="dossier"><h1>'+name+'</h1><div class="byline">'+title+'</div><div class="stage"><button data-cycle="-1" aria-label="Sebelumnya">‹</button><div class="figure"></div><button data-cycle="1" aria-label="Berikutnya">›</button></div>'+
-    '<div id="vitals"></div><div class="statTitle">'+(i<5?'Statistik':'Estimasi berdasarkan role')+' · Lv. '+s.level+'</div><div id="numbers"></div>'+
-    (i<5?'<p>'+traits[i]+'</p>':'')+'<p class="story">'+lore+'</p></div>'
+    '<div id="vitals"></div><div class="statTitle">'+'Statistik'+' · Lv. '+s.level+'</div><div id="numbers"></div>'+
+    skillPanel(name)+'<p class="story">'+lore+'</p></div>'
   showFigure(page.querySelector('.figure'),i,name,originalFigures)
   updateVitals()
 }
 page.onclick=e=>{
   const d=e.target.closest('button')?.dataset
+  if(d?.skill!==undefined){
+    const n=+d.skill
+    $('skillText').textContent=skills[heroes[inspecting].name][n][1]
+    page.querySelectorAll('[data-skill]').forEach(b=>b.setAttribute('aria-pressed',b===e.target.closest('button')))
+    if(n!==1)page.querySelector('.idleCanvas')?.dispatchEvent(new CustomEvent('click',{detail:{pose:n===0?'attack_1':'ultimate'}}))
+  }
+  if(d?.lineup!==undefined)chooseSlot(heroes[inspecting].name)
   if(d?.reset){roleFilter=filter='Semua';galleryScroll=0;roster()}
   if(d?.role){roleFilter=d.role;galleryScroll=0;roster()}
   if(d?.tier){filter=d.tier;galleryScroll=0;roster()}
@@ -238,6 +237,7 @@ async function tick(){
     delete next.event
     if(action==='turn'&&event){
       if(event.win)for(const u of units)if(u.pack&&u.node.visible)prepareClip(u,'victory')
+      if(event.ult&&view==='')await announce(s.lineup[event.from])
       await attack(scene,units,event,speed)
       if(event.win)for(const unit of units)if(unit.pack&&unit.node.visible)unit.victoryAt=scene.time.now
       if(event.win!==undefined){
@@ -247,8 +247,11 @@ async function tick(){
       }
     }
     const changed=action==='tower'&&!!s.wave!==!!next.wave
+    await loadTeam(next.lineup)
     s=next
     render()
+    if(action==='formation'&&(s.pendingLineup||s.lineup).join()!==id.join())notice('Formasi gagal disimpan')
+    if(view==='char'&&filter==='Tim'&&event?.win){galleryScroll=page.querySelector('.heroList').scrollTop;roster()}
     if(action==='tower'){
       switching=false
       if(changed){
@@ -336,7 +339,7 @@ $('tower').addEventListener('touchend',e=>{
 $('speed').onclick=()=>{speed=speed%3+1;$('speed').textContent=speed+'×'}
 $('cards').onclick=e=>{
   const i=e.target.closest('button')?.dataset.hero
-  if(i!==undefined)inspect(+i)
+  if(i!==undefined)inspect(heroes.indexOf(byName[s.lineup[+i]]))
 }
 $('bag').onclick=()=>{if(s)inventory(selected)}
 $('close').onclick=()=>modal.close()
@@ -355,10 +358,11 @@ $('full').onclick=async()=>{
 document.onvisibilitychange=()=>{
   schedule()
 }
-function begin(){
+async function begin(){
   if(!ready||expired)return
   if(registering){editProfile();return}
   if(!s)return
+  try{await loadTeam(s.lineup)}catch{window.rpgFail('Sprite formasi gagal dimuat');return}
   displayAvatar()
   render()
   clearTimeout(window.rpgTimer)
@@ -389,6 +393,7 @@ function editProfile(){
   $('save').textContent=registering?'Start Adventure':'Simpan'
   $('nickname').value=profile?.nickname||''
   avatar=profile?.avatar??1
+  $('cinematic').checked=cinematic
   $('avatars').innerHTML=portraits.map((url,i)=>'<button type="button" aria-label="'+names[i]+'" aria-pressed="'+(i===avatar)+'"><img src="'+url+'"></button>').join('')
   Array.from($('avatars').children).forEach((button,i)=>button.onclick=()=>{
     $('avatars').children[avatar].setAttribute('aria-pressed','false')
@@ -404,6 +409,8 @@ $('identity').onsubmit=async e=>{
   $('fields').disabled=true
   try{
     const data=await request(registering?'register':'profile',null,{nickname:$('nickname').value,avatar})
+    cinematic=$('cinematic').checked
+    try{localStorage.rpgUlt=cinematic?'on':'off'}catch{}
     if(registering){
       s=data
       profile=data.profile
@@ -428,7 +435,7 @@ async function boot(){
 boot().catch(err=>{clearTimeout(window.rpgTimer);window.rpgFail(err.message)})
 if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390*density,height:520*density,parent:'scene',transparent:true,pixelArt:false,antialias:true,
  scene:{preload(){this.load.on('loaderror',preloadFailure);
-  this.load.json('compact','/rpg/hd/Compact/index.json')
+  this.load.json('compact','/rpg/hd/Compact/index.json?v=team1')
   for(const {pack} of heroes.slice(0,5)){
     if(pack)this.load.spritesheet(pack,'/rpg/hd/Compact/'+pack+'.webp',{frameWidth:128,frameHeight:128})
   }
@@ -437,3 +444,89 @@ if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390
    idle(units,t)
    if(view==='hero')animateFigure(t)
  }}})).catch(()=>window.rpgFail('Mesin game gagal dimuat'))
+
+function skillPanel(name){
+  const icons=['M4 19 18 5l3-1-1 4L6 21M3 13l8 8','M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z M12 6v12','M12 1 15 9 23 12 15 15 12 23 9 15 1 12 9 9Z']
+  return '<div class="skills">'+skills[name].map(([title],i)=>
+    '<button data-skill="'+i+'" aria-pressed="'+(i===0)+'"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="'+icons[i]+'"/></svg><small>'+['Basic','Pasif','Ultimate'][i]+'</small>'+title+'</button>'
+  ).join('')+'</div><p id="skillText">'+skills[name][0][1]+'</p><button data-lineup id="lineup">Atur formasi</button>'
+}
+
+async function loadTeam(lineup){
+  const missing=lineup.filter(n=>!scene.textures.exists(n))
+  if(!missing.length)return
+  const load=scene.load
+  await new Promise(resolve=>{
+    load.once('complete',resolve)
+    for(const n of missing)load.spritesheet(n,'/rpg/hd/Compact/'+n+'.webp',{frameWidth:128,frameHeight:128})
+    if(!load.isLoading())load.start()
+  })
+  if(missing.some(n=>!scene.textures.exists(n)))throw Error('Sprite tim belum termuat')
+}
+function syncTeam(){
+  const atlas=scene.cache.json.get('compact')
+  const old=units.slice(0,5).map(u=>u.pack)
+  s.lineup.forEach((pack,i)=>{
+    const unit=units[i]
+    if(unit.pack===pack)return
+    unit.pack=pack
+    unit.clips=atlas.heroes[pack]
+    unit.sprite.setTexture(pack,unit.clips.idle.start).setOrigin(...atlas.origin)
+  })
+  for(const pack of old)if(!s.lineup.includes(pack)){
+    scene.textures.remove(pack)
+    if(scene.textures.exists('hd-'+pack+'-idle'))scene.textures.remove('hd-'+pack+'-idle')
+  }
+  const icon=$('resonance'),b=bonus(s)
+  const key=team(s).join('-')
+  if(icon.dataset.team===key)return
+  icon.dataset.team=key
+  icon.hidden=false
+  icon.classList.toggle('active',!!b.name)
+  icon.setAttribute('aria-label','Elemental Resonance · '+(b.name||'Belum aktif'))
+  icon.innerHTML=b.element?elementIcon(b.element):'<svg viewBox="0 0 32 32"><defs><linearGradient id="prism"><stop stop-color="#73f5ff"/><stop offset=".5" stop-color="#d598ff"/><stop offset="1" stop-color="#ffe089"/></linearGradient></defs><path d="M16 2 28 13 16 30 4 13Z" fill="'+(b.name?'url(#prism)':'#8691a0')+'"/><path d="M4 13H28M16 2 11 13 16 30 21 13Z" fill="none" stroke="#1a233d"/></svg>'
+  if(view==='resonance')showResonance()
+}
+function showResonance(){
+  const b=bonus(s)
+  view='resonance'
+  $('heading').textContent='Elemental Resonance'
+  $('content').innerHTML='<div class="resPanel"><strong>'+(b.name||'Belum aktif')+'</strong><div class="bonus">'+
+    ['ATK','HP','DEF'].map((k,i)=>'<span>'+k+'<b>+'+(i===2?b.defense:b.power)+'%</b></span>').join('')+'</div>'+
+    '<div class="teamIcons">'+team(s).map(n=>'<span>'+elementIcon(byName[n].element)+n+'</span>').join('')+'</div>'+
+    bonuses.map(([name,count,value,def])=>'<div class="bonusRow '+(name===b.name?'on':'')+'"><b>'+name+'</b><span>'+count+(def?' berbeda':' sama')+'</span><span>+'+value+'% ATK & HP'+(def?' · +5% DEF':'')+'</span></div>').join('')+
+    '<p>Hanya bonus tertinggi yang berlaku. Hero yang gugur tetap dihitung.</p></div>'
+  if(!modal.open)modal.showModal()
+}
+$('resonance').onclick=showResonance
+function chooseSlot(name){
+  const arrangement=[...(s.pendingLineup||s.lineup)]
+  const source=arrangement.indexOf(name)
+  const count=team(s).length
+  $('heading').textContent='Pasang '+name
+  $('content').innerHTML='<p>Posisi mulai berlaku di wave atau tahap berikutnya.</p>'+
+    arrangement.slice(0,count).map((n,i)=>'<button class="slotPick" data-position="'+i+'" '+(source===i||source>=count?'disabled':'')+'>'+elementIcon(byName[n].element)+n+'<small>Slot '+(i+1)+'</small></button>').join('')+
+    (source>=count?'<p>Terbuka di tahap 1-'+unlock[source]+'.</p>':'')+
+    (s.pendingLineup?'<button id="undoTeam">Batalkan perubahan</button>':'')
+  for(const btn of $('content').querySelectorAll('[data-position]'))btn.onclick=()=>{
+    const i=+btn.dataset.position
+    if(source>=0)arrangement[source]=arrangement[i]
+    arrangement[i]=name
+    send('formation',arrangement)
+    modal.close()
+  }
+  if($('undoTeam'))$('undoTeam').onclick=()=>{send('formation',s.lineup);modal.close()}
+  modal.showModal()
+}
+let cinematic=true
+try{cinematic=localStorage.rpgUlt!=='off'}catch{}
+async function announce(name){
+  if(!cinematic||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  const banner=$('ultimate')
+  banner.style.setProperty('--glow',elements[byName[name].element][0])
+  banner.innerHTML='<img src="/rpg/hd/Detail/'+name+'/portrait-1024.png"><div><small>'+name+'</small>'+skills[name][2][0]+'</div>'
+  banner.hidden=false
+  const ms=800/speed
+  await banner.animate?.([{opacity:0,transform:'translateX(-35%)'},{opacity:1,transform:'none',offset:.24},{opacity:1,offset:.78},{opacity:0,transform:'translateX(12%)'}],ms).finished.catch(()=>{})
+  banner.hidden=true
+}

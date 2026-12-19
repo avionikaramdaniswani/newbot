@@ -1,4 +1,4 @@
-import {heroes} from './heroes.js?v=heroes9'
+import {heroes} from './heroes.js?v=team1'
 
 let current
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -73,7 +73,7 @@ async function showChibi(host,hero){
     return {sequence,frames:spec.count,fps:spec.fps}
   }
   try{
-    manifest??=fetch('/rpg/hd/animations.json?v=heroes9').then(r=>{
+    manifest??=fetch('/rpg/hd/animations.json?v=team1').then(r=>{
       if(!r.ok)throw Error('Manifest')
       return r.json()
     }).catch(err=>{manifest=null;throw err})
@@ -127,11 +127,11 @@ async function showChibi(host,hero){
   canvas.onkeydown=e=>{
     if(e.key==='Enter'||e.key===' '){e.preventDefault();canvas.click()}
   }
-  canvas.onclick=async()=>{
+  canvas.onclick=async e=>{
     if(busy)return
     busy=true
     try{
-      const next=await load(actions[turn%actions.length])
+      const next=await load(e.detail?.pose||actions[turn%actions.length])
       if(!canvas.isConnected)return
       play(next)
       turn++

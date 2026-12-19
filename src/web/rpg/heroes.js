@@ -53,7 +53,7 @@ export const heroes=entries.map(([name,tier,role,element,title,lore],i)=>({
   tile:i<5?i:(i-5)%8
 }))
 
-for(const [slot,name] of [[1,'Zuri'],[2,'Ivo']]){
+for(const [slot,name] of [[1,'Zuri'],[2,'Ivo'],[4,'Amara']]){
   const index=heroes.findIndex(hero=>hero.name===name)
   const previous=heroes[slot]
   heroes[slot]=heroes[index]

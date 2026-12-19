@@ -2,7 +2,6 @@ const clamp=x=>Math.min(1,Math.max(0,x))
 const smooth=x=>x*x*(3-2*x)
 const out=x=>1-(1-x)**3
 const pi=Math.PI
-const palette=[0x54dfff,0xff9a39,0xb3fa63,0xc17aff,0x59ffc0]
 const white=0xfffbe2
 
 // Shuffle in sets of three, including across the boundary between sets.
@@ -85,9 +84,33 @@ export async function attack(scene,units,e,speed){
   const actor=units[e.from],victim=units[e.to]
   const {node,sprite}=actor
   const target=victim.sprite
-  const ranged=e.from>=2&&e.from<=4
+  const ranged=e.heal||['Ivo','Sylva','Raigor','Veya','Amara'].includes(actor.pack)
   const enemy=e.from>=5,dir=enemy?-1:1
-  const color=palette[e.from]??0xff5367
+  const color=({Bram:0xedbc77,Zuri:0xff8750,Ivo:0x8beaff,Veya:0xd1a0ff,Lumi:0xffe282,Neris:0x65beff,Sylva:0x89eabd,Raigor:0xcb99ff,Amara:0xffec97})[actor.pack]??0xff5367
+  const totals=new Map()
+  for(const h of e.hits||[e]){
+    const prior=totals.get(h.to)
+    totals.set(h.to,{...h,amount:h.amount+(prior?.amount||0)})
+  }
+  const main=totals.get(e.to)
+  function label(h){
+    if(h.kind==='skip')return 'Terhenti'
+    if(h.kind==='shield')return '◆ '+h.amount
+    if(h.kind==='revive')return 'Bangkit +'+h.amount
+    return (h.kind==='heal'?'+':'−')+h.amount+(h.crit?'!':'')
+  }
+  function extra(h){
+    const u=units[h.to]
+    u.fill.scaleX=h.remaining/u.max
+    if(h.kind==='revive')u.node.setVisible(true)
+    const t=scene.add.text(u.node.x,u.node.y-77,label(h),{resolution:scene.cameras.main.zoom,font:'bold 17px Arial',color:h.kind==='damage'||h.kind==='burn'?'#ffdb92':'#88ffdc',stroke:'#141828',strokeThickness:3}).setOrigin(.5).setDepth(701)
+    scene.tweens.add({targets:t,y:t.y-30,alpha:0,duration:550/speed,onComplete:()=>t.destroy()})
+  }
+  if(e.kind==='skip'||e.kind==='burn'){
+    extra(main)
+    await new Promise(resolve=>scene.time.delayedCall(400/speed,resolve))
+    return
+  }
   const heavy=e.ult||e.crit
   const motion=nextMotion(actor)
   const loading=[prepareClip(actor,e.ult?'ultimate':'attack_'+(motion+1))]
@@ -95,14 +118,14 @@ export async function attack(scene,units,e,speed){
   if(loading.some(Boolean))await Promise.race([Promise.all(loading),new Promise(resolve=>setTimeout(resolve,160))])
   const leap=motion===1
   const sweep=motion===2
-  const fighter=e.from===1
+  const fighter=['Zuri','Lumi'].includes(actor.pack)
   const duration=(e.ult?1200:fighter?[860,990,930][motion]:e.heal?760:[580,790,690][motion])/speed
   const impact=e.ult?.54:[.43,.56,.49][motion]
   const x=node.x,y=node.y,tx=victim.node.x,ty=victim.node.y
   const mid=ty-target.displayHeight*.48
   const reach=tx-dir*(target.displayWidth*.27+27)
   const fx=scene.add.graphics().setDepth(650)
-  const text=scene.add.text(tx,mid,(e.heal?'+':'−')+e.amount+(e.crit?'!':''),{
+  const text=scene.add.text(tx,mid,label(main),{
     resolution:scene.cameras.main.zoom,font:'bold '+(heavy?26:20)+'px Arial',color:e.heal?'#8effba':enemy?'#ff9c94':heavy?'#ffcf42':'#fff6cc',
     stroke:'#151129',strokeThickness:4
   }).setOrigin(.5).setDepth(700).setVisible(false)
@@ -141,7 +164,7 @@ export async function attack(scene,units,e,speed){
       line(a,b,...pos(u+.03),e.ult?10:5,color,(13-i)/15)
       fx.fillStyle(white,(13-i)/13).fillRect(a,b+6*Math.sin(i+p*12),2,2)
     }
-    if(e.from===2){
+    if(['Ivo','Sylva'].includes(actor.pack)){
       const angle=Math.atan2(mid-ay-4*arc*(1-2*p),tx-ax)
       const c=Math.cos(angle),s=Math.sin(angle)
       line(px,py,px-c*29,py-s*29,3,white)
@@ -160,7 +183,7 @@ export async function attack(scene,units,e,speed){
         line(px,py-3,px,py+3,2,color)
       }
       fx.lineStyle(2,color,p).strokeEllipse(tx,ty,68*p,19*p)
-    }else if(e.from===3&&leap){
+    }else if(actor.pack==='Veya'&&leap){
       // A lightning strike from above the marked target.
       fx.lineStyle(2,color,p).strokeEllipse(tx,ty,70,17)
       const bolt=out(clamp((p-.46)/.54))
@@ -170,7 +193,7 @@ export async function attack(scene,units,e,speed){
         line(tx+dx(i),a,tx+dx(i+1),a+12,8,color,.7)
         line(tx+dx(i),a,tx+dx(i+1),a+12,2,white)
       }
-    }else if(e.from===4&&sweep){
+    }else if(actor.pack==='Amara'&&sweep){
       const end=x+29+(tx-x-29)*out(p)
       const h=y-55+(mid-y+55)*out(p)
       line(x+29,y-55,end,h,11,color,.45)
@@ -257,7 +280,7 @@ export async function attack(scene,units,e,speed){
       if(reaction>0&&reaction<.8)cleave(reaction/.8)
       if(e.ult&&t>impact&&t<impact+.34)slash((t-impact)/.34,-dir)
     }else{
-      sprite.y=-charge*(1-back)*(leap?25:e.from===2?4:11)
+      sprite.y=-charge*(1-back)*(leap?25:['Ivo','Sylva'].includes(actor.pack)?4:11)
       sprite.x=(sweep?-9:5)*charge*(1-back)
       sprite.angle=-(leap?16:8)*lean+6*travel*(1-back)
       if(t<wind)glow(x+27,y-52,6*charge)
@@ -275,7 +298,8 @@ export async function attack(scene,units,e,speed){
     if(!hit){
       hit=true
       if(heavy&&!e.heal)scene.cameras.main.shake(110/speed,.006)
-      victim.fill.scaleX=e.remaining/victim.max
+      victim.fill.scaleX=main.remaining/victim.max
+      for(const h of totals.values())if(h.to!==e.to&&h.amount)extra(h)
     }
     const fade=1-reaction
     const burst=out(reaction)
@@ -286,7 +310,7 @@ export async function attack(scene,units,e,speed){
       target.angle=dir*kick*10
       if(reaction<.19)target.setTintFill(white)
       else target.clearTint()
-      if(!e.remaining)target.alpha=e.to===1?clamp((1-reaction)*4):clamp(1.5-2*reaction)
+      if(!main.remaining)target.alpha=e.to===1?clamp((1-reaction)*4):clamp(1.5-2*reaction)
     }
     if(reaction<.45)glow(tx,mid,14*(1-reaction/.45))
     fx.lineStyle(3,color,fade*.85)
@@ -314,7 +338,7 @@ export async function attack(scene,units,e,speed){
           u.moving=false
         }
         if(victim.pack)poseHero(victim,'idle',0)
-        if(!e.remaining)victim.node.setVisible(false)
+        if(!main.remaining)victim.node.setVisible(false)
         trimActions(scene)
         resolve()
       }})

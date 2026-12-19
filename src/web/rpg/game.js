@@ -1,20 +1,30 @@
+import {names,unlock,bonus,maxHP,resolve,roster} from './skills.js?v=team1'
+export {names,unlock}
 export const slots=['Pedang','Zirah','Cincin','Jubah']
 export const rarity=['Biasa','Langka','Epik','Legenda']
 export const price=item=>10*(1+item.rank)+5*item.plus
 export const cost=item=>20*(1+item.plus)
-export const names=['Bram','Zuri','Ivo','Veya','Eira']
-export const attackFactors=[.8,1.25,1.1,1.3,.9]
-export const unlock=[1,1,5,15,30]
 export function stats(s){
   const power=s.gear.map(id=>s.bag.find(i=>i.id===id)?.power||0)
-  return {attack:10+2*s.level+power[0]+power[2],defense:power[1]+power[3]}
+  const b=bonus(s)
+  return {attack:(10+2*s.level+power[0]+power[2])*(1+b.power/100),defense:(power[1]+power[3])*(1+b.defense/100)}
 }
 export function fresh(){
   return migrate({floor:0,run:1,level:1,xp:0,gold:0,
     bag:[{id:1,type:0,rank:0,power:2,plus:0}],gear:[1,null,null,null],serial:1,version:0})
 }
 export function migrate(s){
-  if(s.party)return s
+  if(s.party){
+    if(!s.lineup){
+      s.lineup=[...names]
+      s.party.forEach((a,i)=>{
+        const max=maxHP(s,names[i])
+        a.hp=a.hp?Math.max(1,Math.round(max*a.hp/a.max)):0
+        a.max=max
+      })
+    }
+    return s
+  }
   s.stage=Math.min(500,(s.run-1)*5+s.floor+1)
   s.best=s.stage
   s.record=0
@@ -24,17 +34,20 @@ export function migrate(s){
   start(s)
   return s
 }
-function start(s){
+function start(s,carry=false){
+  const mp=new Map((carry?s.lineup:[]).map((n,i)=>[n,s.party[i].energy]))
+  s.lineup=s.pendingLineup||s.lineup||[...names]
+  delete s.pendingLineup
   const n=s.wave||s.stage
   const boss=n%10===0
   const scale=s.wave?1+n*.16+n*n*.002:1+n*.065+n*n*.00023
   s.party=unlock.map((limit,i)=>{
-    const max=Math.round((90+s.level*10)*[1.45,1,.85,.8,.9][i])
-    return {max,hp:s.best>=limit?max:0,energy:0}
+    const max=maxHP(s,s.lineup[i])
+    return {max,hp:s.best>=limit?max:0,energy:carry?mp.get(s.lineup[i])||0:0}
   })
   s.mobs=Array.from({length:boss?1:n<5?2:3},(_,i)=>{
     const max=Math.ceil(scale*(boss?(n%50?190:275):34))
-    return {max,hp:max,art:boss?7:4+(n+i-1)%3,atk:Math.ceil((boss?24:8)*scale)}
+    return {max,hp:max,def:Math.floor(n/12),art:boss?7:4+(n+i-1)%3,atk:Math.ceil((boss?24:8)*scale)}
   })
   s.cursor=0
 }
@@ -64,37 +77,24 @@ function finish(s,win,random,event){
     s.stage=Math.min(500,s.stage+1)
     s.best=Math.max(s.best,s.stage)
   }else s.stage=Math.max(1,s.stage-1)
-  start(s)
+  start(s,win)
 }
 function turn(s,random){
-  const p=stats(s)
-  const all=[...s.party,...s.mobs]
-  while(!all[s.cursor]?.hp)s.cursor=(s.cursor+1)%all.length
-  const from=s.cursor
-  s.cursor=(from+1)%all.length
-  const actor=all[from]
-  const hero=from<5
-  let to=hero?all.findIndex((a,i)=>i>=5&&a.hp):s.party.findIndex(a=>a.hp)
-  const ult=hero&&actor.energy>=100
-  if(hero)actor.energy=ult?0:Math.min(100,actor.energy+35)
-  if(from===4){
-    const weak=s.party.filter(a=>a.hp&&a.hp<a.max).sort((a,b)=>a.hp/a.max-b.hp/b.max)[0]
-    if(weak)to=all.indexOf(weak)
-  }
-  const target=all[to]
-  const heal=from===4&&to<5
-  const crit=hero&&!heal&&random()<.12
-  const damage=hero?Math.round(p.attack*attackFactors[from]*(ult?3:1)*(crit?1.6:1)):Math.max(2,actor.atk-p.defense)
-  const amount=heal?Math.min(target.max-target.hp,damage):Math.min(target.hp,damage)
-  target.hp+=heal?amount:-amount
-  const event={from,to,amount,ult,crit,heal,remaining:target.hp}
-  if(!s.mobs.some(a=>a.hp)||!s.party.some(a=>a.hp))finish(s,hero,random,event)
+  const event=resolve(s,stats(s),random)
+  const win=!s.mobs.some(a=>a.hp)
+  if(win||!s.party.some(a=>a.hp))finish(s,win,random,event)
   return event
 }
 export function step(s,action,id,random=Math.random){
   const item=s.bag.find(i=>i.id===id)
   let event=true
   if(action==='turn')event=turn(s,random)
+  else if(action==='formation'){
+    if(!Array.isArray(id)||id.length!==5||new Set(id).size!==5||
+      id.some((name,i)=>typeof name!=='string'||!Object.hasOwn(roster,name)||(s.best<unlock[i]&&name!==s.lineup[i])))return false
+    if(id.every((name,i)=>s.lineup[i]===name))delete s.pendingLineup
+    else s.pendingLineup=[...id]
+  }
   else if(action==='filter'&&[-1,0,1,2].includes(id))s.sellRank=id
   else if(action==='tower'){
     s.wave=s.wave?0:1
