@@ -169,3 +169,25 @@ body:has(#account:not([hidden])) article{position:fixed;inset:0;margin:auto;max-
 .figure button{position:absolute;top:45%;left:50%;transform:translateX(-50%);width:max-content;font:14px system-ui;padding:10px}
 
 .figure canvas.idleCanvas{width:100%!important;height:100%!important;max-width:none;bottom:0;filter:none;pointer-events:none}
+
+/* Character gallery */
+.roleTabs{display:flex;position:relative;flex:none;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 14px 9px}
+.roleTabs button,.emptyHeroes button{white-space:nowrap;padding:7px 13px;background:#1d2739;border:1px solid #374154;color:#bec7da;border-radius:20px;box-shadow:none;font-size:12px}
+.roleTabs [aria-pressed=true]{background:#f1cf91;color:#211d19;border-color:#ffebbd}
+#characters .filters{gap:2px;margin:0 12px 9px;padding:3px;background:#0b111e;border-radius:8px}
+#characters .filters button{background:none;border-radius:5px;padding:7px 0}
+#characters .filters [aria-pressed=true]{background:#273045;border-color:var(--accent)}
+#characters .heroList{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;padding:5px 12px 24px;background:radial-gradient(ellipse at top,#212b40,transparent 80%)}
+.heroList .heroCard{aspect-ratio:3/4;border-radius:8px;border:1px solid var(--accent);box-shadow:0 3px 5px #05081088,inset 0 -3px var(--accent);background:#0b111f;container-type:inline-size}
+.heroList .heroArt{filter:none;background-repeat:no-repeat;top:0}
+.heroList [data-state="Pratinjau"] .heroArt{filter:saturate(.8) brightness(.84)}
+.heroList .heroCard:after{background:linear-gradient(#05091255,transparent 26%,transparent 50%,#080d19ed 78%,#080d19 96%,var(--accent));box-shadow:inset 0 0 0 2px #090c1777;border-radius:inherit}
+.heroList .badge{left:0;top:0;padding:3px 10px 4px 5px;clip-path:polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%);border-radius:0;color:#101524;background:var(--accent);font:900 11px system-ui}
+.elementIcon{position:absolute;right:4px;top:4px;width:21px;height:21px;padding:3px;background:#080d19e6;border:1px solid #ffffff55;border-radius:50%;box-sizing:border-box}
+.heroList .heroName{left:2px;right:2px;bottom:6%;text-align:center;font:700 clamp(12px,14cqw,19px)/1.1 Georgia,serif}
+.heroList .heroName em{margin-top:3px;font:600 clamp(9px,9cqw,12px)/1 system-ui;letter-spacing:.08em;color:var(--accent)}
+.heroList .requirement{top:auto;bottom:31%;right:4px;padding:2px 5px;font-size:9px}
+.heroList [data-state="Pratinjau"] .requirement{clip-path:inset(50%)}
+.heroList [data-state="Aktif"] .requirement{color:#98f1c0;background:#0a211fe6}
+.emptyHeroes{grid-column:1/-1;text-align:center;padding:42px 0;color:#bbc4d7;font-size:14px}
+.emptyHeroes button{display:block;margin:14px auto;color:#ffda98}

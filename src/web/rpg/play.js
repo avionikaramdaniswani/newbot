@@ -117,7 +117,7 @@ const traits=[
   'Memulihkan rekan dengan persentase HP terendah. Jika tim sehat, Eira menyerang.'
 ]
 
-let filter='Semua',galleryScroll=0,inspecting=0
+let filter='Semua',roleFilter='Semua',galleryScroll=0,inspecting=0
 const page=$('characters')
 function status(i){
   if(i>=unlock.length)return 'Pratinjau'
@@ -130,21 +130,47 @@ function showCharacters(mode){
   activeTab('char')
   page.scrollTop=0
 }
+function filteredHeroes(){
+  return heroes.map((_,i)=>i).filter(i=>
+    (roleFilter==='Semua'||heroes[i].role===roleFilter)&&
+    (filter==='Semua'||(filter==='Tim'?i<5:heroes[i].tier===filter)))
+}
+const elements={
+  Tanah:['#edbc77','M1 18 8 6l4 6 4-10 7 16Z'],
+  Api:['#ff8750','M12 1Q20 8 17 13L21 10Q23 21 12 23Q0 21 5 8L9 12Q13 7 12 1'],
+  Es:['#8beaff','M11 1h2v9l8-5 1 2-8 5 8 5-1 2-8-5v9h-2v-9l-8 5-1-2 8-5-8-5 1-2 8 5Z'],
+  Kegelapan:['#d1a0ff','M17 2A10 10 0 1 0 22 17A10 10 0 0 1 17 2'],
+  Cahaya:['#ffe282','M12 0 15 9 24 12 15 15 12 24 9 15 0 12 9 9Z'],
+  Angin:['#89eabd','M2 8H15Q20 7 16 3Q23 3 21 8Q20 11 15 11H2ZM4 13H16Q23 18 14 21Q19 16 14 16H4Z'],
+  Air:['#65beff','M12 1Q3 12 4 16A8 8 0 0 0 20 16Q21 12 12 1'],
+  Petir:['#cb99ff','M12 1H21L14 10H20L5 24 10 14H4Z'],
+  Divine:['#fff3c5','M1 4 8 9 12 2 16 9 23 4 19 19H5Z'],
+  Void:['#eda5ff','M12 1 23 12 12 23 1 12ZM12 7 7 12 12 17 17 12Z']
+}
+function elementIcon(element){
+  const [color,path]=elements[element==='Bumi'?'Tanah':element]
+  return '<svg class="elementIcon" viewBox="0 0 24 24" fill="'+color+'" role="img" aria-label="'+element+'"><title>'+element+'</title><path fill-rule="evenodd" d="'+path+'"/></svg>'
+}
 function roster(){
   if(!s||!ready)return notice('Memuat progres…')
   showCharacters('char')
-  const ids=heroes.map((_,i)=>i).filter(i=>filter==='Semua'||(filter==='Tim'?i<5:heroes[i].tier===filter))
+  const ids=filteredHeroes()
   const tabs=['Semua','Tim',...Object.keys(tiers)].map(t=>'<button data-tier="'+t+'" aria-pressed="'+(t===filter)+'" style="--accent:'+(tiers[t]||'#ffda83')+'">'+t+'</button>').join('')
-  page.innerHTML='<div class="charTop"><h1>Karakter</h1><span>'+ids.length+' hero</span></div><div class="filters">'+tabs+'</div><div class="heroList">'+ids.map(i=>{
-    const {tier,name,role,sheet,tile,pack}=heroes[i]
+  const roles=['Semua',...new Set(heroes.map(h=>h.role))].map(r=>'<button data-role="'+r+'" aria-pressed="'+(r===roleFilter)+'">'+(r==='Semua'?'Semua role':r)+'</button>').join('')
+  page.innerHTML='<div class="charTop"><h1>Karakter</h1><span>'+ids.length+' hero</span></div><div class="roleTabs" aria-label="Role">'+roles+'</div><div class="filters" aria-label="Tier">'+tabs+'</div><div class="heroList">'+ids.map(i=>{
+    const {tier,name,role,sheet,tile,pack,element}=heroes[i]
     const cols=sheet==='heroes'?3:4
     const pos=(tile%cols)*100/(cols-1)+'% '+Math.floor(tile/cols)*100+'%'
     const art=pack?'background:center/cover url(/rpg/'+pack+'/portrait.png)':'background-size:'+cols*100+'% 200%;background-image:url(/rpg/'+sheet+'.webp);background-position:'+pos
-    return '<button class="heroCard tier'+tier+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="'+art+'"></span>'+
-      '<strong class="badge">'+tier+'</strong><span class="requirement">'+status(i)+'</span>'+
+    return '<button class="heroCard tier'+tier+'" data-state="'+status(i)+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="'+art+'"></span>'+
+      '<strong class="badge">'+tier+'</strong>'+elementIcon(element)+'<span class="requirement">'+status(i)+'</span>'+
       '<span class="heroName">'+name+'<em>'+role+'</em></span></button>'
   }).join('')+'</div>'
-  page.querySelector('.heroList').scrollTop=galleryScroll
+  const list=page.querySelector('.heroList')
+  if(!ids.length)list.innerHTML='<div class="emptyHeroes">Tidak ada hero yang cocok.<button data-reset="1">Reset filter</button></div>'
+  list.scrollTop=galleryScroll
+  const active=page.querySelector('.roleTabs [aria-pressed=true]')
+  active.parentNode.scrollLeft=active.offsetLeft-(active.parentNode.clientWidth-active.offsetWidth)/2
 }
 function updateVitals(){
   const i=inspecting
@@ -160,7 +186,7 @@ function updateVitals(){
 }
 function inspect(i){
   if(view==='char')galleryScroll=page.querySelector('.heroList').scrollTop
-  else if(page.hidden){filter='Semua';galleryScroll=0}
+  else if(page.hidden){filter='Semua';roleFilter='Semua';galleryScroll=0}
   showCharacters('hero')
   inspecting=i
   const {tier,name,role,element,title,lore}=heroes[i]
@@ -175,11 +201,13 @@ function inspect(i){
 }
 page.onclick=e=>{
   const d=e.target.closest('button')?.dataset
+  if(d?.reset){roleFilter=filter='Semua';galleryScroll=0;roster()}
+  if(d?.role){roleFilter=d.role;galleryScroll=0;roster()}
   if(d?.tier){filter=d.tier;galleryScroll=0;roster()}
   if(d?.roster)roster()
   if(d?.member!==undefined)inspect(+d.member)
   if(d?.cycle){
-    const ids=heroes.map((_,i)=>i).filter(i=>filter==='Semua'||(filter==='Tim'?i<5:heroes[i].tier===filter))
+    const ids=filteredHeroes()
     inspect(ids[(ids.indexOf(inspecting)+Number(d.cycle)+ids.length)%ids.length])
   }
 }
@@ -221,7 +249,7 @@ async function tick(){
       }else towerMessage('Mode belum berubah. Coba lagi.')
     }
     if(view==='hero')updateVitals()
-    if(!page.hidden&&event?.win)document.querySelectorAll('.heroList button').forEach(b=>b.querySelector('.requirement').textContent=status(+b.dataset.member))
+    if(!page.hidden&&event?.win)document.querySelectorAll('.heroList [data-member]').forEach(b=>b.querySelector('.requirement').textContent=b.dataset.state=status(+b.dataset.member))
     if(view==='tower')refreshTower()
     if(view==='bag'&&(action!=='turn'||event?.win))inventory(selected)
   }catch(err){
@@ -288,7 +316,7 @@ function activeTab(id){
   })
 }
 $('fight').onclick=()=>{if(modal.open)modal.close();view='';page.hidden=true;document.querySelector('main').classList.remove('browsing');activeTab('fight')}
-$('char').onclick=()=>{filter='Semua';galleryScroll=0;roster()}
+$('char').onclick=()=>{filter='Semua';roleFilter='Semua';galleryScroll=0;roster()}
 $('tower').onclick=openTower
 $('tower').addEventListener('touchend',e=>{
   if(e.changedTouches.length!==1)return
