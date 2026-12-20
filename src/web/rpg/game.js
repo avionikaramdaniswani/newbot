@@ -1,4 +1,4 @@
-import {names,official,roster,bonus,base,team,resolve} from './skills.js?v=tower2'
+import {names,official,roster,bonus,base,team,resolve} from './skills.js?v=party23'
 export {names}
 export const slots=['Senjata','Zirah','Cincin','Kalung','Helm','Sepatu']
 export const rarity=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Ancient','Divine','Celestial','Eternal']
@@ -34,7 +34,8 @@ const supplies=()=>({gems:0,boostItems:[0,0,0,0,0,0],buffs:[null,null]})
 export const banners=[
   {name:'Lumi',title:'Celestial Oath',color:'#ffdb83'},
   {name:'Raigor',title:'Violet Tempest',color:'#cd9aff'},
-  {name:'Amara',title:'Sacred Bloom',color:'#ffa4ce'}
+  {name:'Amara',title:'Sacred Bloom',color:'#ffa4ce'},
+  {name:'Elysia',title:'Astral Reverie',color:'#ffe4a2'}
 ]
 export const regular=official.filter(h=>!banners.some(b=>b.name===h.name))
 const period=14*86400000
@@ -228,7 +229,7 @@ function summon(s,random,banner){
   const key=banner?'limitedPity':'pity'
   const roll=random()
   s[key]=(s[key]||0)+1
-  const tier=s[key]>=(banner?70:50)||roll<.04?'UR':roll<(banner ? .22 : .20)?'SSR':'R'
+  const tier=s[key]>=(banner?70:50)||roll<.04?'UR':roll<(banner ? .22 : .20)?'SSR':roll<(banner ? .47 : .45)?'SR':'R'
   const pool=regular.filter(h=>h.tier===tier)
   let n
   if(tier==='UR'){

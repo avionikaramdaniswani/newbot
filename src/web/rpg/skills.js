@@ -1,10 +1,25 @@
-import {heroes} from './heroes.js?v=tower2'
+import {heroes} from './heroes.js?v=party23'
 
 export const official=heroes.filter(h=>h.pack)
 export const roster=Object.fromEntries(official.map(h=>[h.name,h]))
 export const names=official.slice(0,5).map(h=>h.name)
-export const base={Tank:[1.45,.8],Fighter:[1,1.25],Archer:[.85,1.1],Mage:[.8,1.3],Healer:[.9,.9]}
+export const base={Assassin:[.8,1.3],Tank:[1.45,.8],Fighter:[1,1.25],Archer:[.85,1.1],Mage:[.8,1.3],Healer:[.9,.9]}
 export const skills={
+  Rin:[['Twin Daggers','Dua tusukan 55% ATK ke musuh terlemah.'],['Ambush','Bonus 20% damage ke target di bawah 50% HP.'],['Nightfall','Empat tusukan 85% ATK.']],
+  Garet:[['Hammer Blow','95% ATK ke musuh depan.'],['Molten Plate','Perisai diri 4% HP setiap giliran.'],['Lava Quake','180% ATK ke semua musuh dan tarik perhatian selama 2 giliran.']],
+  Faye:[['Petal','Pulihkan 90% ATK ke kawan terluka atau serang.'],['Breeze','Perisai diri 25% ATK setiap giliran.'],['Spring Garden','Pulihkan semua rekan sebesar 170% ATK.']],
+  Kaizen:[['Quick Draw','125% ATK ke musuh depan.'],['Spark','Bonus 15% damage saat kritis.'],['Thunder Cut','400% ATK ke depan, 150% ke sisanya.']],
+  Elowen:[['Ice Shard','110% ATK ke depan.'],['Chill','Setiap serangan punya 20% peluang membekukan.'],['Whiteout','300% ATK ke seluruh musuh.']],
+  Darius:[['Piercing Bolt','120% ATK ke depan.'],['Hawkeye','Abaikan 30% DEF.'],['Siege Shot','Dua tembakan 230% ATK.']],
+  Pip:[['Splash','100% ATK ke depan.'],['Ripple','Pantulan 25% ATK ke musuh kedua.'],['High Tide','170% ATK ke semua musuh.']],
+  Mina:[['Chime','Pulihkan 80% ATK ke kawan terluka atau serang.'],['Dawn','Pulihkan diri 3% HP per giliran.'],['Morning Bell','Pulihkan dua kawan terlemah sebesar 160% ATK.']],
+  Renzo:[['Twin Gale','Dua tebasan 55% ATK.'],['Tailwind','Bonus 10% damage saat HP di atas separuh.'],['Cyclone','200% ATK ke semua musuh.']],
+  Kira:[['Fire Arrow','105% ATK ke depan.'],['Ember','30% peluang membakar selama 2 giliran.'],['Fire Rain','190% ATK ke semua musuh.']],
+  Oryn:[['Frost Bash','90% ATK ke depan.'],['Permafrost','Perisai diri 5% HP tiap giliran.'],['Glacier Wall','Perisai tim 16% HP Oryn.']],
+  Selene:[['Crescent','130% ATK ke target terlemah.'],['Moon Drain','Pulihkan 12% damage sebagai HP.'],['Blood Moon','420% ATK ke target terlemah.']],
+  Atlas:[['Stone Fist','110% ATK ke depan.'],['Granite','Perisai diri 6% HP setiap giliran.'],['Earthbreaker','230% ATK ke semua musuh, kurangi ATK mereka selama 2 giliran.']],
+  Elysia:[['Starfall','120% ATK ke depan dan 55% ke musuh kedua.'],['Starlight','Serangan ketiga menambah 75% ATK ke semua musuh.'],['Astral Reverie','400% ATK ke semua musuh dan perisai tim 90% ATK.']],
+
   Bram:[['Shield Bash','90% ATK. Peluang 30% memancing target selama 2 giliran.'],['Iron Body','Damage masuk berkurang 15%.'],['Fortress of Earth','Semua rekan mendapat perisai 20% HP maks. Bram dan pengurangan damage 20% selama 2 giliran.']],
   Zuri:[['Flame Slash','110% ATK. Peluang 35% membakar target selama 2 giliran, 25% ATK per giliran.'],['Burning Spirit','Damage serangan naik 25% pada target terbakar.'],['Crimson Inferno','280% ATK pada musuh terdepan dan 140% pada lawan lainnya.']],
   Ivo:[['Ice Arrow','100% ATK dan 1 lapis Frost.'],['Frost Arrow','3 lapis Frost membekukan lawan selama 1 giliran.'],['Frozen Barrage','220% ATK ke semua lawan. Peluang Freeze 60% per target.']],
@@ -97,6 +112,9 @@ export function resolve(s,p,random){
     if(!t?.hp)return
     const crit=random()<p[name].critical
     if(crit&&name==='Lumi')a.energy=Math.min(100,a.energy+10)
+    if(name==='Rin'&&t.hp<t.max*.5)mult*=1+.2*passive
+    if(name==='Renzo'&&a.hp>a.max*.5)mult*=1+.1*passive
+    if(name==='Kaizen'&&crit)mult*=1+.15*passive
     if(name==='Zuri'&&t.burn)mult*=1+.25*passive
     if(name==='Sylva'){
       const id=all.indexOf(t)
@@ -104,7 +122,7 @@ export function resolve(s,p,random){
       a.last=id
       mult*=1+a.focus*.08*passive
     }
-    const def=(t.def||0)*(name==='Sylva'&&!ult?.8:1)
+    const def=(t.def||0)*(name==='Darius'?1-.3*passive:name==='Sylva'&&!ult?.8:1)
     let amount=Math.min(t.hp,Math.max(1,Math.round(atk*mult*(crit?p[name].multiplier:1)-def)))
     if(name==='Veya'&&ult&&t.art!==7&&t.hp-amount<t.max*.2)amount=t.hp
     t.hp-=amount
@@ -113,11 +131,72 @@ export function resolve(s,p,random){
       a.energy=Math.min(100,a.energy+15)
     }
     record(t,amount,'damage',crit)
+    if(name==='Selene')heal(a,amount*.12*passive)
   }
   function freeze(t,chance){
     if(random()<chance*(1-(t.resist||0)))t.skip=true
   }
   switch(name){
+    case 'Rin':
+    case 'Selene': {
+      const target=enemies.sort((x,y)=>x.hp-y.hp)[0]
+      if(name==='Rin')for(let i=0;i<(ult?4:2);i++)strike(target,ult ? .85 : .55)
+      else strike(target,ult?4.2:1.3)
+      break
+    }
+    case 'Mina':
+    case 'Faye': {
+      const fairy=name==='Faye'
+      const sorted=allies().sort((x,y)=>x.hp/x.max-y.hp/y.max)
+      if(ult)sorted.slice(0,fairy?5:2).forEach(t=>heal(t,atk*(fairy?1.7:1.6)))
+      else if(sorted[0].hp<sorted[0].max)heal(sorted[0],atk*(fairy ? .9 : .8))
+      else strike(front,1)
+      if(fairy)shield(a,p[name].attack*.25*passive)
+      else heal(a,a.max*.03*passive)
+      break
+    }
+    case 'Oryn':
+    case 'Atlas':
+    case 'Garet':
+      if(ult&&name==='Oryn')allies().forEach(t=>shield(t,.16*scale*a.max))
+      else if(ult)for(const t of enemies){
+        strike(t,name==='Atlas'?2.3:1.8)
+        if(name==='Atlas')t.weak=2
+        else {t.taunt=2;t.bait=from}
+      }
+      else strike(front,{Garet:.95,Oryn:.9,Atlas:1.1}[name])
+      shield(a,a.max*passive*{Garet:.04,Oryn:.05,Atlas:.06}[name])
+      break
+    case 'Kaizen':
+      if(ult)enemies.forEach((t,i)=>strike(t,i?1.5:4))
+      else strike(front,1.25)
+      break
+    case 'Elowen':
+    case 'Kira':
+      for(const t of ult?enemies:[front]){
+        if(name==='Elowen'){strike(t,ult?3:1.1);freeze(t,.2*passive)}
+        else {strike(t,ult?1.9:1.05);if(random()<.3*passive){t.burn=2;t.fire=Math.round(atk*.2)}}
+      }
+      break
+    case 'Darius':
+    case 'Renzo':
+      if(ult&&name==='Renzo')enemies.forEach(t=>strike(t,2))
+      else if(!ult&&name==='Darius')strike(front,1.2)
+      else for(let i=0;i<2;i++)strike(living()[0],ult?2.3:.55)
+      break
+    case 'Pip':
+      if(ult)enemies.forEach(t=>strike(t,1.7))
+      else strike(front,1)
+      strike(enemies[1],.25*passive)
+      break
+    case 'Elysia':
+      if(ult){
+        enemies.forEach(t=>strike(t,4))
+        allies().forEach(t=>shield(t,atk*.9))
+      }else{strike(front,1.2);strike(enemies[1],.55)}
+      a.charge=((a.charge||0)+1)%3
+      if(!a.charge)living().forEach(t=>strike(t,.75*passive))
+      break
     case 'Bram':
       if(ult)for(const h of allies()){shield(h,.2*scale*a.max);h.guard=2}
       else {strike(front,.9);if(random()<.3){front.bait=from;front.taunt=2}}

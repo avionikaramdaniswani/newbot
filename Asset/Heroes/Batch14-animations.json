@@ -1,0 +1,1451 @@
+{
+  "renderSize": 512,
+  "origin": [
+    0.45703125,
+    0.85546875
+  ],
+  "originPx": [
+    234,
+    438
+  ],
+  "recommendedScaleRelativeTo256": 0.5,
+  "maxPageSide": 2048,
+  "heroes": {
+    "Rin": {
+      "role": "SR / Assassin / Darkness",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Rin/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7149260
+        },
+        "run": {
+          "asset": "Battle/Rin/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7230432
+        },
+        "attack_1": {
+          "asset": "Battle/Rin/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7234248
+        },
+        "attack_2": {
+          "asset": "Battle/Rin/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9386524
+        },
+        "attack_3": {
+          "asset": "Battle/Rin/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9367804
+        },
+        "ultimate": {
+          "asset": "Battle/Rin/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 12316304
+        },
+        "hit": {
+          "asset": "Battle/Rin/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 6980508
+        },
+        "death": {
+          "asset": "Battle/Rin/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8631992
+        },
+        "victory": {
+          "asset": "Battle/Rin/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7840512
+        }
+      },
+      "detail": {
+        "hero": "Detail/Rin/hero-768.png",
+        "portrait": "Detail/Rin/portrait-1024.png"
+      },
+      "tier": "SR",
+      "roleElement": "Assassin · Kegelapan",
+      "source": "Source/Rin.png"
+    },
+    "Garet": {
+      "role": "SR / Tank / Fire",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Garet/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 8606240
+        },
+        "run": {
+          "asset": "Battle/Garet/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6577540
+        },
+        "attack_1": {
+          "asset": "Battle/Garet/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7071948
+        },
+        "attack_2": {
+          "asset": "Battle/Garet/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9608988
+        },
+        "attack_3": {
+          "asset": "Battle/Garet/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9495800
+        },
+        "ultimate": {
+          "asset": "Battle/Garet/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 12284184
+        },
+        "hit": {
+          "asset": "Battle/Garet/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 7118824
+        },
+        "death": {
+          "asset": "Battle/Garet/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 9183232
+        },
+        "victory": {
+          "asset": "Battle/Garet/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 10343904
+        }
+      },
+      "detail": {
+        "hero": "Detail/Garet/hero-768.png",
+        "portrait": "Detail/Garet/portrait-1024.png"
+      },
+      "tier": "SR",
+      "roleElement": "Tank · Api",
+      "source": "Source/Garet.png"
+    },
+    "Faye": {
+      "role": "SR / Healer / Wind",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Faye/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7133284
+        },
+        "run": {
+          "asset": "Battle/Faye/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 4885444
+        },
+        "attack_1": {
+          "asset": "Battle/Faye/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 6881480
+        },
+        "attack_2": {
+          "asset": "Battle/Faye/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7220860
+        },
+        "attack_3": {
+          "asset": "Battle/Faye/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7251248
+        },
+        "ultimate": {
+          "asset": "Battle/Faye/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 9915668
+        },
+        "hit": {
+          "asset": "Battle/Faye/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4748688
+        },
+        "death": {
+          "asset": "Battle/Faye/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8290560
+        },
+        "victory": {
+          "asset": "Battle/Faye/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7674784
+        }
+      },
+      "detail": {
+        "hero": "Detail/Faye/hero-768.png",
+        "portrait": "Detail/Faye/portrait-1024.png"
+      },
+      "tier": "SR",
+      "roleElement": "Healer · Angin",
+      "source": "Source/Faye.png"
+    },
+    "Kaizen": {
+      "role": "SSR / Fighter / Lightning",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Kaizen/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 9719920
+        },
+        "run": {
+          "asset": "Battle/Kaizen/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7362000
+        },
+        "attack_1": {
+          "asset": "Battle/Kaizen/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 6809160
+        },
+        "attack_2": {
+          "asset": "Battle/Kaizen/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 8974720
+        },
+        "attack_3": {
+          "asset": "Battle/Kaizen/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9180080
+        },
+        "ultimate": {
+          "asset": "Battle/Kaizen/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 12456200
+        },
+        "hit": {
+          "asset": "Battle/Kaizen/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4815468
+        },
+        "death": {
+          "asset": "Battle/Kaizen/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8936668
+        },
+        "victory": {
+          "asset": "Battle/Kaizen/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 10431512
+        }
+      },
+      "detail": {
+        "hero": "Detail/Kaizen/hero-768.png",
+        "portrait": "Detail/Kaizen/portrait-1024.png"
+      },
+      "tier": "SSR",
+      "roleElement": "Fighter · Petir",
+      "source": "Source/Kaizen.png"
+    },
+    "Elowen": {
+      "role": "SSR / Mage / Ice",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Elowen/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6909400
+        },
+        "run": {
+          "asset": "Battle/Elowen/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7112888
+        },
+        "attack_1": {
+          "asset": "Battle/Elowen/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7148424
+        },
+        "attack_2": {
+          "asset": "Battle/Elowen/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9464280
+        },
+        "attack_3": {
+          "asset": "Battle/Elowen/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9470520
+        },
+        "ultimate": {
+          "asset": "Battle/Elowen/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 11850072
+        },
+        "hit": {
+          "asset": "Battle/Elowen/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 6744500
+        },
+        "death": {
+          "asset": "Battle/Elowen/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8678912
+        },
+        "victory": {
+          "asset": "Battle/Elowen/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7954860
+        }
+      },
+      "detail": {
+        "hero": "Detail/Elowen/hero-768.png",
+        "portrait": "Detail/Elowen/portrait-1024.png"
+      },
+      "tier": "SSR",
+      "roleElement": "Mage · Es",
+      "source": "Source/Elowen.png"
+    },
+    "Darius": {
+      "role": "SSR / Archer / Earth",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Darius/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6784100
+        },
+        "run": {
+          "asset": "Battle/Darius/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6874608
+        },
+        "attack_1": {
+          "asset": "Battle/Darius/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7195716
+        },
+        "attack_2": {
+          "asset": "Battle/Darius/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7291464
+        },
+        "attack_3": {
+          "asset": "Battle/Darius/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9457448
+        },
+        "ultimate": {
+          "asset": "Battle/Darius/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 11889032
+        },
+        "hit": {
+          "asset": "Battle/Darius/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4472688
+        },
+        "death": {
+          "asset": "Battle/Darius/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8891676
+        },
+        "victory": {
+          "asset": "Battle/Darius/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7608876
+        }
+      },
+      "detail": {
+        "hero": "Detail/Darius/hero-768.png",
+        "portrait": "Detail/Darius/portrait-1024.png"
+      },
+      "tier": "SSR",
+      "roleElement": "Archer · Tanah",
+      "source": "Source/Darius.png"
+    },
+    "Pip": {
+      "role": "R / Mage / Air",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Pip/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6980352
+        },
+        "run": {
+          "asset": "Battle/Pip/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7002496
+        },
+        "attack_1": {
+          "asset": "Battle/Pip/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7099548
+        },
+        "attack_2": {
+          "asset": "Battle/Pip/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7303696
+        },
+        "attack_3": {
+          "asset": "Battle/Pip/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7299072
+        },
+        "ultimate": {
+          "asset": "Battle/Pip/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 11719596
+        },
+        "hit": {
+          "asset": "Battle/Pip/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4661664
+        },
+        "death": {
+          "asset": "Battle/Pip/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8582236
+        },
+        "victory": {
+          "asset": "Battle/Pip/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7828864
+        }
+      },
+      "detail": {
+        "hero": "Detail/Pip/hero-768.png",
+        "portrait": "Detail/Pip/portrait-1024.png",
+        "source": "Detail/Pip/sprite-source.png"
+      },
+      "tier": "R",
+      "roleElement": "Mage · Air",
+      "source": "Source/Pip.png"
+    },
+    "Mina": {
+      "role": "R / Healer / Cahaya",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Mina/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7219012
+        },
+        "run": {
+          "asset": "Battle/Mina/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 4624800
+        },
+        "attack_1": {
+          "asset": "Battle/Mina/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 6679980
+        },
+        "attack_2": {
+          "asset": "Battle/Mina/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7278720
+        },
+        "attack_3": {
+          "asset": "Battle/Mina/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 6872528
+        },
+        "ultimate": {
+          "asset": "Battle/Mina/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 9686404
+        },
+        "hit": {
+          "asset": "Battle/Mina/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4508784
+        },
+        "death": {
+          "asset": "Battle/Mina/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 6173228
+        },
+        "victory": {
+          "asset": "Battle/Mina/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7492308
+        }
+      },
+      "detail": {
+        "hero": "Detail/Mina/hero-768.png",
+        "portrait": "Detail/Mina/portrait-1024.png",
+        "source": "Detail/Mina/sprite-source.png"
+      },
+      "tier": "R",
+      "roleElement": "Healer · Cahaya",
+      "source": "Source/Mina.png"
+    },
+    "Renzo": {
+      "role": "SR / Fighter / Angin",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Renzo/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7267400
+        },
+        "run": {
+          "asset": "Battle/Renzo/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7300800
+        },
+        "attack_1": {
+          "asset": "Battle/Renzo/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 6951980
+        },
+        "attack_2": {
+          "asset": "Battle/Renzo/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9480000
+        },
+        "attack_3": {
+          "asset": "Battle/Renzo/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9563372
+        },
+        "ultimate": {
+          "asset": "Battle/Renzo/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 12609520
+        },
+        "hit": {
+          "asset": "Battle/Renzo/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4840192
+        },
+        "death": {
+          "asset": "Battle/Renzo/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8656000
+        },
+        "victory": {
+          "asset": "Battle/Renzo/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7344576
+        }
+      },
+      "detail": {
+        "hero": "Detail/Renzo/hero-768.png",
+        "portrait": "Detail/Renzo/portrait-1024.png",
+        "source": "Detail/Renzo/sprite-source.png"
+      },
+      "tier": "SR",
+      "roleElement": "Fighter · Angin",
+      "source": "Source/Renzo.png"
+    },
+    "Kira": {
+      "role": "SR / Archer / Api",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Kira/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6640632
+        },
+        "run": {
+          "asset": "Battle/Kira/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6684964
+        },
+        "attack_1": {
+          "asset": "Battle/Kira/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 6780816
+        },
+        "attack_2": {
+          "asset": "Battle/Kira/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7010848
+        },
+        "attack_3": {
+          "asset": "Battle/Kira/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7067616
+        },
+        "ultimate": {
+          "asset": "Battle/Kira/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 9320336
+        },
+        "hit": {
+          "asset": "Battle/Kira/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4507600
+        },
+        "death": {
+          "asset": "Battle/Kira/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8800324
+        },
+        "victory": {
+          "asset": "Battle/Kira/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7792200
+        }
+      },
+      "detail": {
+        "hero": "Detail/Kira/hero-768.png",
+        "portrait": "Detail/Kira/portrait-1024.png",
+        "source": "Detail/Kira/sprite-source.png"
+      },
+      "tier": "SR",
+      "roleElement": "Archer · Api",
+      "source": "Source/Kira.png"
+    },
+    "Oryn": {
+      "role": "SR / Tank / Ice",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Oryn/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6887376
+        },
+        "run": {
+          "asset": "Battle/Oryn/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 4751640
+        },
+        "attack_1": {
+          "asset": "Battle/Oryn/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7256736
+        },
+        "attack_2": {
+          "asset": "Battle/Oryn/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 6695488
+        },
+        "attack_3": {
+          "asset": "Battle/Oryn/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7277392
+        },
+        "ultimate": {
+          "asset": "Battle/Oryn/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 9661848
+        },
+        "hit": {
+          "asset": "Battle/Oryn/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4644480
+        },
+        "death": {
+          "asset": "Battle/Oryn/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 7979400
+        },
+        "victory": {
+          "asset": "Battle/Oryn/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7624032
+        }
+      },
+      "detail": {
+        "hero": "Detail/Oryn/hero-768.png",
+        "portrait": "Detail/Oryn/portrait-1024.png",
+        "source": "Detail/Oryn/sprite-source.png"
+      },
+      "tier": "SR",
+      "roleElement": "Tank · Es",
+      "source": "Source/Oryn.png"
+    },
+    "Selene": {
+      "role": "SSR / Assassin / Dark",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Selene/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 9713796
+        },
+        "run": {
+          "asset": "Battle/Selene/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 8796500
+        },
+        "attack_1": {
+          "asset": "Battle/Selene/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 9329920
+        },
+        "attack_2": {
+          "asset": "Battle/Selene/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9338804
+        },
+        "attack_3": {
+          "asset": "Battle/Selene/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9686600
+        },
+        "ultimate": {
+          "asset": "Battle/Selene/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 14725944
+        },
+        "hit": {
+          "asset": "Battle/Selene/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 7244600
+        },
+        "death": {
+          "asset": "Battle/Selene/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 9258480
+        },
+        "victory": {
+          "asset": "Battle/Selene/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 10591680
+        }
+      },
+      "detail": {
+        "hero": "Detail/Selene/hero-768.png",
+        "portrait": "Detail/Selene/portrait-1024.png",
+        "source": "Detail/Selene/sprite-source.png"
+      },
+      "tier": "SSR",
+      "roleElement": "Assassin · Kegelapan",
+      "source": "Source/Selene.png"
+    },
+    "Atlas": {
+      "role": "SSR / Tank / Earth",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Atlas/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 6895080
+        },
+        "run": {
+          "asset": "Battle/Atlas/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 4676336
+        },
+        "attack_1": {
+          "asset": "Battle/Atlas/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 6821496
+        },
+        "attack_2": {
+          "asset": "Battle/Atlas/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 7022552
+        },
+        "attack_3": {
+          "asset": "Battle/Atlas/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 6902104
+        },
+        "ultimate": {
+          "asset": "Battle/Atlas/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 9789440
+        },
+        "hit": {
+          "asset": "Battle/Atlas/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 4766188
+        },
+        "death": {
+          "asset": "Battle/Atlas/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 7683864
+        },
+        "victory": {
+          "asset": "Battle/Atlas/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7624400
+        }
+      },
+      "detail": {
+        "hero": "Detail/Atlas/hero-768.png",
+        "portrait": "Detail/Atlas/portrait-1024.png",
+        "source": "Detail/Atlas/sprite-source.png"
+      },
+      "tier": "SSR",
+      "roleElement": "Tank · Tanah",
+      "source": "Source/Atlas.png"
+    },
+    "Elysia": {
+      "role": "UR Limited / Mage / Light",
+      "battle": {
+        "idle": {
+          "asset": "Battle/Elysia/idle/idle.json",
+          "framePrefix": "idle_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 15,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7256660
+        },
+        "run": {
+          "asset": "Battle/Elysia/run/run.json",
+          "framePrefix": "run_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7308756
+        },
+        "attack_1": {
+          "asset": "Battle/Elysia/attack_1/attack_1.json",
+          "framePrefix": "attack_1_",
+          "zeroPad": 2,
+          "count": 20,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 9,
+          "gpuRGBABytes": 7081668
+        },
+        "attack_2": {
+          "asset": "Battle/Elysia/attack_2/attack_2.json",
+          "framePrefix": "attack_2_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 8985048
+        },
+        "attack_3": {
+          "asset": "Battle/Elysia/attack_3/attack_3.json",
+          "framePrefix": "attack_3_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 11,
+          "gpuRGBABytes": 9204000
+        },
+        "ultimate": {
+          "asset": "Battle/Elysia/ultimate/ultimate.json",
+          "framePrefix": "ultimate_",
+          "zeroPad": 2,
+          "count": 32,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 16,
+          "gpuRGBABytes": 12140544
+        },
+        "hit": {
+          "asset": "Battle/Elysia/hit/hit.json",
+          "framePrefix": "hit_",
+          "zeroPad": 2,
+          "count": 16,
+          "fps": 24,
+          "repeat": 0,
+          "actionFrame": 4,
+          "gpuRGBABytes": 7029396
+        },
+        "death": {
+          "asset": "Battle/Elysia/death/death.json",
+          "framePrefix": "death_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": 0,
+          "actionFrame": null,
+          "gpuRGBABytes": 8829792
+        },
+        "victory": {
+          "asset": "Battle/Elysia/victory/victory.json",
+          "framePrefix": "victory_",
+          "zeroPad": 2,
+          "count": 24,
+          "fps": 20,
+          "repeat": -1,
+          "actionFrame": null,
+          "gpuRGBABytes": 7894160
+        }
+      },
+      "detail": {
+        "hero": "Detail/Elysia/hero-768.png",
+        "portrait": "Detail/Elysia/portrait-1024.png",
+        "source": "Detail/Elysia/sprite-source.png"
+      },
+      "tier": "UR Limited",
+      "roleElement": "Mage · Cahaya",
+      "source": "Source/Elysia.png"
+    }
+  }
+}

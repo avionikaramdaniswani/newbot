@@ -20,7 +20,7 @@ const entries=[
   ['Zuri','R','Fighter','Api','Panglima Bara','Zuri melelehkan rantai tawanan untuk menempa bilahnya.'],
   ['Ivo','R','Archer','Es','Pemanah Salju','Ivo menandai jalur pulang rombongannya dengan bulu anak panah biru.'],
   ['Elio','R','Mage','Petir','Pembaca Badai','Elio memetakan petir dari menara lonceng tua di pesisir.'],
-  ['Mina','R','Healer','Air','Tabib Pelabuhan','Ramuan terakhir Mina selalu disimpan untuk kapal yang terlambat berlabuh.'],
+  ['Mina','R','Healer','Cahaya','Lonceng Fajar','Alunan lonceng Mina menuntun pengelana pulang saat berkabut.'],
   ['Corvin','R','Assassin','Kegelapan','Pisau Gagak','Corvin mengirim pesan lewat gagak yang hanya mengenal suara siulan.'],
   ['Sahar','R','Healer','Angin','Selubung Gurun','Sahar menuntun kafilah yang terluka ke mata air di balik bukit pasir.'],
 
@@ -42,12 +42,25 @@ const entries=[
   ['Neris','UR','Tank','Air','Penjaga Pasang','Neris menyimpan gemuruh laut di balik perisai kerangnya. Sekali hentak, gelombang besar menyapu medan perang.'],
 
   ['Seraphina','EX','Mage','Divine','Dewi Keabadian','Seraphina menyimpan setiap kemungkinan masa depan dalam lingkaran bintang di belakang kepalanya.'],
-  ['Veyr','EX','Assassin','Void','Pemangsa Dunia','Di antara dua detak waktu, Veyr melangkah melalui retakan ruang untuk menelan dunia yang sekarat.']
+  ['Veyr','EX','Assassin','Void','Pemangsa Dunia','Di antara dua detak waktu, Veyr melangkah melalui retakan ruang untuk menelan dunia yang sekarat.'],
+  ['Rin','SR','Assassin','Kegelapan','Belati Senja','Rin menyembunyikan dua belati di balik syal ungunya.'],
+  ['Garet','SR','Tank','Api','Palu Bara','Garet menempa palunya di jantung gunung api.'],
+  ['Faye','SR','Healer','Angin','Peri Musim Semi','Bunga di tongkat Faye mekar ketika mendengar suara kawannya.'],
+  ['Kaizen','SSR','Fighter','Petir','Kilat Putih','Kaizen menghunus katana secepat kilat di puncak badai.'],
+  ['Elowen','SSR','Mage','Es','Mahkota Embun','Kristal di atas telapak Elowen membekukan udara sekelilingnya.'],
+  ['Darius','SSR','Archer','Tanah','Pemburu Bukit','Darius merakit busur silang dari peninggalan para penambang.'],
+  ['Pip','R','Mage','Air','Sahabat Ombak','Seekor slime air selalu bersembunyi di balik topi Pip.'],
+  ['Renzo','SR','Fighter','Angin','Angin Kembar','Renzo belajar menari di antara bambu dengan dua pedang.'],
+  ['Kira','SR','Archer','Api','Panah Pijar','Kira menyalakan api unggun dari ujung panahnya.'],
+  ['Oryn','SR','Tank','Es','Penjaga Salju','Oryn berjaga di celah gletser dengan perisai es.'],
+  ['Selene','SSR','Assassin','Kegelapan','Sabit Bulan','Selene menjaga perbatasan Haven ketika bulan terbit.'],
+  ['Atlas','SSR','Tank','Tanah','Tinju Rune','Rune kuno pada sarung tangan Atlas berpendar saat tanah bergetar.'],
+  ['Elysia','UR','Mage','Cahaya','Astral Reverie','Elysia memanggil rasi bintang dengan satu ayunan tongkatnya.']
 ]
 // Keep the original atlas coordinates when swapping party and gallery slots.
 export const heroes=entries.map(([name,tier,role,element,title,lore],i)=>({
   name,tier,role,element,title,lore,
-  pack:tier==='UR'||['Bram','Veya','Zuri','Ivo'].includes(name)?name:null,
+  pack:tier==='UR'||['Bram','Veya','Zuri','Ivo','Rin','Garet','Faye','Kaizen','Elowen','Darius','Pip','Mina','Renzo','Kira','Oryn','Selene','Atlas','Elysia'].includes(name)?name:null,
   originalSlot:i,
   sheet:i<5?'heroes':'atlas'+Math.floor((i-5)/8),
   tile:i<5?i:(i-5)%8

@@ -1,6 +1,6 @@
-import {bannerAt,regular,summonPrice} from './game.js?v=star1'
-import {heroes,tiers} from './heroes.js?v=tower2'
-import {showFigure} from './figures.js?v=tower2'
+import {bannerAt,regular,summonPrice} from './game.js?v=party23'
+import {heroes,tiers} from './heroes.js?v=party23'
+import {showFigure} from './figures.js?v=party23'
 
 const $=id=>document.getElementById(id)
 const getHero=name=>heroes.find(h=>h.name===name)
@@ -82,9 +82,9 @@ function overlay(html){
   $('starStage').inert=true
 }
 function help(){
-  const names=regular.filter(h=>h.tier==='UR').map(h=>h.name).join(', ')
+  const names=tier=>regular.filter(h=>h.tier===tier).map(h=>h.name).join(', ')
   overlay('<div class="starInfo"><h2>'+(limited?'Limited':'Standard')+'</h2>'+
-    '<p>R · '+(limited?78:80)+'% — Bram, Zuri, Ivo</p><p>SSR · '+(limited?18:16)+'% — Veya</p><p>UR · 4% — '+names+(limited?', '+banner.name:'')+'</p>'+
+    '<p>R · '+(limited?53:55)+'% — '+names('R')+'</p><p>SR · 25% — '+names('SR')+'</p><p>SSR · '+(limited?18:16)+'% — '+names('SSR')+'</p><p>UR · 4% — '+names('UR')+(limited?', '+banner.name:'')+'</p>'+
     (limited?'<p>Setiap UR punya peluang 50% menjadi '+banner.name+'. Jika meleset, UR berikutnya pasti hero unggulan. Pity dan jaminan ikut ke rotasi berikutnya setiap 14 hari.</p><p>Limited Scroll dari hadiah terakhir Event Pass dipakai lebih dulu.</p>':'<p>Peluang sama dalam setiap tier. Summon Scroll biasa dipakai lebih dulu.</p>')+
     '<p>Pity '+$('starMeter').value+' / '+$('starMeter').max+' · Reset setelah UR. Duplikat untuk Ascension.</p><button data-done>Tutup</button></div>')
 }
@@ -101,7 +101,7 @@ export function finishSummon(s,pulls,error){
   updatePool(s)
   if(!pulls){$('starMsg').textContent=error||'Periksa saldo dan banner aktif.';return}
   results=pulls
-  const score=p=>limited&&p.name===banner.name?4:['R','SSR','UR'].indexOf(getHero(p.name).tier)
+  const score=p=>limited&&p.name===banner.name?4:['R','SR','SSR','UR'].indexOf(getHero(p.name).tier)
   const best=pulls.reduce((a,b)=>score(b)>score(a)?b:a)
   const h=getHero(best.name)
   const color=score(best)===4?'#ffc8ff':tiers[h.tier]

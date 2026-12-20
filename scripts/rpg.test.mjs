@@ -143,8 +143,8 @@ test('Summon consumes scrolls, awards duplicates and guarantees a UR by pull 50'
   for(let i=0;i<5;i++)step(s,'summon',10,()=>.99)
   assert.equal(s.pity,0)
   assert.equal(s.scrolls,0)
-  assert.equal(Object.keys(s.heroes).length,4)
-  assert.equal(s.heroes.Ivo.dupes,49)
+  assert.equal(Object.keys(s.heroes).length,5)
+  assert.equal(s.heroes.Pip.dupes,48)
 })
 test('Private RPG session enters Infinite and resumes a turn without resetting',async t=>{
   const {default:Fastify}=await import('fastify')
@@ -197,11 +197,11 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
   const ur=heroes.filter(h=>h.tier==='UR')
   assert.deepEqual(ur.map(h=>[h.name,h.role,h.element]),[
     ['Amara','Healer','Cahaya'],['Lumi','Fighter','Cahaya'],['Sylva','Archer','Angin'],['Raigor','Mage','Petir'],
-    ['Neris','Tank','Air']
+    ['Neris','Tank','Air'],['Elysia','Mage','Cahaya']
   ])
   const manifest=(await app.inject('/rpg/hd/animations.json')).json()
   const compact=(await app.inject('/rpg/hd/Compact/index.json')).json()
-  assert.equal(Object.keys(manifest.heroes).length,9)
+  assert.equal(Object.keys(manifest.heroes).length,23)
   for(const hero of heroes.filter(h=>h.pack)){
     if(hero.pack){
       const sheet=await app.inject('/rpg/hd/Compact/'+hero.name+'.webp')
@@ -216,6 +216,9 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
       const png=response.rawPayload
       assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[w,h])
     }
+    const thumbnail=await app.inject('/rpg/hd/Detail/'+hero.name+'/portrait-384.webp')
+    assert.equal(thumbnail.statusCode,200,hero.name)
+    assert.equal((await sharp(thumbnail.rawPayload).metadata()).width,384)
     await checkImage(detail.hero,768,768)
     await checkImage(detail.portrait,1024,1024)
     assert.equal(Object.keys(battle).length,9)
@@ -274,17 +277,17 @@ test('Kael atlas fits all poses with transparent padding and matching loops',asy
   }
 })
 
-test('Hero gallery matches the party and uses 36 distinct portrait slots',async()=>{
+test('Hero gallery matches the party and uses 23 official heroes',async()=>{
   const {heroes,tiers}=await import('../src/web/rpg/heroes.js')
   const {names}=await import('../src/web/rpg/game.js')
   assert.deepEqual(names,['Bram','Zuri','Ivo','Veya','Amara'])
   assert.deepEqual(heroes.slice(0,5).map(h=>h.name),names)
   assert.deepEqual(heroes.slice(0,3).map(h=>h.tier),['R','R','R'])
-  assert.equal(heroes.length,36)
-  assert.equal(new Set(heroes.map(h=>h.name)).size,36)
-  assert.equal(new Set(heroes.map(h=>h.sheet+h.tile)).size,36)
-  assert.deepEqual(Object.keys(tiers).map(t=>heroes.filter(h=>h.tier===t).length),[8,8,7,6,5,2])
-  assert.deepEqual(['Fighter','Tank','Archer','Mage','Healer','Assassin'].map(r=>heroes.filter(h=>h.role===r).length),[7,7,5,7,5,5])
+  assert.equal(heroes.length,49)
+  assert.equal(new Set(heroes.map(h=>h.name)).size,49)
+  assert.equal(new Set(heroes.slice(0,36).map(h=>h.sheet+h.tile)).size,36)
+  assert.deepEqual(Object.keys(tiers).map(t=>official.filter(h=>h.tier===t).length),[0,5,6,6,6,0])
+  assert.deepEqual(['Fighter','Tank','Archer','Mage','Healer','Assassin'].map(r=>heroes.filter(h=>h.role===r).length),[9,10,7,10,6,7])
   assert.ok(heroes.every(h=>h.lore&&h.title&&h.element))
 })
 
@@ -325,13 +328,14 @@ test('All official heroes have a basic and an automatic ultimate',()=>{
     for(const m of s.mobs)m.hp=m.max=10000
     const go=()=>{s.cursor=0;return resolve(s,stats(s),()=>.9)}
     const basic=go()
+    assert.ok(basic.hits.length&&basic.hits.every(x=>Number.isFinite(x.amount)),h.name)
     assert.equal(basic.ult,false)
     assert.equal(s.party[0].energy,20)
     s.party[0].energy=100
     const ult=go()
     assert.equal(ult.ult,true)
     assert.equal(s.party[0].energy,0)
-    assert.ok(ult.hits.every(h=>Number.isFinite(h.amount)))
+    assert.ok(ult.hits.length&&ult.hits.every(h=>Number.isFinite(h.amount)))
     if(h.name==='Sylva')assert.equal(ult.hits.length,8)
     if(h.name==='Lumi')assert.equal(basic.hits.length,2)
     if(h.name==='Bram')assert.ok(s.party.every(a=>a.shield>0))
@@ -530,4 +534,22 @@ test('Limited ten pull validates its own currency and pass awards a ticket once'
   assert.equal(e.pulls.length,10)
   assert.ok(e.pulls.every(p=>p.name===banner.name))
   assert.deepEqual([s.limitedScrolls,s.gems,s.scrolls],[0,0,13])
+})
+
+test('New roster has SR pulls in both banners and Elysia only in Astral Reverie',async()=>{
+  const {bannerAt,regular}=await import('../src/web/rpg/game.js')
+  const {skills}=await import('../src/web/rpg/skills.js')
+  assert.equal(regular.length,19)
+  for(const h of official)assert.equal(skills[h.name].length,3,h.name)
+  const now=Date.parse('2027-01-25T00:00:00+07:00')
+  const b=bannerAt(now)
+  assert.equal(b.name,'Elysia')
+  assert.ok(!regular.some(h=>h.name==='Elysia'))
+  const s=fresh()
+  Object.assign(s,{level:2,scrolls:1,limitedScrolls:2})
+  for(const id of [1,{count:1,banner:b.id}]){
+    const name=step(s,'summon',id,()=>.3,now).pulls[0].name
+    assert.equal(official.find(h=>h.name===name).tier,'SR')
+  }
+  assert.equal(step(s,'summon',{count:1,banner:b.id},()=>0,now).pulls[0].name,'Elysia')
 })

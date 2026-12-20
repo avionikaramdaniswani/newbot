@@ -1,4 +1,4 @@
-import {heroes} from './heroes.js?v=team1'
+import {heroes} from './heroes.js?v=party23'
 
 let current
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -73,7 +73,7 @@ async function showChibi(host,hero){
     return {sequence,frames:spec.count,fps:spec.fps}
   }
   try{
-    manifest??=fetch('/rpg/hd/animations.json?v=team1').then(r=>{
+    manifest??=fetch('/rpg/hd/animations.json?v=party23').then(r=>{
       if(!r.ok)throw Error('Manifest')
       return r.json()
     }).catch(err=>{manifest=null;throw err})

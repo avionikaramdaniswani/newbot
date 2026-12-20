@@ -84,9 +84,9 @@ export async function attack(scene,units,e,speed){
   const actor=units[e.from],victim=units[e.to]
   const {node,sprite}=actor
   const target=victim.sprite
-  const ranged=e.heal||['Ivo','Sylva','Raigor','Veya','Amara'].includes(actor.pack)
+  const ranged=e.heal||['Ivo','Sylva','Raigor','Veya','Amara','Kira','Darius','Elowen','Mina','Elysia','Pip','Faye'].includes(actor.pack)
   const enemy=e.from>=5,dir=enemy?-1:1
-  const color=({Bram:0xedbc77,Zuri:0xff8750,Ivo:0x8beaff,Veya:0xd1a0ff,Lumi:0xffe282,Neris:0x65beff,Sylva:0x89eabd,Raigor:0xcb99ff,Amara:0xffec97})[actor.pack]??0xff5367
+  const color=({Bram:0xedbc77,Zuri:0xff8750,Ivo:0x8beaff,Veya:0xd1a0ff,Lumi:0xffe282,Neris:0x65beff,Sylva:0x89eabd,Raigor:0xcb99ff,Amara:0xffec97,Atlas:0xedbc77,Darius:0xedbc77,Kira:0xff8750,Garet:0xff8750,Rin:0xcf99ff,Selene:0xcf99ff,Pip:0x65beff,Mina:0xffec97,Elysia:0xffec97,Faye:0x89eabd,Renzo:0x89eabd,Kaizen:0xcb99ff,Oryn:0x8beaff,Elowen:0x8beaff})[actor.pack]??0xff5367
   const totals=new Map()
   for(const h of e.hits||[e]){
     const prior=totals.get(h.to)
@@ -118,7 +118,7 @@ export async function attack(scene,units,e,speed){
   if(loading.some(Boolean))await Promise.race([Promise.all(loading),new Promise(resolve=>setTimeout(resolve,160))])
   const leap=motion===1
   const sweep=motion===2
-  const fighter=['Zuri','Lumi'].includes(actor.pack)
+  const fighter=['Zuri','Lumi','Kaizen','Renzo','Selene','Rin'].includes(actor.pack)
   const duration=(e.ult?1200:fighter?[860,990,930][motion]:e.heal?760:[580,790,690][motion])/speed
   const impact=e.ult?.54:[.43,.56,.49][motion]
   const x=node.x,y=node.y,tx=victim.node.x,ty=victim.node.y
@@ -164,7 +164,7 @@ export async function attack(scene,units,e,speed){
       line(a,b,...pos(u+.03),e.ult?10:5,color,(13-i)/15)
       fx.fillStyle(white,(13-i)/13).fillRect(a,b+6*Math.sin(i+p*12),2,2)
     }
-    if(['Ivo','Sylva'].includes(actor.pack)){
+    if(['Ivo','Sylva','Kira','Darius'].includes(actor.pack)){
       const angle=Math.atan2(mid-ay-4*arc*(1-2*p),tx-ax)
       const c=Math.cos(angle),s=Math.sin(angle)
       line(px,py,px-c*29,py-s*29,3,white)
