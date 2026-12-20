@@ -1,9 +1,10 @@
-import {names,official,roster,bonus,base,team,resolve} from './skills.js?v=party38'
+import {names,official,roster,bonus,base,team,resolve} from './skills.js?v=balance40'
 export {names}
 export const slots=['Senjata','Zirah','Cincin','Kalung','Helm','Sepatu']
 export const rarity=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Ancient','Divine','Celestial','Eternal']
 export const thresholds=[1,20,50,100,250,500,1000,2500,5000,10000]
-export const tiers={R:[1,100,3],SR:[1.12,150,4],SSR:[1.25,200,5],UR:[1.45,300,6],EX:[1.7,400,7]}
+export const tiers={R:[1,100,3],SR:[1.2,150,4],SSR:[1.45,200,5],UR:[1.75,300,6],EX:[2,400,7]}
+const trainingCost={R:1,SR:1.12,SSR:1.25,UR:1.45,EX:1.7}
 export const limits=n=>tiers[roster[n].tier]
 export const copies=[0,1,2,3,5,8,12]
 export const price=i=>Math.ceil(i.power*(1+i.rank*.25)+10)
@@ -67,9 +68,12 @@ function bossLoot(s,info,event,random){
 export function floorInfo(n){
   const [kind,k]=[[1000,5],[500,4],[100,3],[50,2],[10,1],[1,0]].find(([every])=>n%every===0)
   const normalGold=50+4*n+.7*n**1.42
+  // Ease into the stronger late-game roster without changing early rewards.
+  const progress=Math.max(0,n-25)
+  const pressure=progress/(progress+250)
   const growth=2+.175*n+.00085*n*n
   return {kindIndex:k,gems:[0,1,3,5,10,15][k],firstGems:[0,2,10,25,75,150][k],title:['Normal','Elite','Mini Boss','Floor Guardian','Legendary Guardian','Sovereign Boss'][k],
-    boss:kind>1,hp:Math.ceil(58*growth*(k?3.6+.32*k:1)),atk:Math.ceil((8+.69*n+.0024*n*n)*(k?2+.08*k:1)),
+    boss:kind>1,hp:Math.ceil(58*growth*(1+.18*pressure)*(k?3.6+.32*k:1)),atk:Math.ceil((8+.69*n+.0024*n*n)*(1+.12*pressure)*(k?2+.08*k:1)),
     def:Math.floor(n/13+n*n/11000),crit:Math.min(.22,.0004*n),resist:Math.min(.85,(k?.45:0)+.00025*n),
     gold:Math.round(Math.round(normalGold*(1+k*.35))*(k?1.2:1)),
     firstGold:n%25===0?2*Math.round(normalGold):0,
@@ -83,23 +87,25 @@ export function stats(s,name){
   const b=bonus(s),active=team(s)
   const result={}
   for(const n of name?[name]:active){
-    const h=s.heroes[n]||hero(),[hp,atk]=base[roster[n].role]
+    const h=s.heroes[n]||hero(),[hp,atk,def,crit,critDamage,basic,passive,ultimate]=base[n]
     const l=h.level-1,f=limits(n)[0]*(1+.15*(h.stars-1))*(1+.16*l+.005*l*l)
     const [weapon,armor,ring,neck,helm,boots]=h.gear.map(id=>s.bag.find(i=>i.id===id)?.power||0)
     const boost=active.includes(n)?b:{power:0,defense:0}
-    const max=Math.round((100*hp*f+4*neck+7*helm+3*boots)*(1+boost.power/100))
-    const attack=Math.round((13*atk*f+weapon+.65*ring)*(1+boost.power/100))
-    const defense=Math.round((2*hp*f+armor+.45*boots)*(1+boost.defense/100))
-    const critical=Math.min(.75,.12+Math.min(.22,ring*.002)+(n==='Lumi'?.2+.01*(h.skills[1]-1):0))
-    const multiplier=1.6+Math.min(1,neck*.005)
-    const cp=Math.round((attack*5+max*.5+defense*4+attack*critical*(multiplier-1)*5)*(1+.03*(h.skills.reduce((x,y)=>x+y)-3)))
+    const max=Math.round((hp*f+4*neck+7*helm+3*boots)*(1+boost.power/100))
+    const attack=Math.round((atk*f+weapon+.65*ring)*(1+boost.power/100))
+    const defense=Math.round((def*f+armor+.45*boots)*(1+boost.defense/100))
+    const critical=Math.min(.75,crit/100+Math.min(.22,ring*.002)+(n==='Lumi'?.01*(h.skills[1]-1):0))
+    const multiplier=critDamage/100+Math.min(1,neck*.005)
+    const [basicLv,passiveLv,ultLv]=h.skills
+    const skillPower=(basic*basicLv+passive*passiveLv+ultimate*ultLv)/350
+    const cp=Math.round((attack*5+max*.5+defense*4+attack*critical*(multiplier-1)*5)*(1+skillPower))
     result[n]={max,attack,defense,critical,multiplier,cp}
   }
   return name?result[name]:result
 }
 export const teamCP=s=>Object.values(stats(s)).reduce((sum,h)=>sum+h.cp,0)
 export function levelQuote(s,n,count){
-  const l=s.heroes[n].level,[rate,cap]=limits(n)
+  const l=s.heroes[n].level,[,cap]=limits(n),rate=trainingCost[roster[n].tier]
   const quote=level=>{
     const base=Math.ceil(rate*(15+20*level**1.9))
     return {exp:Math.ceil(base*115/100),gold:Math.ceil(base*32/10)}

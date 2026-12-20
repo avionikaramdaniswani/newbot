@@ -1,9 +1,50 @@
-import {heroes} from './heroes.js?v=party38'
+import {heroes} from './heroes.js?v=balance40'
 
 export const official=heroes.filter(h=>h.pack)
 export const roster=Object.fromEntries(official.map(h=>[h.name,h]))
 export const names=official.slice(0,5).map(h=>h.name)
-export const base={Assassin:[.8,1.3],Tank:[1.45,.8],Fighter:[1,1.25],Archer:[.85,1.1],Mage:[.8,1.3],Healer:[.9,.9]}
+// Before tier scaling: HP, ATK, DEF, crit %, crit damage %, CP weights
+// (basic, passive, ultimate). Weights estimate utility, not actual DPS.
+export const base={
+  Bram:    [145,10.4,3.2, 8,150,  8,14,14],
+  Zuri:    [100,16.2,2,  12,160, 10,10,10],
+  Ivo:     [85,14.3,1.7, 12,160,  9,12,12],
+  Niko:    [76,17,1.5,   16,165, 10, 9,10],
+  Tessa:   [108,15.8,2.2,10,155, 10,11,10],
+  Lio:     [82,14.8,1.6, 15,165, 10, 9,10],
+  Pip:     [81,16.5,1.6, 11,160, 10, 9,10],
+  Mina:    [93,12,1.9,    9,150, 14,10,14],
+  Rin:     [78,17.4,1.5, 17,170, 11,10,11],
+  Garet:   [142,11.2,2.9,10,155,  9,13,13],
+  Faye:    [88,12.6,1.8, 10,150, 14,10,15],
+  Renzo:   [99,16.8,2,   14,165, 11,10,11],
+  Kira:    [86,15,1.7,   14,165, 10,10,11],
+  Oryn:    [152,10,3.2,   8,150,  8,14,15],
+  Akari:   [83,16.6,1.6, 15,165, 10,11,12],
+  Baldur:  [148,10.6,3.1, 9,155, 10,13,15],
+  Noelle:  [95,12.1,2,    8,150, 13,13,15],
+  Zephyr:  [82,16.4,1.6, 12,165, 10,10,11],
+  Veya:    [80,17.6,1.6, 15,170, 10,12,14],
+  Kaizen:  [96,17.2,1.9, 19,175, 11,10,12],
+  Elowen:  [86,16.9,1.8, 12,165, 10,13,12],
+  Darius:  [87,15.8,1.8, 16,175, 11,11,12],
+  Selene:  [85,17.1,1.7, 18,170, 11,12,11],
+  Atlas:   [155,11,3.3,   9,155, 10,14,14],
+  Ragnar:  [110,16.3,2.2,13,165, 11,12,12],
+  Marina:  [82,14.8,1.6, 17,170, 11,11,12],
+  Yoru:    [76,17.3,1.5, 20,175, 11,11,12],
+  Celia:   [96,12.8,2,   10,155, 14,11,16],
+  Ignis:   [77,17.2,1.5, 13,170, 11,11,12],
+  Lumi:    [94.3,18.3,2.3,25,175,12,10,13],
+  Valen:   [111.4,16.6,3.4,12,160,11,12,12],
+  Neris:   [158,11.4,3.5,10,160, 11,14,15],
+  Sylva:   [84,15.5,1.7, 17,175, 11,12,12],
+  Raigor:  [79,17.8,1.6, 15,175, 11,12,14],
+  Amara:   [98,13.6,2.1, 10,155, 14,13,18],
+  Elysia:  [85,17.2,1.8, 14,170, 11,12,14],
+  Tsukiyo: [81,18,1.6,   21,180, 12,11,13],
+  Aureon:  [89,15.9,1.8, 15,170, 11,11,13]
+}
 export const skills={
   Niko:[['Kunai','100% ATK ke belakang.'],['Ambush','+15% damage saat HP target di atas 70%.'],['Wind Cut','320% ATK ke belakang.']],
   Tessa:[['Chop','110% ATK ke depan.'],['Rock Skin','Perisai diri 20% ATK setiap aksi.'],['Fault Line','240% ATK ke semua musuh.']],
@@ -11,24 +52,24 @@ export const skills={
   Akari:[['Fan Dance','115% ATK ke belakang.'],['Foxfire','Bakar target selama 2 giliran, 25% ATK tiap giliran.'],['Fire Festival','280% ATK dan bakar semua musuh.']],
   Baldur:[['Skull Bash','95% ATK dan pancing musuh depan 1 giliran.'],['Oath','Perisai diri 6% HP maks. tiap aksi.'],['Dark Keep','Perisai tim 18% HP maks. Baldur.']],
   Noelle:[['Snowdrop','Pulihkan 105% ATK ke rekan paling terluka atau serang jika sehat.'],['Fleece','Perisai 35% ATK saat menyembuhkan.'],['Whiteout','Pulihkan tim 180% ATK.']],
-  Zephyr:[['Gust','110% ATK ke depan.'],['Draft','Tambahan 50% ATK ke belakang.'],['Cyclone','300% ATK ke semua musuh.']],
+  Zephyr:[['Gust','110% ATK ke depan.'],['Draft','Tambahan 30% ATK ke belakang.'],['Cyclone','300% ATK ke semua musuh.']],
   Ragnar:[['Ice Cleave','135% ATK ke depan.'],['Rime','Peluang 25% membekukan setiap target.'],['Avalanche','380% ATK ke depan, 200% ke lainnya.']],
-  Marina:[['Broadside','120% ATK ke depan.'],['High Tide','+25% damage selama HP di atas 60%.'],['Salvo','5 tembakan acak, masing-masing 105% ATK.']],
+  Marina:[['Broadside','120% ATK ke depan.'],['High Tide','+25% damage selama HP di atas 60%.'],['Salvo','5 tembakan acak, masing-masing 95% ATK.']],
   Yoru:[['Twin Fang','2 tebasan 65% ATK ke HP terendah.'],['Thunder','+25% damage kritis.'],['Oni Rush','5 tebasan 110% ATK ke HP terendah.']],
   Celia:[['Chord','Pulihkan 115% ATK ke rekan paling terluka atau serang jika sehat.'],['Echo','Pulihkan diri 40% ATK tiap aksi.'],['Earth Song','Pulihkan tim 220% ATK.']],
   Ignis:[['Flare','125% ATK ke depan.'],['Cinder','Bakar target 2 giliran, 35% ATK tiap giliran.'],['Eruption','340% ATK dan bakar semua musuh.']],
   Valen:[['Kingsbane','145% ATK ke depan.'],['Blood Pact','Pulihkan 15% damage yang diberikan.'],['Fallen King','470% ATK ke depan, 230% ke lainnya.']],
   Tsukiyo:[['Moon Cut','2 tebasan 70% ATK ke belakang.'],['Cold Edge','+30% damage saat HP target di bawah 50%.'],['Frozen Moonlight','450% ATK ke belakang, 200% ke lainnya. Peluang Freeze 45%.']],
-  Aureon:[['Sunshot','130% ATK ke depan.'],['Halo','Tambahan 60% ATK ke musuh dengan HP tertinggi.'],['Crown of Heaven','380% ATK ke semua musuh.']],
+  Aureon:[['Sunshot','130% ATK ke depan.'],['Halo','Tambahan 55% ATK ke musuh dengan HP tertinggi.'],['Crown of Heaven','380% ATK ke semua musuh.']],
   Rin:[['Twin Daggers','Dua tusukan 55% ATK ke musuh terlemah.'],['Ambush','Bonus 20% damage ke target di bawah 50% HP.'],['Nightfall','Empat tusukan 85% ATK.']],
   Garet:[['Hammer Blow','95% ATK ke musuh depan.'],['Molten Plate','Perisai diri 4% HP setiap giliran.'],['Lava Quake','180% ATK ke semua musuh dan tarik perhatian selama 2 giliran.']],
   Faye:[['Petal','Pulihkan 90% ATK ke kawan terluka atau serang.'],['Breeze','Perisai diri 25% ATK setiap giliran.'],['Spring Garden','Pulihkan semua rekan sebesar 170% ATK.']],
   Kaizen:[['Quick Draw','125% ATK ke musuh depan.'],['Spark','Bonus 15% damage saat kritis.'],['Thunder Cut','400% ATK ke depan, 150% ke sisanya.']],
-  Elowen:[['Ice Shard','110% ATK ke depan.'],['Chill','Setiap serangan punya 20% peluang membekukan.'],['Whiteout','300% ATK ke seluruh musuh.']],
+  Elowen:[['Ice Shard','120% ATK ke depan.'],['Chill','Setiap serangan punya 20% peluang membekukan.'],['Whiteout','300% ATK ke seluruh musuh.']],
   Darius:[['Piercing Bolt','120% ATK ke depan.'],['Hawkeye','Abaikan 30% DEF.'],['Siege Shot','Dua tembakan 230% ATK.']],
   Pip:[['Splash','100% ATK ke depan.'],['Ripple','Pantulan 25% ATK ke musuh kedua.'],['High Tide','170% ATK ke semua musuh.']],
   Mina:[['Chime','Pulihkan 80% ATK ke kawan terluka atau serang.'],['Dawn','Pulihkan diri 3% HP per giliran.'],['Morning Bell','Pulihkan dua kawan terlemah sebesar 160% ATK.']],
-  Renzo:[['Twin Gale','Dua tebasan 55% ATK.'],['Tailwind','Bonus 10% damage saat HP di atas separuh.'],['Cyclone','200% ATK ke semua musuh.']],
+  Renzo:[['Twin Gale','Dua tebasan 60% ATK.'],['Tailwind','Bonus 10% damage saat HP di atas separuh.'],['Cyclone','230% ATK ke semua musuh.']],
   Kira:[['Fire Arrow','105% ATK ke depan.'],['Ember','30% peluang membakar selama 2 giliran.'],['Fire Rain','190% ATK ke semua musuh.']],
   Oryn:[['Frost Bash','90% ATK ke depan.'],['Permafrost','Perisai diri 5% HP tiap giliran.'],['Glacier Wall','Perisai tim 16% HP Oryn.']],
   Selene:[['Crescent','130% ATK ke target terlemah.'],['Moon Drain','Pulihkan 12% damage sebagai HP.'],['Blood Moon','420% ATK ke target terlemah.']],
@@ -39,9 +80,9 @@ export const skills={
   Zuri:[['Flame Slash','110% ATK. Peluang 35% membakar target selama 2 giliran, 25% ATK per giliran.'],['Burning Spirit','Damage serangan naik 25% pada target terbakar.'],['Crimson Inferno','280% ATK pada musuh terdepan dan 140% pada lawan lainnya.']],
   Ivo:[['Ice Arrow','100% ATK dan 1 lapis Frost.'],['Frost Arrow','3 lapis Frost membekukan lawan selama 1 giliran.'],['Frozen Barrage','220% ATK ke semua lawan. Peluang Freeze 60% per target.']],
   Veya:[['Shadow Strike','120% ATK ke musuh dengan HP terendah.'],['Soul Harvest','Setiap eliminasi memberi 15 MP dan 5% ATK hingga 5 lapis dalam satu pertempuran.'],['Eternal Eclipse','380% ATK ke semua lawan. Eksekusi jika HP tersisa di bawah 20%, kecuali bos.']],
-  Lumi:[['Radiant Blade','Dua tebasan, masing-masing 60% ATK.'],['Solar Blessing','Peluang kritis +20%. Setiap kritis memberi 10 MP.'],['Dawn of Eternity','500% ATK pada target utama dan 200% ke lainnya. Jika target utama gugur, lanjutkan satu serangan dasar.']],
+  Lumi:[['Radiant Blade','Dua tebasan, masing-masing 60% ATK.'],['Solar Blessing','Peluang kritis dasar 25%. Setiap kritis memberi 10 MP.'],['Dawn of Eternity','500% ATK pada target utama dan 200% ke lainnya. Jika target utama gugur, lanjutkan satu serangan dasar.']],
   Neris:[['Shell Strike','90% ATK dan perisai diri 5% HP maks.'],['Ocean Heart','Pulihkan 5% HP maks. saat giliran dimulai.'],['Leviathan Wave','250% ATK ke semua musuh, turunkan ATK mereka 30% selama 2 giliran dan pulihkan 20% HP maks. sendiri.']],
-  Sylva:[['Wind Piercer','110% ATK, abaikan 20% DEF target.'],['Eagle Eye','Serangan beruntun ke target sama mendapat +8% damage per lapis, maks. 5.'],['Thousand Feathers','8 panah acak, masing-masing 85% ATK.']],
+  Sylva:[['Wind Piercer','110% ATK, abaikan 20% DEF target.'],['Eagle Eye','Serangan beruntun ke target sama mendapat +8% damage per lapis, maks. 5.'],['Thousand Feathers','8 panah acak, masing-masing 75% ATK.']],
   Raigor:[['Chain Lightning','100% ATK dan pantulan 60% ke musuh kedua.'],['Static Charge','Setiap 3 serangan, semua lawan menerima petir 80% ATK.'],['Wrath of Thunder','420% ATK ke seluruh musuh. Peluang Stun 40% per target.']],
   Amara:[['Lotus Bloom','Pulihkan 100% ATK ke rekan dengan persentase HP terendah. Serang jika semua sehat.'],['Sacred Lotus','Target penyembuhan memulihkan 5% HP maks. selama 2 giliran.'],['Miracle of Life','Pulihkan tim sebesar 250% ATK. Bangkitkan satu rekan dengan 35% HP maks.']]
 }
@@ -200,7 +241,7 @@ export function resolve(s,p,random){
       const sun=name==='Aureon'
       if(ult)enemies.forEach(t=>strike(t,sun?3.8:3))
       else strike(front,sun?1.3:1.1)
-      strike(sun?living().sort((x,y)=>y.hp-x.hp)[0]:back,(sun?.6:.5)*passive)
+      strike(sun?living().sort((x,y)=>y.hp-x.hp)[0]:back,(sun?.55:.3)*passive)
       break
     }
     case 'Ragnar':
@@ -216,7 +257,7 @@ export function resolve(s,p,random){
       if(ult)for(let i=0;i<5;i++){
         const targets=living()
         if(!targets.length)break
-        strike(targets[Math.floor(random()*targets.length)],1.05)
+        strike(targets[Math.floor(random()*targets.length)],.95)
       }
       else strike(front,1.2)
       break
@@ -264,15 +305,15 @@ export function resolve(s,p,random){
     case 'Elowen':
     case 'Kira':
       for(const t of ult?enemies:[front]){
-        if(name==='Elowen'){strike(t,ult?3:1.1);freeze(t,.2*passive)}
+        if(name==='Elowen'){strike(t,ult?3:1.2);freeze(t,.2*passive)}
         else {strike(t,ult?1.9:1.05);if(random()<.3*passive){t.burn=2;t.fire=Math.round(atk*.2)}}
       }
       break
     case 'Darius':
     case 'Renzo':
-      if(ult&&name==='Renzo')enemies.forEach(t=>strike(t,2))
+      if(ult&&name==='Renzo')enemies.forEach(t=>strike(t,2.3))
       else if(!ult&&name==='Darius')strike(front,1.2)
-      else for(let i=0;i<2;i++)strike(living()[0],ult?2.3:.55)
+      else for(let i=0;i<2;i++)strike(living()[0],ult?2.3:.6)
       break
     case 'Pip':
       if(ult)enemies.forEach(t=>strike(t,1.7))
@@ -319,7 +360,7 @@ export function resolve(s,p,random){
     case 'Sylva':
       if(ult)for(let i=0;i<8&&living().length;i++){
         const targets=living()
-        strike(targets[Math.floor(random()*targets.length)],.85)
+        strike(targets[Math.floor(random()*targets.length)],.75)
       }
       else strike(front,1.1)
       break

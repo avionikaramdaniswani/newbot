@@ -1,10 +1,10 @@
-import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=party38'
-import {gateFor,town,building,refreshHaven} from './haven.js?v=party38'
+import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=balance40'
+import {gateFor,town,building,refreshHaven} from './haven.js?v=balance40'
 import {showFigure,animateFigure} from './figures.js?v=party38'
-import {heroes,tiers,galleryIds} from './heroes.js?v=char39'
+import {heroes,tiers,galleryIds} from './heroes.js?v=balance40'
 import {attack,idle,prepareClip} from './combat.js?v=party38'
-import {official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=party38'
-import {accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=party38'
+import {official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=balance40'
+import {accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=balance40'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')

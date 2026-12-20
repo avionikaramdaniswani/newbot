@@ -1,5 +1,5 @@
-import {bannerAt,regular,summonPrice} from './game.js?v=party38'
-import {heroes,tiers} from './heroes.js?v=party38'
+import {bannerAt,regular,summonPrice} from './game.js?v=balance40'
+import {heroes,tiers} from './heroes.js?v=balance40'
 import {showFigure} from './figures.js?v=party38'
 
 const $=id=>document.getElementById(id)

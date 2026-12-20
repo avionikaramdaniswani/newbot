@@ -319,7 +319,7 @@ test('Formation swaps wait for the next wave, reject duplicates, and keep MP by 
   assert.equal(s.party[1].energy,100)
   assert.equal(s.party[0].energy,0)
   assert.equal(bonus(s).name,'Affinity')
-  assert.equal(s.party[0].max,152)
+  assert.equal(s.party[0].max,173) // Lumi, 165 base HP with 5% Affinity
 })
 test('All official heroes have a basic and an automatic ultimate',()=>{
   for(const h of official){
@@ -568,4 +568,57 @@ test('Karakter separates owned heroes and sorts the complete index independently
   assert.deepEqual([...new Set(index.map(h=>h.tier))],['R','SR','SSR','UR'])
   assert.deepEqual([...new Set(list({index:true,descending:true}).map(h=>h.tier))],['UR','SSR','SR','R'])
   assert.deepEqual(list({index:true,tier:'R',role:'Assassin'}).map(h=>h.name),index.filter(h=>h.tier==='R'&&h.role==='Assassin').map(h=>h.name))
+})
+
+test('Individual stats, tier progression and training prices remain independent',()=>{
+  const s=fresh()
+  s.bag=[]
+  s.activeCount=0
+  const prices={R:1,SR:1.12,SSR:1.25,UR:1.45}
+  const profiles=new Set()
+  let previous=0
+  for(const tier of Object.keys(prices)){
+    const group=official.filter(h=>h.tier===tier)
+    let total=0
+    for(const {name} of group){
+      const h=s.heroes[name]={...s.heroes.Bram,skills:[1,1,1],level:50}
+      const p=stats(s,name)
+      profiles.add([p.max,p.attack,p.defense,p.critical,p.multiplier].join('/'))
+      total+=p.cp
+      const cost=Math.ceil(prices[tier]*(15+20*50**1.9))
+      const quote=levelQuote(s,name,1)
+      assert.equal(quote.needGold,Math.ceil(cost*32/10))
+      assert.equal(quote.need,Math.ceil(cost*115/100))
+      for(const key of ['level','stars']){
+        h[key]++
+        assert.ok(stats(s,name).cp>p.cp)
+        h[key]--
+      }
+      for(let i=0;i<3;i++){
+        h.skills[i]++
+        assert.ok(stats(s,name).cp>p.cp)
+        h.skills[i]--
+      }
+    }
+    assert.ok(total/group.length>previous)
+    previous=total/group.length
+  }
+  assert.equal(profiles.size,official.length)
+  s.heroes.Lumi.level=s.heroes.Valen.level=1
+  const lumi=stats(s,'Lumi'),valen=stats(s,'Valen')
+  assert.deepEqual([lumi.max,lumi.attack,lumi.defense,lumi.critical,lumi.multiplier],[165,32,4,.25,1.75])
+  assert.deepEqual([valen.max,valen.attack,valen.defense,valen.critical,valen.multiplier],[195,29,6,.12,1.6])
+  assert.ok(stats(s,'Kaizen').cp>lumi.cp)
+})
+test('Tower pressure increases gradually after the introductory floors',()=>{
+  for(const n of [1,10,25,100,500,1000,10000]){
+    const f=floorInfo(n)
+    const hp=58*(2+.175*n+.00085*n*n)*(f.boss?3.6+.32*f.kindIndex:1)
+    const atk=(8+.69*n+.0024*n*n)*(f.boss?2+.08*f.kindIndex:1)
+    if(n<=25)assert.deepEqual([f.hp,f.atk],[Math.ceil(hp),Math.ceil(atk)])
+    else {
+      assert.ok(f.hp>hp&&f.hp<=Math.ceil(1.18*hp))
+      assert.ok(f.atk>atk&&f.atk<=Math.ceil(1.12*atk))
+    }
+  }
 })
