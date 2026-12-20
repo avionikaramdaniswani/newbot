@@ -557,3 +557,15 @@ test('New roster has SR pulls in both banners and Elysia only in Astral Reverie'
   }
   assert.equal(step(s,'summon',{count:1,banner:b.id},()=>0,now).pulls[0].name,'Elysia')
 })
+
+test('Karakter separates owned heroes and sorts the complete index independently',async()=>{
+  const {heroes,galleryIds}=await import('../src/web/rpg/heroes.js')
+  const owned={Niko:{level:10},Valen:{level:1},Tessa:{level:20}}
+  const list=opts=>galleryIds(owned,opts).map(i=>heroes[i])
+  assert.deepEqual(list().map(h=>h.name),['Valen','Tessa','Niko'])
+  const index=list({index:true})
+  assert.equal(index.length,38)
+  assert.deepEqual([...new Set(index.map(h=>h.tier))],['R','SR','SSR','UR'])
+  assert.deepEqual([...new Set(list({index:true,descending:true}).map(h=>h.tier))],['UR','SSR','SR','R'])
+  assert.deepEqual(list({index:true,tier:'R',role:'Assassin'}).map(h=>h.name),index.filter(h=>h.tier==='R'&&h.role==='Assassin').map(h=>h.name))
+})

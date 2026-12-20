@@ -88,3 +88,15 @@ for(const [slot,name] of [[1,'Zuri'],[2,'Ivo'],[4,'Amara']]){
   heroes[slot]=heroes[index]
   heroes[index]=previous
 }
+
+export function galleryIds(owned,{index=false,tier='',role='',descending=false}={}){
+  const rank=['R','SR','SSR','UR']
+  return heroes.map((_,i)=>i).filter(i=>{
+    const h=heroes[i]
+    return h.pack&&(index?(!tier||tier===h.tier)&&(!role||role===h.role):!!owned[h.name])
+  }).sort((a,b)=>{
+    const x=heroes[a],y=heroes[b]
+    const delta=rank.indexOf(x.tier)-rank.indexOf(y.tier)
+    return (index&&!descending?delta:-delta)||(!index&&owned[y.name].level-owned[x.name].level)||x.name.localeCompare(y.name)
+  })
+}
