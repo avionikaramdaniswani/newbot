@@ -56,7 +56,7 @@ export async function registerRpg(app,db){
       .type(asset.endsWith('.png')?'image/png':asset.endsWith('.webp')?'image/webp':'application/json')
       .header('Cache-Control','public, max-age=86400').send(await readFile(path)))
   }
-  app.post('/rpg/action',{bodyLimit:512},async (req,reply)=>{
+  app.post('/rpg/action',{bodyLimit:24576},async (req,reply)=>{
     reply.header('Cache-Control','no-store')
     const token=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
     const session=token && await sessions.findOne({_id:hash(token),expires:{$gt:new Date()}})
@@ -96,8 +96,8 @@ export async function registerRpg(app,db){
     }
     const {state}=game
     const enter=action==='enter'||action==='register'
-    if(!state.previousAccess||!state.boostItems||enter){
-      const legacy=!state.previousAccess||!state.boostItems
+    if(!state.capacity||!state.previousAccess||!state.boostItems||enter){
+      const legacy=!state.capacity||!state.previousAccess||!state.boostItems
       const previous=state.version
       migrate(state)
       if(legacy)state.version++

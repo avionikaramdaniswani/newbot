@@ -126,7 +126,8 @@ test('Hero progression, item exclusivity and forge pity are server enforced',()=
   assert.equal(s.heroes.Bram.skills[2],2)
   assert.equal(step(s,'ascend',{name:'Bram'}),false)
   s.heroes.Bram.dupes=1
-  assert.ok(step(s,'ascend',{name:'Bram'}))
+  migrate(s)
+  assert.ok(step(s,'ascend',{name:'Bram',materials:['Bram#1']}))
   assert.equal(step(s,'equip',{name:'Bram',item:1}),false)
   assert.equal(step(s,'sell',1),false)
   assert.ok(step(s,'unequip',{name:'Zuri',item:1}))
@@ -143,8 +144,8 @@ test('Summon consumes scrolls, awards duplicates and guarantees a UR by pull 50'
   for(let i=0;i<5;i++)step(s,'summon',10,()=>.99)
   assert.equal(s.pity,0)
   assert.equal(s.scrolls,0)
-  assert.equal(Object.keys(s.heroes).length,5)
-  assert.equal(s.heroes.Lio.dupes,48)
+  assert.equal(Object.keys(s.heroes).length,53)
+  assert.equal(Object.keys(s.heroes).filter(k=>k.startsWith('Lio#')).length,48)
 })
 test('Private RPG session enters Infinite and resumes a turn without resetting',async t=>{
   const {default:Fastify}=await import('fastify')
@@ -478,7 +479,7 @@ test('Feature locks are enforced before spending and old players retain access',
   migrate(s);migrate(s)
   assert.equal(accountTarget(s),150)
   assert.equal(s.xp,75)
-  assert.ok(step(s,'ascend',{name:'Bram'}))
+  assert.ok(step(s,'ascend',{name:'Bram',materials:['Bram#1']}))
 })
 
 test('EXP scrolls boost both rewards on replayed bosses and carry fractional XP through level-up',()=>{
@@ -621,4 +622,99 @@ test('Tower pressure increases gradually after the introductory floors',()=>{
       assert.ok(f.atk>atk&&f.atk<=Math.ceil(1.12*atk))
     }
   }
+})
+
+test('Expansion costs 50 more each time and full summons cannot spend currency or pity',async()=>{
+  const {slotCost,space}=await import('../src/web/rpg/game.js')
+  const s=fresh()
+  Object.assign(s,{level:8,gems:40000,scrolls:50})
+  s.heroes.Zuri.dupes=99
+  migrate(s);migrate(s)
+  assert.equal(space(s),0)
+  assert.equal(s.overflow.Zuri,2)
+  const before=structuredClone(s)
+  assert.equal(step(s,'summon',1),false)
+  assert.equal(step(s,'expand',0),false)
+  assert.deepEqual(s,before)
+  for(let i=1;i<=35;i++){
+    assert.equal(slotCost(s),50*i)
+    assert.ok(step(s,'expand',50*i))
+    assert.equal(s.capacity,100+20*i)
+  }
+  assert.equal(s.gems,8500)
+  assert.equal(space(s),698)
+  assert.equal(step(s,'expand',1800),false)
+  s.heroes.Bram.dupes=697
+  migrate(s)
+  assert.equal(space(s),1)
+  assert.equal(step(s,'summon',10),false)
+  assert.equal(s.scrolls,50)
+  assert.ok(step(s,'summon',1))
+  assert.equal(space(s),0)
+})
+test('Duplicate cards train independently, only one fights and scheduled cards are protected',()=>{
+  const s=fresh()
+  Object.assign(s,{level:8,exp:10000,gold:10000,books:10})
+  s.heroes.Zuri.dupes=3
+  migrate(s)
+  const copy='Zuri#1'
+  assert.ok(step(s,'level',{name:copy,count:1}))
+  assert.ok(step(s,'skill',{name:copy,skill:0}))
+  assert.equal(s.heroes.Zuri.level,1)
+  assert.equal(s.heroes.Zuri.skills[0],1)
+  assert.equal(s.heroes[copy].gear[0],null)
+  assert.equal(step(s,'formation',[copy,...s.lineup.slice(1)]),false)
+  const next=[...s.lineup]
+  next[1]=copy
+  assert.ok(step(s,'formation',next))
+  assert.equal(step(s,'dismantle',[copy]),false)
+  s.mobs[0].hp=1;s.mobs[1].hp=0
+  step(s,'turn')
+  assert.equal(s.selected.Zuri,copy)
+  assert.equal(stats(s).Zuri.max,stats(s,copy).max)
+  assert.equal(step(s,'dismantle',['Zuri']),false)
+  assert.ok(step(s,'lockCard',{name:'Zuri#2',locked:true}))
+  assert.equal(step(s,'dismantle',['Zuri#2','Zuri#3']),false)
+  assert.ok(step(s,'lockCard',{name:'Zuri#2',locked:false}))
+  assert.equal(step(s,'dismantle',['Zuri#3','Zuri#3']),false)
+  assert.equal(step(s,'dismantle',['Zuri#2','Zuri#3']).crystals,2)
+})
+test('Mixed ascension requires matching hero, tier and stars. Naked max CP uses six stars',async()=>{
+  const {maxCP,limits}=await import('../src/web/rpg/game.js')
+  const s=fresh()
+  s.level=8;s.crystals=40
+  s.heroes.Bram.dupes=4
+  s.heroes.Ivo.dupes=1
+  migrate(s)
+  const up=materials=>step(s,'ascend',{name:'Bram',materials})
+  assert.equal(up(['Ivo#5']),false)
+  assert.ok(up(['Bram#1']))
+  assert.equal(up(['Bram#2','Ivo#5']),false)
+  s.heroes['Ivo#5'].stars=2
+  assert.ok(up(['Bram#2','Ivo#5']))
+  assert.equal(s.heroes.Bram.stars,3)
+  assert.equal(s.crystals,37)
+  for(const {name} of official){
+    const [,level,stars]=limits(name)
+    assert.equal(stars,6)
+    s.activeCount=0
+    s.heroes[name]={level,stars,skills:[10,10,10],gear:Array(6).fill(null)}
+    assert.equal(maxCP(name),stats(s,name).cp)
+  }
+})
+
+test('Six-star ascension uses tier-specific crystal costs before consuming any cards',async()=>{
+  const {ascensionCost}=await import('../src/web/rpg/game.js')
+  assert.deepEqual(['Zuri','Renzo','Kaizen','Lumi'].map(n=>ascensionCost(n,5)),[8,10,12,16])
+  const s=fresh()
+  s.level=8
+  s.heroes.Lumi={...structuredClone(s.heroes.Bram),stars:5,dupes:8}
+  migrate(s)
+  const id={name:'Lumi',materials:Object.keys(s.heroes).filter(k=>k.startsWith('Lumi#'))}
+  s.crystals=15
+  assert.equal(step(s,'ascend',id),false)
+  s.crystals=16
+  assert.ok(step(s,'ascend',id))
+  assert.equal(s.crystals,0)
+  assert.equal(s.heroes.Lumi.stars,6)
 })

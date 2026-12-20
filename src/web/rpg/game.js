@@ -1,11 +1,11 @@
-import {names,official,roster,bonus,base,team,resolve} from './skills.js?v=balance40'
+import {names,official,roster,bonus,base,team,resolve,cardName,selectedCard} from './skills.js?v=cards41'
 export {names}
 export const slots=['Senjata','Zirah','Cincin','Kalung','Helm','Sepatu']
 export const rarity=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Ancient','Divine','Celestial','Eternal']
 export const thresholds=[1,20,50,100,250,500,1000,2500,5000,10000]
-export const tiers={R:[1,100,3],SR:[1.2,150,4],SSR:[1.45,200,5],UR:[1.75,300,6],EX:[2,400,7]}
+export const tiers={R:[1,100,6],SR:[1.2,150,6],SSR:[1.45,200,6],UR:[1.75,300,6],EX:[2,400,7]}
 const trainingCost={R:1,SR:1.12,SSR:1.25,UR:1.45,EX:1.7}
-export const limits=n=>tiers[roster[n].tier]
+export const limits=n=>tiers[roster[cardName(n)].tier]
 export const copies=[0,1,2,3,5,8,12]
 export const price=i=>Math.ceil(i.power*(1+i.rank*.25)+10)
 export const cost=i=>Math.ceil(51*(1+i.rank)**1.7*(1+i.plus*.32)**2)
@@ -81,16 +81,73 @@ export function floorInfo(n){
     drop:Math.min(.5,.05+.007*Math.sqrt(n)+k*.05)}
 }
 function hero(level=1){
-  return {level,stars:1,skills:[1,1,1],dupes:0,gear:Array(6).fill(null)}
+  return {level,stars:1,skills:[1,1,1],gear:Array(6).fill(null)}
+}
+export const ascensionCost=(id,stars)=>Math.ceil(copies[stars]*({R:1,SR:1.25,SSR:1.5,UR:2}[roster[cardName(id)].tier]))
+export const slotCost=s=>s.capacity>=800?0:50*(1+(s.capacity-100)/20)
+export const space=s=>s.capacity-Object.keys(s.heroes).length
+export const salvage=id=>({R:1,SR:2,SSR:4,UR:8}[roster[cardName(id)].tier])
+export function expendable(s,id){
+  if(typeof id!=='string'||!Object.hasOwn(s.heroes,id))return false
+  const h=s.heroes[id],name=cardName(id)
+  return !h.locked&&!h.gear.some(Boolean)&&
+    !(team(s).includes(name)&&selectedCard(s,name)===id)&&
+    !(s.pendingLineup?.includes(name)&&(s.pendingCards?.[name]||selectedCard(s,name))===id)
+}
+function addCard(s,name){
+  const duplicate=!!s.heroes[selectedCard(s,name)]
+  const id=duplicate||s.retired?.[name]?name+'#'+(++s.cardSerial):name
+  s.heroes[id]=hero()
+  if(!duplicate&&id!==name)s.selected[name]=id
+  return duplicate
+}
+function restoreCards(s){
+  s.capacity??=100
+  s.cardSerial??=0
+  s.selected??={}
+  let free=space(s)
+  for(const [name,h] of Object.entries(s.heroes)){
+    if(h.dupes>0){
+      s.overflow??={}
+      s.overflow[name]=(s.overflow[name]||0)+h.dupes
+      delete h.dupes
+    }
+  }
+  for(const [name,count] of Object.entries(s.overflow||{})){
+    const amount=Math.min(count,Math.max(0,free))
+    for(let i=0;i<amount;i++)addCard(s,name)
+    free-=amount
+    if(count===amount)delete s.overflow[name]
+    else s.overflow[name]-=amount
+  }
+}
+function consume(s,ids){
+  for(const id of ids){
+    delete s.heroes[id]
+    const name=cardName(id)
+    if(id===name)(s.retired??={})[name]=true
+    if(selectedCard(s,name)===id){
+      const next=Object.keys(s.heroes).find(k=>cardName(k)===name)
+      if(next)s.selected[name]=next
+      else delete s.selected[name]
+    }
+  }
+  restoreCards(s)
+}
+export function maxCP(id){
+  const name=cardName(id),[,cap,stars]=limits(name)
+  const h={...hero(cap),stars,skills:[10,10,10]}
+  return stats({heroes:{[name]:h},bag:[],lineup:[],activeCount:0},name).cp
 }
 export function stats(s,name){
   const b=bonus(s),active=team(s)
   const result={}
-  for(const n of name?[name]:active){
-    const h=s.heroes[n]||hero(),[hp,atk,def,crit,critDamage,basic,passive,ultimate]=base[n]
+  for(const key of name?[name]:active){
+    const n=cardName(key),id=name?key:selectedCard(s,n)
+    const h=s.heroes[id]||hero(),[hp,atk,def,crit,critDamage,basic,passive,ultimate]=base[n]
     const l=h.level-1,f=limits(n)[0]*(1+.15*(h.stars-1))*(1+.16*l+.005*l*l)
     const [weapon,armor,ring,neck,helm,boots]=h.gear.map(id=>s.bag.find(i=>i.id===id)?.power||0)
-    const boost=active.includes(n)?b:{power:0,defense:0}
+    const boost=active.includes(n)&&selectedCard(s,n)===id?b:{power:0,defense:0}
     const max=Math.round((hp*f+4*neck+7*helm+3*boots)*(1+boost.power/100))
     const attack=Math.round((atk*f+weapon+.65*ring)*(1+boost.power/100))
     const defense=Math.round((def*f+armor+.45*boots)*(1+boost.defense/100))
@@ -101,11 +158,11 @@ export function stats(s,name){
     const cp=Math.round((attack*5+max*.5+defense*4+attack*critical*(multiplier-1)*5)*(1+skillPower))
     result[n]={max,attack,defense,critical,multiplier,cp}
   }
-  return name?result[name]:result
+  return name?result[cardName(name)]:result
 }
 export const teamCP=s=>Object.values(stats(s)).reduce((sum,h)=>sum+h.cp,0)
 export function levelQuote(s,n,count){
-  const l=s.heroes[n].level,[,cap]=limits(n),rate=trainingCost[roster[n].tier]
+  const l=s.heroes[n].level,[,cap]=limits(n),rate=trainingCost[roster[cardName(n)].tier]
   const quote=level=>{
     const base=Math.ceil(rate*(15+20*level**1.9))
     return {exp:Math.ceil(base*115/100),gold:Math.ceil(base*32/10)}
@@ -144,6 +201,7 @@ export function fresh(){
   const s={...supplies(),previousAccess:[],version:0,wave:1,record:0,losses:0,level:1,xp:0,gold:0,exp:0,stones:0,books:0,scrolls:0,crystals:0,pity:0,
     heroes:{Bram:hero(),Zuri:hero(),Ivo:hero()},lineup:[...names],serial:1,bag:[{id:1,type:0,power:2,plus:0,rank:0}]}
   s.heroes.Zuri.gear[0]=1
+  restoreCards(s)
   start(s)
   return s
 }
@@ -157,7 +215,7 @@ export function migrate(s){
     s.xp=Math.round(oldXP*accountTarget(s)/100)
   }
   if(!s.boostItems)Object.assign(s,supplies())
-  if(s.heroes)return s
+  if(s.heroes){restoreCards(s);return s}
   const stage=s.stage||((s.run||1)-1)*5+(s.floor||0)+1
   s.wave=s.wave||Math.max(1,(s.record||0)+1)
   s.record=s.record||0
@@ -169,20 +227,23 @@ export function migrate(s){
   for(const [i,id] of (s.gear||[]).entries())if(id)s.heroes[i%2?'Bram':'Zuri'].gear[i]=id
   delete s.gear
   Object.assign(s,{exp:s.exp||0,stones:0,books:0,scrolls:0,crystals:0,pity:0,losses:0})
+  restoreCards(s)
   if(s.phase==='chest')drop(s,Math.random,2)
   start(s)
   return s
 }
 function normalize(s){
-  const order=[...new Set([...s.lineup,...Object.keys(s.heroes),...names])]
-  s.lineup=[...order.filter(n=>s.heroes[n]),...order.filter(n=>!s.heroes[n])].slice(0,5)
+  const order=[...new Set([...s.lineup,...Object.keys(s.heroes).map(cardName),...names])]
+  s.lineup=[...order.filter(n=>s.heroes[selectedCard(s,n)]),...order.filter(n=>!s.heroes[selectedCard(s,n)])].slice(0,5)
 }
 function start(s,carry=false){
   const mp=new Map((carry?s.lineup:[]).map((n,i)=>[n,s.party[i].energy]))
   s.lineup=s.pendingLineup||s.lineup
+  Object.assign(s.selected,s.pendingCards)
+  delete s.pendingCards
   delete s.pendingLineup
   normalize(s)
-  s.activeCount=Math.min(5,Object.keys(s.heroes).length)
+  s.activeCount=Math.min(5,new Set(Object.keys(s.heroes).map(cardName)).size)
   const p=stats(s)
   s.party=s.lineup.map(n=>({max:p[n]?.max||1,hp:p[n]?.max||0,energy:mp.get(n)||0}))
   const {hp,atk,boss,def,crit,resist}=floorInfo(s.wave)
@@ -220,7 +281,10 @@ function finish(s,win,random,event){
       s.record=n
       s.losses=0
       if(n%10===0)s.scrolls++
-      if(n===10&&!s.heroes.Veya)s.heroes.Veya=hero()
+      if(n===10&&!s.heroes[selectedCard(s,'Veya')]){
+        if(space(s)>0)addCard(s,'Veya')
+        else (s.overflow??={}).Veya=1
+      }
       if(n===100)s.scrolls+=9
       if(milestones[n])event.milestone=milestones[n]
       if(n===50||n===500)event.item=drop(s,random,n===50?2:4)
@@ -249,18 +313,29 @@ function summon(s,random,banner){
     }
   }
   n??=pool[Math.floor(random()*pool.length)].name
-  const duplicate=!!s.heroes[n]
-  if(duplicate)s.heroes[n].dupes++
-  else s.heroes[n]=hero()
-
-  return {name:n,duplicate}
+  return {name:n,duplicate:addCard(s,n)}
 }
 export function step(s,action,id,random=Math.random,now=Date.now()){
   if(lockedAt(s,action))return false
   const n=id?.name,h=typeof n==='string'&&Object.hasOwn(s.heroes,n)?s.heroes[n]:null
   const item=s.bag.find(i=>i.id===(id?.item??id))
   let event=true
-  if(action==='turn'){
+  if(action==='expand'){
+    const price=slotCost(s)
+    if(!price||id!==price||s.gems<price)return false
+    s.gems-=price
+    s.capacity+=20
+    restoreCards(s)
+  }else if(action==='lockCard'&&h){
+    if(typeof id.locked!=='boolean')return false
+    h.locked=id.locked
+  }else if(action==='dismantle'){
+    if(!Array.isArray(id)||!id.length||id.length>800||new Set(id).size!==id.length||!id.every(k=>expendable(s,k)))return false
+    const crystals=id.reduce((total,k)=>total+salvage(k),0)
+    consume(s,id)
+    s.crystals+=crystals
+    event={crystals}
+  }else if(action==='turn'){
     const pass=currentPass(s,now)
     // Count only consecutive battle turns. Offline gaps do not consume buffs.
     const elapsed=Math.max(0,now-(s.lastTurnAt??now))
@@ -275,10 +350,16 @@ export function step(s,action,id,random=Math.random,now=Date.now()){
     if(win)pass.wins++
     if(win||!s.party.some(a=>a.hp))finish(s,win,random,event)
   }else if(action==='formation'){
-    if(!Array.isArray(id)||id.length!==5||new Set(id).size!==5||
-      id.some((name,i)=>typeof name!=='string'||!Object.hasOwn(roster,name)||(i<team(s).length?!s.heroes[name]:name!==s.lineup[i])))return false
-    if(id.every((name,i)=>s.lineup[i]===name))delete s.pendingLineup
-    else s.pendingLineup=[...id]
+    if(!Array.isArray(id)||id.length!==5||!id.every(k=>typeof k==='string'))return false
+    const order=id.map(cardName),count=team(s).length
+    if(new Set(order).size!==5||id.some((k,i)=>i<count?!Object.hasOwn(s.heroes,k):k!==s.lineup[i]))return false
+    if(id.every((k,i)=>k===(i<count?selectedCard(s,s.lineup[i]):s.lineup[i]))){
+      delete s.pendingLineup
+      delete s.pendingCards
+    }else{
+      s.pendingLineup=order
+      s.pendingCards=Object.fromEntries(id.slice(0,count).map(k=>[cardName(k),k]))
+    }
   }else if(action==='claimPass'){
     const i=id?.index
     if(!Number.isInteger(i)||!havenRewards[i]||id.week!==s.pass?.week)return false
@@ -302,6 +383,7 @@ export function step(s,action,id,random=Math.random,now=Date.now()){
     s.lastTurnAt=now
   }else if(action==='summon'&&[1,10].includes(id?.count??id)){
     const count=id?.count??id
+    if(space(s)<count)return false
     const limited=id?.banner!=null
     const banner=limited?bannerAt(now):null
     if(limited&&banner.id!==id.banner)return false
@@ -317,8 +399,13 @@ export function step(s,action,id,random=Math.random,now=Date.now()){
     h.level+=q.levels;s.exp-=q.exp;s.gold-=q.gold
   }else if(action==='ascend'&&h&&h.stars<limits(n)[2]){
     const need=copies[h.stars]
-    if(h.dupes<need||s.crystals<need)return false
-    h.dupes-=need;s.crystals-=need;h.stars++
+    const picks=id.materials,crystals=ascensionCost(n,h.stars)
+    if(!Array.isArray(picks)||picks.length!==need||new Set(picks).size!==need||s.crystals<crystals||
+      !picks.every(k=>k!==n&&expendable(s,k)&&roster[cardName(k)].tier===roster[cardName(n)].tier&&
+        (cardName(k)===cardName(n)||s.heroes[k].stars===h.stars))||
+      !picks.some(k=>cardName(k)===cardName(n)))return false
+    consume(s,picks)
+    s.crystals-=crystals;h.stars++
   }else if(action==='skill'&&h&&[0,1,2].includes(id.skill)){
     const l=h.skills[id.skill]
     if(l>=10||s.gold<l*l*250||s.books<l)return false

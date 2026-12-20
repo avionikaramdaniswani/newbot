@@ -1,10 +1,10 @@
-import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=balance40'
-import {gateFor,town,building,refreshHaven} from './haven.js?v=balance40'
+import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=cards41'
+import {gateFor,town,building,refreshHaven} from './haven.js?v=cards41'
 import {showFigure,animateFigure} from './figures.js?v=party38'
-import {heroes,tiers,galleryIds} from './heroes.js?v=balance40'
+import {heroes,tiers,galleryIds} from './heroes.js?v=cards41'
 import {attack,idle,prepareClip} from './combat.js?v=party38'
-import {official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=balance40'
-import {accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=balance40'
+import {cardName,selectedCard,official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=cards41'
+import {ascensionCost,maxCP,slotCost,salvage,expendable,accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=cards41'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -152,6 +152,7 @@ function suppliesPanel(tabs){
     (material?'':(!chosen||chosen===7)?'<button data-pool class="wide">Buka Summon</button>':'<button class="wide" data-use="'+(chosen-1)+'" '+(!count||blocked?'disabled':'')+'>'+(blocked?'Tier lain aktif':b?'Tambah 30 menit':count?'Gunakan':'Belum dimiliki')+'</button>')+'<div id="feedback" role="status"></div>'
 }
 function inventory(id){
+  if(!s.heroes[bagHero])bagHero=selectedCard(s,s.lineup[0])
   const tabs='<div class="bagTabs">'+['Equipment','Consumable','Material'].map((v,i)=>'<button data-tab="'+i+'" aria-pressed="'+(bagTab===i)+'">'+v+'</button>').join('')+'</div>'
   view='bag'
   activeTab('bag')
@@ -189,9 +190,11 @@ let galleryScroll=0,inspecting=0
 let gallery={index:false}
 function resetGallery(){gallery={index:false};galleryScroll=0}
 const page=$('characters')
-function status(i){
-  const slot=s.lineup.indexOf(heroes[i].name)
-  return !s.heroes[heroes[i].name]?'Pratinjau':slot>=0&&slot<s.activeCount?'Aktif':'Cadangan'
+let inspectedCard
+const heroIndex=id=>heroes.findIndex(h=>h.name===cardName(id))
+function status(id){
+  const name=cardName(id)
+  return !s.heroes[id]?'Pratinjau':team(s).includes(name)&&selectedCard(s,name)===id?'Aktif':'Cadangan'
 }
 function showCharacters(mode){
   delete page.dataset.haven
@@ -201,14 +204,19 @@ function showCharacters(mode){
   activeTab('char')
   page.scrollTop=0
 }
-function filteredHeroes(){return galleryIds(s.heroes,gallery)}
+function filteredHeroes(){
+  if(gallery.index)return galleryIds(s.heroes,gallery).map(i=>selectedCard(s,heroes[i].name))
+  const rank=['UR','SSR','SR','R']
+  return Object.keys(s.heroes).sort((a,b)=>rank.indexOf(byName[cardName(a)].tier)-rank.indexOf(byName[cardName(b)].tier)||
+    s.heroes[b].level-s.heroes[a].level||s.heroes[b].stars-s.heroes[a].stars||a.localeCompare(b))
+}
 function formationStrip(){
   const current=team(s)
   return '<div class="formationStrip" aria-label="Tim aktif">'+Array.from({length:5},(_,slot)=>{
     const i=heroes.findIndex(h=>h.name===current[slot])
     if(i<0)return '<span aria-label="Slot kosong">◇</span>'
-    const {name,tier}=heroes[i]
-    return '<button data-member="'+i+'" style="--accent:'+tiers[tier]+'"><img alt="" src="'+portrait(name)+'"><b>'+name+'</b></button>'
+    const {name,tier}=heroes[i],id=selectedCard(s,name)
+    return '<button data-member="'+id+'" style="--accent:'+tiers[tier]+'"><img alt="" src="'+portrait(name)+'"><b>'+name+'</b></button>'
   }).join('')+'</div>'
 }
 function indexFilters(){
@@ -249,18 +257,23 @@ function elementIcon(element){
   const [color,path]=elements[element==='Bumi'?'Tanah':element]
   return '<svg class="elementIcon" viewBox="0 0 24 24" fill="'+color+'" role="img" aria-label="'+element+'"><title>'+element+'</title><path fill-rule="evenodd" d="'+path+'"/></svg>'
 }
+function collectionKey(state){
+  return team(state).map(n=>selectedCard(state,n)).join('/')+'|'+Object.keys(state.heroes).length
+}
 function roster(){
   if(!s||!ready)return notice('Memuat progres…')
   showCharacters('char')
   const ids=filteredHeroes()
+  page.dataset.collectionKey=collectionKey(s)
   const index=gallery.index
-  page.innerHTML='<div class="charTop"><h1>Karakter</h1><span>'+ids.length+' hero</span>'+(index?indexFilters():'')+'</div>'+
+  page.innerHTML='<div class="charTop"><h1>Karakter</h1>'+(index?'<span>'+ids.length+' hero</span>'+indexFilters():
+    '<button class="capacity" data-expand="1">'+ids.length+'/'+s.capacity+(slotCost(s)?' ＋':'')+'</button><button data-break="1">Urai</button>')+'</div>'+
     '<div class="collectionTabs"><button data-collection="owned" aria-pressed="'+!index+'">Dimiliki</button><button data-collection="index" aria-pressed="'+index+'">Indeks</button></div>'+
-    (index?'':formationStrip())+'<div class="heroList">'+ids.map(i=>{
-    const {tier,name,role,element}=heroes[i]
-    return '<button class="heroCard tier'+tier+'" data-state="'+status(i)+'" data-member="'+i+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="background:none"><img src="'+portrait(name)+'" alt="" style="display:block;width:100%;height:100%;object-fit:cover"></span>'+
-      '<strong class="badge">'+tier+'</strong>'+elementIcon(element)+'<span class="requirement">'+status(i)+'</span>'+
-      '<span class="heroName">'+name+'<em>'+(s.heroes[name]?'Lv. '+s.heroes[name].level+' · '+s.heroes[name].stars+'★':role)+'</em></span></button>'
+    (index?'':formationStrip())+'<div class="heroList">'+ids.map(id=>{
+    const {tier,name,role,element}=byName[cardName(id)]
+    return '<button class="heroCard tier'+tier+'" data-state="'+status(id)+'" data-member="'+id+'" style="--accent:'+tiers[tier]+'"><span class="heroArt" style="background:none"><img loading="lazy" src="'+portrait(name)+'" alt="" style="display:block;width:100%;height:100%;object-fit:cover"></span>'+
+      '<strong class="badge">'+tier+'</strong>'+elementIcon(element)+'<span class="requirement">'+(s.heroes[id]?.locked?'◆ ':'')+status(id)+'</span>'+
+      '<span class="heroName">'+name+'<em>'+(s.heroes[id]?'Lv. '+s.heroes[id].level+' · '+s.heroes[id].stars+'★':role)+'</em></span></button>'
   }).join('')+'</div>'
   const list=page.querySelector('.heroList')
   if(!ids.length)list.innerHTML='<div class="emptyHeroes">Tidak ada hero yang cocok.<button data-reset="1">Atur ulang</button></div>'
@@ -275,10 +288,12 @@ const gearPaths=[
   'M5 3h10l-1 10 7 4v3H4v-5l2-3ZM5 7h9M5 16h8'
 ]
 function updateVitals(){
-  const {name}=heroes[inspecting],h=s.heroes[name]
-  const slot=s.lineup.indexOf(name),a=s.party[slot],p=stats(s,name)
-  const [rate,cap,stars]=limits(name)
+  const {name}=heroes[inspecting],h=s.heroes[inspectedCard]
+  const slot=selectedCard(s,name)===inspectedCard?s.lineup.indexOf(name):-1,a=s.party[slot],p=stats(s,inspectedCard)
+  const [,cap,stars]=limits(name)
   $('vitals').innerHTML=h?'<strong>'+'★'.repeat(h.stars)+'☆'.repeat(stars-h.stars)+'</strong><span>Lv. '+h.level+' / '+cap+'</span><b>CP '+fmt(p.cp)+'</b>':'Belum dimiliki · '+(name==='Veya'?'Floor 10 atau Summon':banners.some(b=>b.name===name)?'Limited':'Standard')
+  $('lockCard').hidden=!h
+  $('lockCard').textContent=h?.locked?'Buka kunci':'Kunci'
   const gearKey=[name,!!h,h?.gear,...s.bag.filter(x=>h?.gear.includes(x.id)).map(x=>x.plus)].join(':')
   const row=$('gearRow')
   if(row.dataset.gearKey!==gearKey){
@@ -293,20 +308,22 @@ function updateVitals(){
   $('lineup').textContent=s.pendingLineup?'Formasi berikutnya · '+s.pendingLineup.slice(0,s.activeCount).join(' · '):'Atur formasi'
   const panel=$('growth')
   if(!h){delete panel.dataset.key;panel.replaceChildren();return}
-  const l=h.skills[trained],need=copies[h.stars],q=levelQuote(s,name,1)
-  const key=[s.level,name,h.level,h.stars,h.dupes,h.gear,h.skills,trained,s.gold,s.exp,s.crystals,s.books,s.version&&s.bag.filter(i=>h.gear.includes(i.id)).map(i=>i.plus)].join('/')
+  const l=h.skills[trained],need=copies[h.stars],q=levelQuote(s,inspectedCard,1)
+  const key=[s.level,name,h.level,h.stars,h.gear,h.skills,trained,s.gold,s.exp,s.crystals,s.books,s.version&&s.bag.filter(i=>h.gear.includes(i.id)).map(i=>i.plus)].join('/')
   if(panel.dataset.key===key)return
   panel.dataset.key=key
   panel.innerHTML='<button class="wide" data-grow="skill" '+(l===10||s.books<l||s.gold<l*l*250?'disabled':'')+'>'+skills[name][trained][0]+' · Lv. '+l+(l<10?' → '+(l+1)+' · '+s.books+'/'+l+' buku + '+fmt(l*l*250)+' emas':' MAX')+'</button>'+
     '<h3>Upgrade level</h3><div class="budget">'+fmt(s.gold)+' emas · '+fmt(s.exp)+' EXP</div>'+(h.level<cap?'<small>Level berikutnya · '+fmt(q.need)+' EXP + '+fmt(q.needGold)+' emas</small><div class="ops">'+[1,10,400].map(count=>{
-      const x=levelQuote(s,name,count)
+      const x=levelQuote(s,inspectedCard,count)
       return '<button data-grow="level" data-count="'+count+'" '+(!x.levels?'disabled':'')+'>'+(count===400?'MAX ':'')+'+'+(x.levels||(count===400?0:count))+(x.levels?'<small>'+fmt(x.exp)+' EXP<br>'+fmt(x.gold)+' emas</small>':'')+'</button>'
     }).join('')+'</div>':'')+
-    (h.stars<stars?'<button class="wide" data-grow="ascend" '+(h.dupes<need||s.crystals<need?'disabled':'')+'>Ascend '+(h.stars+1)+'★ · '+h.dupes+'/'+need+' duplikat · '+s.crystals+'/'+need+' kristal</button>':'<p>Bintang maksimal</p>')
+    (h.stars<stars?'<button class="wide" data-grow="ascend">Naik ke '+(h.stars+1)+'★ · '+need+' kartu + '+ascensionCost(name,h.stars)+' kristal</button>':'<p>Bintang maksimal</p>')
   markLock(panel,'[data-grow=skill]','skill')
   markLock(panel,'[data-grow=ascend]','ascend')
 }
-function inspect(i){
+function inspect(id){
+  inspectedCard=id
+  const i=heroIndex(id)
   trained=0
   if(view==='char')galleryScroll=page.querySelector('.heroList').scrollTop
   else if(page.hidden){resetGallery()}
@@ -315,9 +332,9 @@ function inspect(i){
   const {tier,name,role,element,title,lore}=heroes[i]
 
   page.style.setProperty('--tone',tiers[tier])
-  page.innerHTML='<div class="charTop heroHead"><button data-roster="1" aria-label="Kembali">‹</button><h1>'+name+'</h1><span>'+role+'</span><button class="elementTag" data-element>'+elementIcon(element)+element+'</button><b>'+tier+'</b></div>'+
+  page.innerHTML='<div class="charTop heroHead"><button data-roster="1" aria-label="Kembali">‹</button><h1>'+id+'</h1><span>'+role+'</span><button class="elementTag" data-element>'+elementIcon(element)+element+'</button><b>'+tier+'</b></div>'+
     '<div class="dossier"><div class="stage"><button data-cycle="-1" aria-label="Sebelumnya">‹</button><div class="figure"></div><button data-cycle="1" aria-label="Berikutnya">›</button></div>'+
-    '<div id="vitals"></div><div id="gearRow" class="gearSix"></div><div class="statTitle">Statistik</div><div id="numbers"></div>'+
+    '<div id="vitals"></div><div class="cardLimit"><span>CP maks. <b>'+fmt(maxCP(name))+'</b> · Lv. '+limits(name)[1]+' · 6★<small>Skill 10 · Tanpa gear & formasi</small></span><button id="lockCard" data-lock="1"></button></div><div id="gearRow" class="gearSix"></div><div class="statTitle">Statistik</div><div id="numbers"></div>'+
     '<div class="statTitle">Skill</div>'+skillPanel(name)+'<details><summary>'+title+'</summary><p class="story">'+lore+'</p></details></div>'
   showFigure(page.querySelector('.figure'),i,name,originalFigures)
   updateVitals()
@@ -330,8 +347,12 @@ page.onclick=e=>{
   if(d?.buy!==undefined)return send('buyScroll',+d.buy)
   if(d?.smith!==undefined)return send('upgrade',+d.smith)
   if(d?.element!==undefined)showResonance()
-  if(d?.gear!==undefined){bagTab=0;gearType=+d.type;bagHero=name;inventory(+d.gear)}
-  if(d?.grow)send(d.grow,{name,count:+d.count||1,skill:trained})
+  if(d?.gear!==undefined){bagTab=0;gearType=+d.type;bagHero=inspectedCard;inventory(+d.gear)}
+  if(d?.lock)return send('lockCard',{name:inspectedCard,locked:!s.heroes[inspectedCard].locked})
+  if(d?.expand)return expandCards()
+  if(d?.break)return pickCards(false)
+  if(d?.grow==='ascend')return pickCards(true)
+  if(d?.grow)send(d.grow,{name:inspectedCard,count:+d.count||1,skill:trained})
   if(d?.skill!==undefined){
     trained=+d.skill
     updateVitals()
@@ -340,15 +361,15 @@ page.onclick=e=>{
     page.querySelectorAll('[data-skill]').forEach(b=>b.setAttribute('aria-pressed',b===e.target.closest('button')))
     if(n!==1)page.querySelector('.idleCanvas')?.dispatchEvent(new CustomEvent('click',{detail:{pose:n===0?'attack_1':'ultimate'}}))
   }
-  if(d?.lineup!==undefined)chooseSlot(heroes[inspecting].name)
+  if(d?.lineup!==undefined)chooseSlot(inspectedCard)
   if(d?.collection){gallery.index=d.collection==='index';galleryScroll=0;roster()}
   if(d?.done)page.querySelector('.indexFilters').open=false
   if(d?.reset){gallery={index:true};galleryScroll=0;roster()}
   if(d?.roster)roster()
-  if(d?.member!==undefined)inspect(+d.member)
+  if(d?.member!==undefined)inspect(d.member)
   if(d?.cycle){
     const ids=filteredHeroes()
-    inspect(ids[(ids.indexOf(inspecting)+Number(d.cycle)+ids.length)%ids.length])
+    inspect(ids[(ids.indexOf(inspectedCard)+Number(d.cycle)+ids.length)%ids.length])
   }
 }
 function schedule(ms=50){
@@ -384,12 +405,15 @@ async function tick(){
       if(modal.open&&$('feedback'))$('feedback').textContent=msg
       else flashLevel(msg)
     }
-    if(action==='formation'&&(s.pendingLineup||s.lineup).join()!==id.join())notice('Formasi gagal disimpan')
+    if(action==='formation'&&!event)notice('Formasi gagal disimpan')
     if(action==='summon')finishSummon(s,event?.pulls)
     else if(summoning())updatePool(s)
     if($('vitals'))updateVitals()
-    if(view==='char'&&(event?.pulls||(!gallery.index&&(event?.win||action==='formation')))){galleryScroll=page.querySelector('.heroList').scrollTop;roster()}
-    if(!page.hidden&&event?.win)document.querySelectorAll('.heroList [data-member]').forEach(b=>b.querySelector('.requirement').textContent=b.dataset.state=status(+b.dataset.member))
+    if(view==='char'&&(event?.pulls||(event?.win!==undefined&&page.dataset.collectionKey!==collectionKey(s)))){galleryScroll=page.querySelector('.heroList').scrollTop;roster()}
+    if(['lockCard','expand','ascend','dismantle'].includes(action)){
+      if(view==='char')roster()
+      notice(!event?'Gagal, cek kembali kartu dan saldo':action==='dismantle'?'+'+event.crystals+' kristal':action==='expand'?'Kapasitas '+s.capacity+' slot':action==='ascend'?'Bintang naik':'Kunci diperbarui')
+    }
     if(view==='tower')refreshTower()
     if(page.dataset.haven&&!page.hidden&&(event?.win||action!=='turn'||(!$('hallBody')?.querySelector('progress')&&page.dataset.haven==='pass'))){
       refreshHaven(page,s,scrollName,rankColor)
@@ -503,7 +527,7 @@ $('haven').onclick=()=>visit()
 $('speed').onclick=()=>{speed=speed%3+1;$('speed').textContent=speed+'×'}
 $('cards').onclick=e=>{
   const i=e.target.closest('button')?.dataset.hero
-  if(i!==undefined)inspect(heroes.findIndex(h=>h.name===s.lineup[+i]))
+  if(i!==undefined)inspect(selectedCard(s,s.lineup[+i]))
 }
 $('bag').onclick=()=>{if(s){bagTab=0;gearType=-1;inventory(selected)}}
 $('close').onclick=()=>modal.close()
@@ -663,19 +687,62 @@ function showResonance(){
   $('heading').textContent='Elemental Resonance'
   $('content').innerHTML='<div class="resPanel"><strong>'+(b.name||'Belum aktif')+'</strong><div class="bonus">'+
     ['ATK','HP','DEF'].map((k,i)=>'<span>'+k+'<b>+'+(i===2?b.defense:b.power)+'%</b></span>').join('')+'</div>'+
-    '<div class="teamIcons">'+team(s).map(n=>'<span>'+elementIcon(byName[n].element)+n+'</span>').join('')+'</div>'+
+    '<div class="teamIcons">'+team(s).map(n=>'<span>'+elementIcon(byName[cardName(n)].element)+n+'</span>').join('')+'</div>'+
     bonuses.map(([name,count,value,def])=>'<div class="bonusRow '+(name===b.name?'on':'')+'"><b>'+name+'</b><span>'+count+(def?' berbeda':' sama')+'</span><span>+'+value+'% ATK & HP'+(def?' · +5% DEF':'')+'</span></div>').join('')+
     '<p>Hanya bonus tertinggi yang berlaku. Hero yang gugur tetap dihitung.</p></div>'
   if(!modal.open)modal.showModal()
 }
 $('resonance').onclick=showResonance
+function expandCards(){
+  const price=slotCost(s),waiting=Object.values(s.overflow||{}).reduce((a,b)=>a+b,0)
+  $('heading').textContent='Slot karakter'
+  $('content').innerHTML='<p>'+s.capacity+' / 800 slot · '+fmt(s.gems)+' Gems</p>'+
+    (waiting?'<p>'+waiting+' kartu cadangan akan masuk otomatis saat slot kosong.</p>':'')+
+    (price?'<button class="wide" id="expandSlots" '+(s.gems<price?'disabled':'')+'>Tambah 20 slot · '+fmt(price)+' Gems</button>':'Kapasitas maksimal')
+  if(price)$('expandSlots').onclick=()=>{if(send('expand',price))modal.close()}
+  modal.showModal()
+}
+function pickCards(ascend){
+  const target=inspectedCard,h=s.heroes[target],name=ascend?cardName(target):''
+  const need=ascend?copies[h.stars]:0
+  const crystals=ascend?ascensionCost(name,h.stars):0
+  const eligible=Object.keys(s.heroes).filter(id=>expendable(s,id)&&(!ascend||
+    (id!==target&&byName[cardName(id)].tier===byName[name].tier&&(cardName(id)===name||s.heroes[id].stars===h.stars))))
+  eligible.sort((a,b)=>Number(cardName(b)===name)-Number(cardName(a)===name)||s.heroes[a].level-s.heroes[b].level)
+  $('heading').textContent=ascend?name+' · '+(h.stars+1)+'★':'Urai karakter'
+  const panel=$('content')
+  panel.innerHTML=(ascend?'<p>Minimal 1 '+name+' (bintang bebas). Sisanya '+byName[name].tier+' '+h.stars+'★. Kristal '+s.crystals+'/'+crystals+'.</p>':'')+
+    '<small>Kartu aktif, terkunci, terjadwal, dan berperlengkapan dilindungi.</small><div class="materials">'+eligible.map(id=>{
+      const c=s.heroes[id],n=cardName(id)
+      return '<button data-mat="'+id+'" aria-pressed="false"><img loading="lazy" src="'+portrait(n)+'" alt=""><span>'+id+' · '+byName[n].tier+'<small>Lv. '+c.level+' · '+c.stars+'★ · Skill '+c.skills.join('/')+'</small></span></button>'
+    }).join('')+(eligible.length?'':'Tidak ada kartu yang sesuai.')+'</div><button id="applyCards" class="wide" disabled></button>'
+  const picked=new Set(),apply=$('applyCards')
+  function update(){
+    const ids=[...picked],total=ids.reduce((v,id)=>v+salvage(id),0)
+    apply.disabled=!ids.length||(ascend&&(ids.length!==need||!ids.some(k=>cardName(k)===name)||s.crystals<crystals))
+    apply.textContent=ascend?'Naikkan bintang · '+ids.length+'/'+need:'Urai '+ids.length+' kartu · +'+total+' kristal'
+  }
+  for(const btn of panel.querySelectorAll('[data-mat]'))btn.onclick=()=>{
+    const id=btn.dataset.mat
+    if(!picked.delete(id)&&(!ascend||picked.size<need))picked.add(id)
+    btn.setAttribute('aria-pressed',picked.has(id))
+    update()
+  }
+  apply.onclick=()=>{
+    const ids=[...picked]
+    if(!confirm('Gunakan '+ids.length+' kartu? Kartu dan progresnya akan hilang permanen.'))return
+    if(ascend?send('ascend',{name:target,materials:ids}):send('dismantle',ids))modal.close()
+  }
+  update()
+  modal.showModal()
+}
 function chooseSlot(name){
-  const arrangement=[...(s.pendingLineup||s.lineup)]
-  const source=arrangement.indexOf(name)
+  const arrangement=(s.pendingLineup||s.lineup).map((n,i)=>i>=s.activeCount?n:s.pendingCards?.[n]||selectedCard(s,n))
+  const source=arrangement.findIndex(k=>cardName(k)===cardName(name))
   const count=team(s).length
   $('heading').textContent='Pasang '+name
   $('content').innerHTML='<p>Perubahan berlaku mulai pertarungan berikutnya.</p>'+
-    arrangement.slice(0,count).map((n,i)=>'<button class="slotPick" data-position="'+i+'" '+(source===i||source>=count?'disabled':'')+'>'+elementIcon(byName[n].element)+n+'<small>Slot '+(i+1)+'</small></button>').join('')+
+    arrangement.slice(0,count).map((n,i)=>'<button class="slotPick" data-position="'+i+'" '+(arrangement[i]===name||source>=count?'disabled':'')+'>'+elementIcon(byName[n].element)+n+'<small>Slot '+(i+1)+'</small></button>').join('')+
     (source>=count?'<p>Masuk otomatis pada pertarungan berikutnya.</p>':'')+
     (s.pendingLineup?'<button id="undoTeam">Batalkan perubahan</button>':'')
   for(const btn of $('content').querySelectorAll('[data-position]'))btn.onclick=()=>{
@@ -685,7 +752,7 @@ function chooseSlot(name){
     send('formation',arrangement)
     modal.close()
   }
-  if($('undoTeam'))$('undoTeam').onclick=()=>{send('formation',s.lineup);modal.close()}
+  if($('undoTeam'))$('undoTeam').onclick=()=>{send('formation',s.lineup.map((n,i)=>i<s.activeCount?selectedCard(s,n):n));modal.close()}
   modal.showModal()
 }
 let cinematic=true

@@ -1,5 +1,5 @@
-import {bannerAt,regular,summonPrice} from './game.js?v=balance40'
-import {heroes,tiers} from './heroes.js?v=balance40'
+import {space,bannerAt,regular,summonPrice} from './game.js?v=cards41'
+import {heroes,tiers} from './heroes.js?v=cards41'
 import {showFigure} from './figures.js?v=party38'
 
 const $=id=>document.getElementById(id)
@@ -67,13 +67,13 @@ export function updatePool(s){
   modal.querySelectorAll('[data-summon]').forEach(btn=>{
     const count=+btn.dataset.summon
     const {gems,scrolls}=summonPrice(s,count,limited)
-    const label=[scrolls&&scrolls+' Scroll',gems&&fmt(gems)+' Gems'].filter(Boolean).join(' + ')
+    const label=space(s)<count?'Slot kurang · '+space(s)+' tersisa':[scrolls&&scrolls+' Scroll',gems&&fmt(gems)+' Gems'].filter(Boolean).join(' + ')
     if(btn.dataset.cost!==label){
       btn.dataset.cost=label
       btn.innerHTML='Summon ×'+count+'<small>'+label+'</small>'
     }
     btn.dataset.price=gems
-    btn.disabled=waiting||s.gems<gems
+    btn.disabled=waiting||space(s)<count||s.gems<gems
   })
 }
 function overlay(html){

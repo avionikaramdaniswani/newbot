@@ -1,4 +1,4 @@
-import {heroes} from './heroes.js?v=balance40'
+import {heroes} from './heroes.js?v=cards41'
 
 export const official=heroes.filter(h=>h.pack)
 export const roster=Object.fromEntries(official.map(h=>[h.name,h]))
@@ -96,6 +96,8 @@ export function resonance(elements){
   const [name,,power,defense]=bonuses[unique.length===5?4:count-2]||['',0,0,0]
   return {name,power,defense,element:count>1?element:null}
 }
+export const cardName=id=>id.split('#')[0]
+export const selectedCard=(s,name)=>s.selected?.[name]||name
 export function team(s){
   return s.lineup.slice(0,s.activeCount)
 }
@@ -109,10 +111,10 @@ export function resolve(s,p,random){
   const living=()=>s.mobs.filter(m=>m.hp)
   const allies=()=>s.party.filter(h=>h.hp)
   const hits=[]
-  const skill=name?s.heroes[name].skills:[1,1,1]
+  const skill=name?s.heroes[selectedCard(s,name)].skills:[1,1,1]
   const passive=1+.06*(skill[1]-1)
   const scale=1+.08*(skill[ult?2:0]-1)
-  const strength=n=>1+.06*(s.heroes[n].skills[1]-1)
+  const strength=n=>1+.06*(s.heroes[selectedCard(s,n)].skills[1]-1)
   function record(target,amount,kind,crit=false){
     hits.push({to:all.indexOf(target),amount,kind,crit,remaining:target.hp})
   }

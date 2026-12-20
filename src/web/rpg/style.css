@@ -440,3 +440,16 @@ header{gap:7px;padding:8px 11px}
 .indexFilters button{min-height:38px}
 .indexFilters [data-done]{background:#f3ce89;color:#151921}
 @media(max-height:540px){.formationStrip{width:min(100% - 24px,50dvh);align-self:center}.formationStrip b{display:none}}
+
+.charTop .capacity,.charTop [data-break],.cardLimit button{font:600 12px system-ui;color:#ffdb91;border:1px solid #725d40;border-radius:8px;background:#282734;padding:8px}
+.charTop .capacity{margin-left:auto}
+.cardLimit{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:6px 14px 12px;color:#bdc8da;font:12px system-ui}
+.cardLimit b{color:#ffdc91}
+.materials{display:grid;gap:6px;margin:12px 0;max-height:42dvh;overflow:auto}
+.materials button{display:flex;align-items:center;justify-content:start;gap:10px;text-align:left}
+.materials img{width:44px;height:44px;border-radius:6px}
+.materials small{display:block;color:#c9d4e4}
+.materials [aria-pressed=true]{background:#453925;border-color:#ffd788}
+.materials [aria-pressed=true]:after{content:"✓";color:#ffda82;margin-left:auto}
+
+.cardLimit small{display:block;margin-top:3px;color:#a9b5cb}
