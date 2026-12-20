@@ -1,6 +1,6 @@
-import {bannerAt,regular,summonPrice} from './game.js?v=party23'
-import {heroes,tiers} from './heroes.js?v=party23'
-import {showFigure} from './figures.js?v=party23'
+import {bannerAt,regular,summonPrice} from './game.js?v=party38'
+import {heroes,tiers} from './heroes.js?v=party38'
+import {showFigure} from './figures.js?v=party38'
 
 const $=id=>document.getElementById(id)
 const getHero=name=>heroes.find(h=>h.name===name)

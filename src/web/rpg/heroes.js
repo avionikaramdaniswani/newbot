@@ -55,12 +55,28 @@ const entries=[
   ['Oryn','SR','Tank','Es','Penjaga Salju','Oryn berjaga di celah gletser dengan perisai es.'],
   ['Selene','SSR','Assassin','Kegelapan','Sabit Bulan','Selene menjaga perbatasan Haven ketika bulan terbit.'],
   ['Atlas','SSR','Tank','Tanah','Tinju Rune','Rune kuno pada sarung tangan Atlas berpendar saat tanah bergetar.'],
-  ['Elysia','UR','Mage','Cahaya','Astral Reverie','Elysia memanggil rasi bintang dengan satu ayunan tongkatnya.']
+  ['Elysia','UR','Mage','Cahaya','Astral Reverie','Elysia memanggil rasi bintang dengan satu ayunan tongkatnya.'],
+  ['Niko','R','Assassin','Angin','Windrunner','Syal hijaunya tertinggal sesaat setelah kunai melesat.'],
+  ['Tessa','R','Fighter','Tanah','Palu Bukit','Tessa membelah batu dengan kapak kecil warisan ayahnya.'],
+  ['Lio','R','Archer','Petir','Volt Sling','Lio menangkap petir di antara kedua ujung ketapelnya.'],
+  ['Akari','SR','Assassin','Api','Tarian Rubah','Akari menyembunyikan api rubah di lipatan kipas.'],
+  ['Baldur','SR','Tank','Kegelapan','Benteng Kelam','Perisai tengkoraknya menjaga gerbang kota yang telah lama hilang.'],
+  ['Noelle','SR','Healer','Es','Salju Pertama','Noelle merawat para pendaki yang tersesat di badai salju.'],
+  ['Zephyr','SR','Mage','Angin','Pustakawan Angin','Setiap halaman kitabnya menyimpan satu arah angin.'],
+  ['Ragnar','SSR','Fighter','Es','Kapak Utara','Ragnar menempa kapaknya di jantung gletser.'],
+  ['Marina','SSR','Archer','Air','Kapten Pasang','Marina mengisi pistolnya dengan air laut saat bulan naik.'],
+  ['Yoru','SSR','Assassin','Petir','Topeng Guntur','Di balik topeng oni, Yoru menghitung detik sebelum guntur.'],
+  ['Celia','SSR','Healer','Tanah','Harpa Bumi','Petikan harpanya membangunkan akar di bawah tanah.'],
+  ['Ignis','SSR','Mage','Api','Jantung Bara','Ignis membawa bara terakhir dari gunung yang telah padam.'],
+  ['Valen','UR','Fighter','Kegelapan','Fallen King','Valen melebur mahkotanya menjadi pedang untuk merebut kembali takhta.'],
+  ['Tsukiyo','UR','Assassin','Es','Frozen Moonlight','Dua katana Tsukiyo memantulkan bulan di danau beku.'],
+  ['Aureon','UR','Archer','Cahaya','Crown of Heaven','Aureon membidik dengan busur yang talinya terbuat dari cahaya fajar.']
 ]
 // Keep the original atlas coordinates when swapping party and gallery slots.
 export const heroes=entries.map(([name,tier,role,element,title,lore],i)=>({
   name,tier,role,element,title,lore,
-  pack:tier==='UR'||['Bram','Veya','Zuri','Ivo','Rin','Garet','Faye','Kaizen','Elowen','Darius','Pip','Mina','Renzo','Kira','Oryn','Selene','Atlas','Elysia'].includes(name)?name:null,
+  pack:tier==='UR'||['Bram','Veya','Zuri','Ivo','Rin','Garet','Faye','Kaizen','Elowen','Darius','Pip','Mina','Renzo','Kira','Oryn','Selene','Atlas','Elysia',
+    'Niko','Tessa','Lio','Akari','Baldur','Noelle','Zephyr','Ragnar','Marina','Yoru','Celia','Ignis'].includes(name)?name:null,
   originalSlot:i,
   sheet:i<5?'heroes':'atlas'+Math.floor((i-5)/8),
   tile:i<5?i:(i-5)%8

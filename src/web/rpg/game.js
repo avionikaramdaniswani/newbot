@@ -1,4 +1,4 @@
-import {names,official,roster,bonus,base,team,resolve} from './skills.js?v=party23'
+import {names,official,roster,bonus,base,team,resolve} from './skills.js?v=party38'
 export {names}
 export const slots=['Senjata','Zirah','Cincin','Kalung','Helm','Sepatu']
 export const rarity=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Ancient','Divine','Celestial','Eternal']
@@ -35,7 +35,9 @@ export const banners=[
   {name:'Lumi',title:'Celestial Oath',color:'#ffdb83'},
   {name:'Raigor',title:'Violet Tempest',color:'#cd9aff'},
   {name:'Amara',title:'Sacred Bloom',color:'#ffa4ce'},
-  {name:'Elysia',title:'Astral Reverie',color:'#ffe4a2'}
+  {name:'Elysia',title:'Astral Reverie',color:'#ffe4a2'},
+  {name:'Tsukiyo',title:'Frozen Moonlight',color:'#acf4ff'},
+  {name:'Aureon',title:'Crown of Heaven',color:'#ffcd65'}
 ]
 export const regular=official.filter(h=>!banners.some(b=>b.name===h.name))
 const period=14*86400000

@@ -1,10 +1,25 @@
-import {heroes} from './heroes.js?v=party23'
+import {heroes} from './heroes.js?v=party38'
 
 export const official=heroes.filter(h=>h.pack)
 export const roster=Object.fromEntries(official.map(h=>[h.name,h]))
 export const names=official.slice(0,5).map(h=>h.name)
 export const base={Assassin:[.8,1.3],Tank:[1.45,.8],Fighter:[1,1.25],Archer:[.85,1.1],Mage:[.8,1.3],Healer:[.9,.9]}
 export const skills={
+  Niko:[['Kunai','100% ATK ke belakang.'],['Ambush','+15% damage saat HP target di atas 70%.'],['Wind Cut','320% ATK ke belakang.']],
+  Tessa:[['Chop','110% ATK ke depan.'],['Rock Skin','Perisai diri 20% ATK setiap aksi.'],['Fault Line','240% ATK ke semua musuh.']],
+  Lio:[['Volt Sling','95% ATK ke depan.'],['Ricochet','Pantulan 35% ATK ke musuh kedua.'],['Overload','330% ATK ke depan.']],
+  Akari:[['Fan Dance','115% ATK ke belakang.'],['Foxfire','Bakar target selama 2 giliran, 25% ATK tiap giliran.'],['Fire Festival','280% ATK dan bakar semua musuh.']],
+  Baldur:[['Skull Bash','95% ATK dan pancing musuh depan 1 giliran.'],['Oath','Perisai diri 6% HP maks. tiap aksi.'],['Dark Keep','Perisai tim 18% HP maks. Baldur.']],
+  Noelle:[['Snowdrop','Pulihkan 105% ATK ke rekan paling terluka atau serang jika sehat.'],['Fleece','Perisai 35% ATK saat menyembuhkan.'],['Whiteout','Pulihkan tim 180% ATK.']],
+  Zephyr:[['Gust','110% ATK ke depan.'],['Draft','Tambahan 50% ATK ke belakang.'],['Cyclone','300% ATK ke semua musuh.']],
+  Ragnar:[['Ice Cleave','135% ATK ke depan.'],['Rime','Peluang 25% membekukan setiap target.'],['Avalanche','380% ATK ke depan, 200% ke lainnya.']],
+  Marina:[['Broadside','120% ATK ke depan.'],['High Tide','+25% damage selama HP di atas 60%.'],['Salvo','5 tembakan acak, masing-masing 105% ATK.']],
+  Yoru:[['Twin Fang','2 tebasan 65% ATK ke HP terendah.'],['Thunder','+25% damage kritis.'],['Oni Rush','5 tebasan 110% ATK ke HP terendah.']],
+  Celia:[['Chord','Pulihkan 115% ATK ke rekan paling terluka atau serang jika sehat.'],['Echo','Pulihkan diri 40% ATK tiap aksi.'],['Earth Song','Pulihkan tim 220% ATK.']],
+  Ignis:[['Flare','125% ATK ke depan.'],['Cinder','Bakar target 2 giliran, 35% ATK tiap giliran.'],['Eruption','340% ATK dan bakar semua musuh.']],
+  Valen:[['Kingsbane','145% ATK ke depan.'],['Blood Pact','Pulihkan 15% damage yang diberikan.'],['Fallen King','470% ATK ke depan, 230% ke lainnya.']],
+  Tsukiyo:[['Moon Cut','2 tebasan 70% ATK ke belakang.'],['Cold Edge','+30% damage saat HP target di bawah 50%.'],['Frozen Moonlight','450% ATK ke belakang, 200% ke lainnya. Peluang Freeze 45%.']],
+  Aureon:[['Sunshot','130% ATK ke depan.'],['Halo','Tambahan 60% ATK ke musuh dengan HP tertinggi.'],['Crown of Heaven','380% ATK ke semua musuh.']],
   Rin:[['Twin Daggers','Dua tusukan 55% ATK ke musuh terlemah.'],['Ambush','Bonus 20% damage ke target di bawah 50% HP.'],['Nightfall','Empat tusukan 85% ATK.']],
   Garet:[['Hammer Blow','95% ATK ke musuh depan.'],['Molten Plate','Perisai diri 4% HP setiap giliran.'],['Lava Quake','180% ATK ke semua musuh dan tarik perhatian selama 2 giliran.']],
   Faye:[['Petal','Pulihkan 90% ATK ke kawan terluka atau serang.'],['Breeze','Perisai diri 25% ATK setiap giliran.'],['Spring Garden','Pulihkan semua rekan sebesar 170% ATK.']],
@@ -112,6 +127,10 @@ export function resolve(s,p,random){
     if(!t?.hp)return
     const crit=random()<p[name].critical
     if(crit&&name==='Lumi')a.energy=Math.min(100,a.energy+10)
+    if(name==='Niko'&&t.hp>t.max*.7)mult*=1+.15*passive
+    if(name==='Marina'&&a.hp>a.max*.6)mult*=1+.25*passive
+    if(name==='Tsukiyo'&&t.hp<t.max*.5)mult*=1+.3*passive
+    if(name==='Yoru'&&crit)mult*=1+.25*passive
     if(name==='Rin'&&t.hp<t.max*.5)mult*=1+.2*passive
     if(name==='Renzo'&&a.hp>a.max*.5)mult*=1+.1*passive
     if(name==='Kaizen'&&crit)mult*=1+.15*passive
@@ -131,12 +150,83 @@ export function resolve(s,p,random){
       a.energy=Math.min(100,a.energy+15)
     }
     record(t,amount,'damage',crit)
+    if(name==='Valen')heal(a,amount*.15*passive)
     if(name==='Selene')heal(a,amount*.12*passive)
   }
   function freeze(t,chance){
     if(random()<chance*(1-(t.resist||0)))t.skip=true
   }
+  const back=enemies.at(-1)
   switch(name){
+    case 'Niko':strike(back,ult?3.2:1);break
+    case 'Tessa':
+      if(ult)enemies.forEach(t=>strike(t,2.4))
+      else strike(front,1.1)
+      shield(a,atk*.2*passive)
+      break
+    case 'Lio':
+      strike(front,ult?3.3:.95)
+      strike(enemies[1],.35*passive)
+      break
+    case 'Akari':
+    case 'Ignis': {
+      const fox=name==='Akari'
+      for(const t of ult?enemies:[fox?back:front]){
+        strike(t,ult?(fox?2.8:3.4):(fox?1.15:1.25))
+        t.fire=Math.max(t.burn?t.fire:0,Math.round(atk*(fox?.25:.35)*passive))
+        t.burn=2
+      }
+      break
+    }
+    case 'Baldur':
+      if(ult)allies().forEach(t=>shield(t,a.max*.18*scale))
+      else {strike(front,.95);front.bait=from;front.taunt=1}
+      shield(a,a.max*.06*passive)
+      break
+    case 'Noelle':
+    case 'Celia': {
+      const ice=name==='Noelle'
+      const group=allies().sort((x,y)=>x.hp/x.max-y.hp/y.max)
+      if(!ult&&group[0].hp===group[0].max)strike(front,1)
+      else for(const t of ult?group:group.slice(0,1)){
+        heal(t,atk*(ult?(ice?1.8:2.2):(ice?1.05:1.15)))
+        if(ice)shield(t,atk*.35*passive)
+      }
+      if(!ice)heal(a,atk*.4*passive)
+      break
+    }
+    case 'Zephyr':
+    case 'Aureon': {
+      const sun=name==='Aureon'
+      if(ult)enemies.forEach(t=>strike(t,sun?3.8:3))
+      else strike(front,sun?1.3:1.1)
+      strike(sun?living().sort((x,y)=>y.hp-x.hp)[0]:back,(sun?.6:.5)*passive)
+      break
+    }
+    case 'Ragnar':
+    case 'Valen': {
+      const ice=name==='Ragnar'
+      for(const t of ult?enemies:[front]){
+        strike(t,ult?(t===front?(ice?3.8:4.7):(ice?2:2.3)):(ice?1.35:1.45))
+        if(ice)freeze(t,.25*passive)
+      }
+      break
+    }
+    case 'Marina':
+      if(ult)for(let i=0;i<5;i++){
+        const targets=living()
+        if(!targets.length)break
+        strike(targets[Math.floor(random()*targets.length)],1.05)
+      }
+      else strike(front,1.2)
+      break
+    case 'Yoru':
+      for(let i=0;i<(ult?5:2);i++)strike(living().sort((x,y)=>x.hp-y.hp)[0],ult?1.1:.65)
+      break
+    case 'Tsukiyo':
+      if(ult)for(const t of enemies){strike(t,t===back?4.5:2);freeze(t,.45)}
+      else {strike(back,.7);strike(back,.7)}
+      break
     case 'Rin':
     case 'Selene': {
       const target=enemies.sort((x,y)=>x.hp-y.hp)[0]

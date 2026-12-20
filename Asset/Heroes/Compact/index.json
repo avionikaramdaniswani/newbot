@@ -1293,6 +1293,846 @@
         "fps": 20,
         "impact": null
       }
+    },
+    "Niko": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Tessa": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Lio": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Akari": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Baldur": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Noelle": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Zephyr": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Ragnar": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Marina": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Yoru": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Celia": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Ignis": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Valen": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Tsukiyo": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
+    },
+    "Aureon": {
+      "idle": {
+        "start": 0,
+        "count": 24,
+        "fps": 15,
+        "impact": null
+      },
+      "run": {
+        "start": 24,
+        "count": 20,
+        "fps": 24,
+        "impact": null
+      },
+      "attack_1": {
+        "start": 44,
+        "count": 20,
+        "fps": 24,
+        "impact": 9
+      },
+      "attack_2": {
+        "start": 64,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "attack_3": {
+        "start": 88,
+        "count": 24,
+        "fps": 24,
+        "impact": 11
+      },
+      "ultimate": {
+        "start": 112,
+        "count": 32,
+        "fps": 24,
+        "impact": 16
+      },
+      "hit": {
+        "start": 144,
+        "count": 16,
+        "fps": 24,
+        "impact": 4
+      },
+      "death": {
+        "start": 160,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      },
+      "victory": {
+        "start": 184,
+        "count": 24,
+        "fps": 20,
+        "impact": null
+      }
     }
   }
 }

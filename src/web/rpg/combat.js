@@ -84,9 +84,9 @@ export async function attack(scene,units,e,speed){
   const actor=units[e.from],victim=units[e.to]
   const {node,sprite}=actor
   const target=victim.sprite
-  const ranged=e.heal||['Ivo','Sylva','Raigor','Veya','Amara','Kira','Darius','Elowen','Mina','Elysia','Pip','Faye'].includes(actor.pack)
+  const ranged=e.heal||['Ivo','Sylva','Raigor','Veya','Amara','Kira','Darius','Elowen','Mina','Elysia','Pip','Faye','Lio','Marina','Noelle','Celia','Zephyr','Ignis','Aureon'].includes(actor.pack)
   const enemy=e.from>=5,dir=enemy?-1:1
-  const color=({Bram:0xedbc77,Zuri:0xff8750,Ivo:0x8beaff,Veya:0xd1a0ff,Lumi:0xffe282,Neris:0x65beff,Sylva:0x89eabd,Raigor:0xcb99ff,Amara:0xffec97,Atlas:0xedbc77,Darius:0xedbc77,Kira:0xff8750,Garet:0xff8750,Rin:0xcf99ff,Selene:0xcf99ff,Pip:0x65beff,Mina:0xffec97,Elysia:0xffec97,Faye:0x89eabd,Renzo:0x89eabd,Kaizen:0xcb99ff,Oryn:0x8beaff,Elowen:0x8beaff})[actor.pack]??0xff5367
+  const color=({Niko:0x89eabd,Tessa:0xedbc77,Lio:0xcb99ff,Akari:0xff8750,Baldur:0xcf99ff,Noelle:0x8beaff,Zephyr:0x89eabd,Ragnar:0x8beaff,Marina:0x65beff,Yoru:0xcb99ff,Celia:0xedbc77,Ignis:0xff8750,Valen:0xcf99ff,Tsukiyo:0x8beaff,Aureon:0xffec97,Bram:0xedbc77,Zuri:0xff8750,Ivo:0x8beaff,Veya:0xd1a0ff,Lumi:0xffe282,Neris:0x65beff,Sylva:0x89eabd,Raigor:0xcb99ff,Amara:0xffec97,Atlas:0xedbc77,Darius:0xedbc77,Kira:0xff8750,Garet:0xff8750,Rin:0xcf99ff,Selene:0xcf99ff,Pip:0x65beff,Mina:0xffec97,Elysia:0xffec97,Faye:0x89eabd,Renzo:0x89eabd,Kaizen:0xcb99ff,Oryn:0x8beaff,Elowen:0x8beaff})[actor.pack]??0xff5367
   const totals=new Map()
   for(const h of e.hits||[e]){
     const prior=totals.get(h.to)

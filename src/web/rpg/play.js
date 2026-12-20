@@ -1,10 +1,10 @@
-import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=party23'
-import {gateFor,town,building,refreshHaven} from './haven.js?v=party23'
-import {showFigure,animateFigure} from './figures.js?v=party23'
-import {heroes,tiers} from './heroes.js?v=party23'
-import {attack,idle,prepareClip} from './combat.js?v=party23'
-import {official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=party23'
-import {accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=party23'
+import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=party38'
+import {gateFor,town,building,refreshHaven} from './haven.js?v=party38'
+import {showFigure,animateFigure} from './figures.js?v=party38'
+import {heroes,tiers} from './heroes.js?v=party38'
+import {attack,idle,prepareClip} from './combat.js?v=party38'
+import {official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=party38'
+import {accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=party38'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -579,7 +579,7 @@ async function boot(){
 boot().catch(err=>{clearTimeout(window.rpgTimer);window.rpgFail(err.message)})
 if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390*density,height:520*density,parent:'scene',transparent:true,pixelArt:false,antialias:true,
  scene:{preload(){this.load.on('loaderror',preloadFailure);
-  this.load.json('compact','/rpg/hd/Compact/index.json?v=party23')
+  this.load.json('compact','/rpg/hd/Compact/index.json?v=party38')
   for(const {pack} of heroes.slice(0,5)){
     if(pack)this.load.spritesheet(pack,'/rpg/hd/Compact/'+pack+'.webp',{frameWidth:128,frameHeight:128})
   }
