@@ -1,8 +1,8 @@
-import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=cards41'
+import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=art42'
 import {gateFor,town,building,refreshHaven} from './haven.js?v=cards41'
-import {showFigure,animateFigure} from './figures.js?v=party38'
-import {heroes,tiers,galleryIds} from './heroes.js?v=cards41'
-import {attack,idle,prepareClip} from './combat.js?v=party38'
+import {showFigure,animateFigure} from './figures.js?v=art42'
+import {paintedHeroes,heroes,tiers,galleryIds} from './heroes.js?v=art42'
+import {attack,idle,prepareClip} from './combat.js?v=art42'
 import {cardName,selectedCard,official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=cards41'
 import {ascensionCost,maxCP,slotCost,salvage,expendable,accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=cards41'
 
@@ -42,6 +42,10 @@ function notice(msg){
 }
 const density=Math.min(3,Math.max(1,Math.ceil(window.devicePixelRatio||1)))
 function preloadFailure(){window.rpgFail('Sprite gagal dimuat')}
+function loadPack(loader,name){
+  if(paintedHeroes.has(name))loader.image(name,'/rpg/hd/Detail/'+name+'/battle.webp?v=art42')
+  else loader.spritesheet(name,'/rpg/hd/Compact/'+name+'.webp',{frameWidth:128,frameHeight:128})
+}
 function create(){
   this.load.off('loaderror',preloadFailure)
   this.cameras.main.setZoom(density).centerOn(195,260)
@@ -61,7 +65,7 @@ function create(){
       portraits.push(pack?portrait(pack):originalFigures[i])
     }
     const sprite=this.add.sprite(0,0,key,frame).setOrigin(.5,1)
-    if(pack)sprite.setTexture(pack,atlas.heroes[pack].idle.start).setOrigin(...atlas.origin)
+    if(pack)sprite.setTexture(pack,paintedHeroes.has(pack)?undefined:atlas.heroes[pack].idle.start).setOrigin(...atlas.origin)
     const bar=this.add.rectangle(-21,4,42,4,0x080911).setOrigin(0)
     const fill=this.add.rectangle(-21,4,42,3,i<5?0x60ed97:0xf76356).setOrigin(0)
     const node=this.add.container(0,0,[this.add.ellipse(0,0,49,11,0x000000,.5),sprite,bar,fill]).setVisible(false)
@@ -117,12 +121,12 @@ function render(){
 }
 const fmt=n=>Number(n).toLocaleString('id-ID')
 let bagHero='Zuri',trained=0
-const portrait=n=>'/rpg/hd/Detail/'+n+'/portrait-384.webp?v=1'
+const portrait=n=>'/rpg/hd/Detail/'+n+'/portrait-384.webp?v=art42'
 document.addEventListener('error',e=>{
   const img=e.target
   if(img.tagName!=='IMG'||!img.src.includes('/rpg/hd/Detail/'))return
-  if(img.src.endsWith('portrait-384.webp?v=1'))img.src=new URL('portrait-1024.png?v=2',img.src).href
-  else if(img.src.endsWith('portrait-1024.png?v=2'))img.src=new URL('hero-768.png?v=2',img.src).href
+  if(img.src.endsWith('portrait-384.webp?v=art42'))img.src=new URL('portrait-1024.png?v=art42',img.src).href
+  else if(img.src.endsWith('portrait-1024.png?v=art42'))img.src=new URL('hero-768.png?v=art42',img.src).href
 },true)
 function wallet(){
   return '<div class="wallet">'+[['Emas',s.gold],['EXP',s.exp],['Batu',s.stones],['Buku',s.books],['Kristal',s.crystals],['Scroll',s.scrolls]].map(([k,v])=>'<span>'+k+' <b>'+fmt(v)+'</b></span>').join('')+'</div>'
@@ -631,7 +635,7 @@ if(token)window.rpgEngine.then(()=>new Phaser.Game({type:Phaser.CANVAS,width:390
  scene:{preload(){this.load.on('loaderror',preloadFailure);
   this.load.json('compact','/rpg/hd/Compact/index.json?v=party38')
   for(const {pack} of heroes.slice(0,5)){
-    if(pack)this.load.spritesheet(pack,'/rpg/hd/Compact/'+pack+'.webp',{frameWidth:128,frameHeight:128})
+    if(pack)loadPack(this.load,pack)
   }
   this.load.image('actors','/rpg/actors.webp');this.load.image('party','/rpg/party.webp')},create,
  update(t){
@@ -652,7 +656,7 @@ async function loadTeam(lineup){
   const load=scene.load
   await new Promise(resolve=>{
     load.once('complete',resolve)
-    for(const n of missing)load.spritesheet(n,'/rpg/hd/Compact/'+n+'.webp',{frameWidth:128,frameHeight:128})
+    for(const n of missing)loadPack(load,n)
     if(!load.isLoading())load.start()
   })
   if(missing.some(n=>!scene.textures.exists(n)))throw Error('Sprite tim belum termuat')
@@ -665,7 +669,7 @@ function syncTeam(){
     if(unit.pack===pack)return
     unit.pack=pack
     unit.clips=atlas.heroes[pack]
-    unit.sprite.setTexture(pack,unit.clips.idle.start).setOrigin(...atlas.origin)
+    unit.sprite.setPosition(0,0).setAngle(0).setTexture(pack,paintedHeroes.has(pack)?undefined:unit.clips.idle.start).setOrigin(...atlas.origin)
   })
   for(const pack of old)if(!s.lineup.includes(pack)){
     scene.textures.remove(pack)

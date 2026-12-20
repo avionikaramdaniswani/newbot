@@ -1,6 +1,6 @@
 import {space,bannerAt,regular,summonPrice} from './game.js?v=cards41'
-import {heroes,tiers} from './heroes.js?v=cards41'
-import {showFigure} from './figures.js?v=party38'
+import {heroes,tiers} from './heroes.js?v=art42'
+import {showFigure} from './figures.js?v=art42'
 
 const $=id=>document.getElementById(id)
 const getHero=name=>heroes.find(h=>h.name===name)
@@ -92,7 +92,7 @@ function summary(){
   clearTimeout(timeout)
   overlay('<h2>Hasil Summon</h2><div class="starResults">'+results.map(({name,duplicate})=>{
     const {tier}=getHero(name)
-    return '<div style="--rank:'+tiers[tier]+'"><img src="/rpg/hd/Detail/'+name+'/portrait-384.webp?v=1" alt=""><b>'+name+'</b><small>'+tier+' · '+(duplicate?'Duplikat':'Baru')+'</small></div>'
+    return '<div style="--rank:'+tiers[tier]+'"><img src="/rpg/hd/Detail/'+name+'/portrait-384.webp?v=art42" alt=""><b>'+name+'</b><small>'+tier+' · '+(duplicate?'Duplikat':'Baru')+'</small></div>'
   }).join('')+'</div><button data-done>Selesai</button>')
 }
 export function finishSummon(s,pulls,error){

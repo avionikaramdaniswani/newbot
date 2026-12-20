@@ -1,4 +1,4 @@
-import {heroes} from './heroes.js?v=party38'
+import {heroes,paintedHeroes} from './heroes.js?v=art42'
 
 let current
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -18,9 +18,46 @@ async function showChibi(host,hero){
   host.replaceChildren(canvas)
   function staticPose(){
     const preview=new Image()
-    preview.onerror=()=>{canvas.style.background='center / contain no-repeat url(/rpg/hd/Detail/'+hero.name+'/portrait-1024.png)'}
-    preview.src='/rpg/hd/Detail/'+hero.name+'/hero-768.png'
+    preview.onerror=()=>{canvas.style.background='center / contain no-repeat url(/rpg/hd/Detail/'+hero.name+'/portrait-1024.png?v=art42)'}
+    preview.src='/rpg/hd/Detail/'+hero.name+'/hero-768.png?v=art42'
     canvas.style.background='center / contain no-repeat url('+preview.src+')'
+  }
+  if(paintedHeroes.has(hero.name)){
+    staticPose()
+    canvas.style.aspectRatio='1'
+    canvas.style.maxWidth='100%'
+    canvas.style.transformOrigin='50% 95%'
+    const ctx=canvas.getContext('2d')
+    let start=-Infinity,ultimate=false
+    canvas.onkeydown=e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();canvas.click()}
+    }
+    canvas.onclick=e=>{
+      if(reduced.matches)return
+      start=performance.now()
+      ultimate=e.detail?.pose==='ultimate'
+    }
+    current={draw(time){
+      if(!canvas.isConnected||reduced.matches)return
+      const phase=time*2*Math.PI/speeds[hero.role]
+      const p=Math.min(1,Math.max(0,(performance.now()-start)/(ultimate?930:560)))
+      const pulse=Math.sin(p*Math.PI)
+      const dx=ultimate?0:Math.sin(2*Math.PI*p)*-12*pulse
+      canvas.style.translate=dx+'% '+(-1.1*(1-Math.cos(phase))-pulse*(ultimate?8:3))+'%'
+      canvas.style.rotate=(Math.sin(phase)*1.2+dx*.65)+'deg'
+      ctx.clearRect(0,0,512,512)
+      ctx.fillStyle=colors[hero.element]||'#ffe9a4'
+      for(let j=0;j<14;j++){
+        const a=j*2.4+phase*.3
+        const radius=165+42*Math.sin(j)+pulse*35
+        const x=256+radius*Math.cos(a),y=268+radius*Math.sin(a)
+        ctx.globalAlpha=.25+.24*Math.sin(j+phase*2)+pulse*.45
+        const r=3+pulse*(ultimate?10:4)
+        ctx.fillRect(x-1,y-r,2,2*r)
+        ctx.fillRect(x-r,y-1,2*r,2)
+      }
+    }}
+    return
   }
   if(reduced.matches){
     staticPose()

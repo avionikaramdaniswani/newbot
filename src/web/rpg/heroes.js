@@ -100,3 +100,6 @@ export function galleryIds(owned,{index=false,tier='',role='',descending=false}=
     return (index&&!descending?delta:-delta)||(!index&&owned[y.name].level-owned[x.name].level)||x.name.localeCompare(y.name)
   })
 }
+
+// Single-pose UR artwork uses game-driven motion instead of the legacy atlases.
+export const paintedHeroes=new Set(['Lumi','Amara','Raigor','Neris','Sylva'])

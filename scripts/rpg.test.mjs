@@ -211,6 +211,12 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
       assert.equal(sheet.headers['content-type'],'image/webp')
       assert.equal(Object.values(compact.heroes[hero.name]).reduce((n,c)=>n+c.count,0),208)
     }
+    if(['Amara','Lumi','Neris','Raigor','Sylva'].includes(hero.name)){
+      const pose=await app.inject('/rpg/hd/Detail/'+hero.name+'/battle.webp?v=art42')
+      assert.equal(pose.statusCode,200)
+      const {width,height,hasAlpha}=await sharp(pose.rawPayload).metadata()
+      assert.deepEqual([width,height,hasAlpha],[512,512,true])
+    }
     const {battle,detail}=manifest.heroes[hero.name]
     async function checkImage(path,w,h){
       const response=await app.inject('/rpg/hd/'+path)
@@ -717,4 +723,15 @@ test('Six-star ascension uses tier-specific crystal costs before consuming any c
   assert.ok(step(s,'ascend',id))
   assert.equal(s.crystals,0)
   assert.equal(s.heroes.Lumi.stars,6)
+})
+
+test('Painted UR battle poses skip legacy atlases and animate without swapping texture',async()=>{
+  const {idle,prepareClip}=await import('../src/web/rpg/combat.js')
+  for(const pack of ['Amara','Lumi','Neris','Raigor','Sylva']){
+    const sprite={setPosition(x,y){this.y=y;return this},setAngle(a){this.angle=a}}
+    const unit={pack,sprite,node:{visible:true},clips:{idle:{fps:15,count:24}}}
+    for(const clip of ['idle','attack_1','ultimate','hit','victory'])assert.equal(prepareClip(unit,clip),undefined)
+    idle([unit],400)
+    assert.ok(sprite.y<0&&Number.isFinite(sprite.angle))
+  }
 })

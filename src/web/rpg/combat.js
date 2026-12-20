@@ -1,3 +1,4 @@
+import {paintedHeroes} from './heroes.js?v=art42'
 const clamp=x=>Math.min(1,Math.max(0,x))
 const smooth=x=>x*x*(3-2*x)
 const out=x=>1-(1-x)**3
@@ -26,7 +27,7 @@ function trimActions(scene){
   }
 }
 export function prepareClip(unit,action){
-  if(!unit.pack)return
+  if(!unit.pack||paintedHeroes.has(unit.pack))return
   const scene=unit.sprite.scene
   const key=hdKey(unit.pack,action)
   if(scene.textures.exists(key)){
@@ -51,6 +52,14 @@ export function prepareClip(unit,action){
   return ready
 }
 function poseHero({sprite,clips,pack},action,progress){
+  if(paintedHeroes.has(pack)){
+    const phase=progress*pi*2
+    if(action==='idle'||action==='victory'){
+      const rise=action==='idle'?1-Math.cos(phase):12*Math.abs(Math.sin(phase))
+      sprite.setPosition(0,-rise).setAngle(Math.sin(phase)*1.3)
+    }
+    return
+  }
   const {start,count}=clips[action]
   const offset=Math.min(count-1,Math.floor(clamp(progress)*count))
   const hd=hdKey(pack,action)
