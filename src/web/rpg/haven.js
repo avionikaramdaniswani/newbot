@@ -1,4 +1,5 @@
-import {equipment,gearIcon,lockedAt,havenRewards,passGoal,scrollPrices,boosts,cost,stones,chance,slots,owner,rarity} from './game.js?v=gear43'
+import {maxPlus,mainStats,labels} from './gear.js?v=stats44'
+import {equipment,gearIcon,lockedAt,havenRewards,passGoal,scrollPrices,boosts,cost,stones,chance,slots,owner,rarity} from './game.js?v=stats44'
 
 const places=[
   ['pass','Event Pass',50,5,43,26],
@@ -48,8 +49,8 @@ function merchant(s,name){
 function forge(s,color){
   return '<h3>'+s.gold.toLocaleString('id-ID')+' emas · '+s.stones+' batu</h3><p>Setelah 5 kegagalan, tempa berikutnya pasti berhasil.</p>'+
     (s.bag.map(item=>{
-      const max=item.plus>=30
-      return '<div class="hallRow">'+gearIcon(item)+'<b style="color:'+color(item.rank)+'">'+equipment(item).name+' +'+item.plus+'<small>'+rarity[item.rank]+' · '+(owner(s,item.id)||'Tas')+' · Power '+item.power+'</small>'+
+      const max=item.plus>=maxPlus(item)
+      return '<div class="hallRow">'+gearIcon(item)+'<b style="color:'+color(item.rank)+'">'+equipment(item).name+' +'+item.plus+'<small>'+rarity[item.rank]+' · '+(owner(s,item.id)||'Tas')+' · Lv. '+item.floor+'</small><small>'+Object.entries(mainStats(item)).map(([k,v])=>labels[k]+' +'+v+(k.startsWith('flat')?'':'%')).join(' · ')+'</small>'+
       (max?'':'<small>'+cost(item).toLocaleString('id-ID')+' emas · '+stones(item)+' batu</small>')+'</b><button data-smith="'+item.id+'" '+(max||s.stones<stones(item)||s.gold<cost(item)?'disabled':'')+'>'+(max?'MAX':'Tempa '+chance(item)+'%')+'</button></div>'
     }).join('')||'<p>Tas kosong. Cari equipment di Menara.</p>')
 }

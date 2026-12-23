@@ -458,3 +458,14 @@ header{gap:7px;padding:8px 11px}
 #gearRow .gearIcon{width:90%;height:32px;margin:auto}
 .grid [data-id]{min-width:0;padding:6px 2px}
 .grid [data-id] small{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+.itemStats{margin:10px 0;padding:12px;border:1px solid #42526a;border-radius:10px;background:#101927;font:13px/1.5 system-ui}
+.itemStats header,.subLine{display:flex;align-items:center;gap:9px}
+.itemStats header{margin-bottom:6px}
+.itemStats small{display:block;color:#bbc8d9;font-size:12px}
+.itemStats strong,.setInfo .on{color:#85e1bd}
+.subLine button{margin-left:auto;padding:5px 12px;font-size:12px}
+.subLine{padding:4px 0;border-bottom:1px solid #ffffff12}
+.setInfo,.dossier .setInfo{margin:8px 0;color:#aebbd2}
+.setInfo summary,#gearEffects summary{color:#ffdc92;cursor:pointer;padding:5px 0}
+#gearEffects{line-height:1.65}

@@ -1,4 +1,4 @@
-import {space,bannerAt,regular,summonPrice} from './game.js?v=gear43'
+import {space,bannerAt,regular,summonPrice} from './game.js?v=stats44'
 import {heroes,tiers} from './heroes.js?v=art42'
 import {showFigure} from './figures.js?v=art42'
 

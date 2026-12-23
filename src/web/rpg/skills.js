@@ -111,6 +111,12 @@ export function resolve(s,p,random){
   const living=()=>s.mobs.filter(m=>m.hp)
   const allies=()=>s.party.filter(h=>h.hp)
   const hits=[]
+  const gear=p[name]?.gear
+  function gainMP(t,points,g){
+    const value=points*(1+g.mp/100)+(t.mpRemainder||0)
+    t.energy=Math.min(100,t.energy+Math.floor(value))
+    t.mpRemainder=t.energy===100?0:value%1
+  }
   const skill=name?s.heroes[selectedCard(s,name)].skills:[1,1,1]
   const passive=1+.06*(skill[1]-1)
   const scale=1+.08*(skill[ult?2:0]-1)
@@ -121,14 +127,15 @@ export function resolve(s,p,random){
   function result(main=hits[0]){
     return {from,ult,hits,...main,heal:['heal','shield','revive'].includes(main.kind)}
   }
-  function heal(t,n,lotus=false){
+  function heal(t,n,lotus=false,amplify=true){
+    if(amplify)n*=1+gear.heal/100
     const amount=Math.min(t.max-t.hp,Math.round(n))
     t.hp+=amount
-    if(lotus){t.regen=2;t.regenRate=.05*passive}
+    if(lotus){t.regen=2;t.regenRate=.05*passive*(1+gear.heal/100)}
     record(t,amount,'heal')
   }
   function shield(t,n){
-    t.shield=Math.max(t.shield||0,Math.round(n))
+    t.shield=Math.max(t.shield||0,Math.round(n*(1+gear.shield/100)))
     record(t,t.shield,'shield')
   }
   if(from>=5){
@@ -150,26 +157,34 @@ export function resolve(s,p,random){
     const critical=random()<(a.crit||0)
     const raw=Math.max(2,a.atk*(a.weak?.7:1)*(critical?1.5:1)-p[victim].defense)
     if(a.weak)a.weak--
-    const dmg=Math.round(raw*(victim==='Bram'?1-.15*strength(victim):1)*(t.guard?.8:1))
+    const defense=p[victim].gear
+    const reduction=1-(victim==='Bram'?1-.15*strength(victim):1)*(t.guard?.8:1)*(1-defense.reduction/100)
+    const dmg=Math.round(raw*(1-Math.min(.4,reduction)))
     const absorbed=Math.min(t.shield||0,dmg)
     t.shield=(t.shield||0)-absorbed
     const amount=Math.min(t.hp,dmg-absorbed)
     t.hp-=amount
-    t.energy=Math.min(100,t.energy+5)
+    gainMP(t,5,defense)
+    // Guardian debuff: resistance lowers the chance of losing MP.
+    if(a.art===7&&s.wave>=100&&amount>0&&random()<.2*(1-defense.resist/100)){
+      t.energy=Math.max(0,t.energy-5)
+    }
     record(t,amount,'damage',critical)
     return result(hits.at(-1))
   }
   if(a.guard&&!--a.guard)a.shield=0
-  if(a.regen){a.regen--;heal(a,(a.regenRate||.05)*a.max)}
+  if(a.regen){a.regen--;heal(a,(a.regenRate||.05)*a.max,false,false)}
+  if(gear.regen&&a.hp<a.max)heal(a,gear.regen*a.max/100,false,false)
   if(name==='Neris')heal(a,.05*passive*a.max)
   const first=hits.length
-  a.energy=ult?0:Math.min(100,a.energy+20)
+  if(ult)a.energy=0
+  else gainMP(a,20,gear)
   const atk=p[name].attack*scale*(1+(a.souls||0)*.05*passive)
   const enemies=living(),front=enemies[0]
   function strike(t,mult){
     if(!t?.hp)return
     const crit=random()<p[name].critical
-    if(crit&&name==='Lumi')a.energy=Math.min(100,a.energy+10)
+    if(crit&&name==='Lumi')gainMP(a,10,gear)
     if(name==='Niko'&&t.hp>t.max*.7)mult*=1+.15*passive
     if(name==='Marina'&&a.hp>a.max*.6)mult*=1+.25*passive
     if(name==='Tsukiyo'&&t.hp<t.max*.5)mult*=1+.3*passive
@@ -184,20 +199,23 @@ export function resolve(s,p,random){
       a.last=id
       mult*=1+a.focus*.08*passive
     }
-    const def=(t.def||0)*(name==='Darius'?1-.3*passive:name==='Sylva'&&!ult?.8:1)
+    const innate=name==='Darius'?.3*passive:name==='Sylva'&&!ult?.2:0
+    const def=(t.def||0)*(1-Math.min(.5,innate+gear.pierce/100))
+    mult*=1+((ult?gear.ult:gear.basic)+(t.art===7?gear.boss:0)+(enemies.length>1?gear.area:0))/100
     let amount=Math.min(t.hp,Math.max(1,Math.round(atk*mult*(crit?p[name].multiplier:1)-def)))
     if(name==='Veya'&&ult&&t.art!==7&&t.hp-amount<t.max*.2)amount=t.hp
     t.hp-=amount
     if(!t.hp&&name==='Veya'){
       a.souls=Math.min(5,(a.souls||0)+1)
-      a.energy=Math.min(100,a.energy+15)
+      gainMP(a,15,gear)
     }
     record(t,amount,'damage',crit)
-    if(name==='Valen')heal(a,amount*.15*passive)
-    if(name==='Selene')heal(a,amount*.12*passive)
+    const innateDrain=name==='Valen'?.15*passive:name==='Selene'?.12*passive:0
+    const drain=Math.min(.35,innateDrain+(gear.drain+(a.hp<a.max*.4?gear.burst:0))/100)
+    if(drain&&a.hp<a.max)heal(a,amount*drain,false,false)
   }
   function freeze(t,chance){
-    if(random()<chance*(1-(t.resist||0)))t.skip=true
+    if(random()<Math.min(1,chance*(1+gear.control/100))*(1-(t.resist||0)))t.skip=true
   }
   const back=enemies.at(-1)
   switch(name){
@@ -216,7 +234,7 @@ export function resolve(s,p,random){
       const fox=name==='Akari'
       for(const t of ult?enemies:[fox?back:front]){
         strike(t,ult?(fox?2.8:3.4):(fox?1.15:1.25))
-        t.fire=Math.max(t.burn?t.fire:0,Math.round(atk*(fox?.25:.35)*passive))
+        t.fire=Math.max(t.burn?t.fire:0,Math.round(atk*(fox?.25:.35)*passive*(1+gear.burn/100)))
         t.burn=2
       }
       break
@@ -308,7 +326,7 @@ export function resolve(s,p,random){
     case 'Kira':
       for(const t of ult?enemies:[front]){
         if(name==='Elowen'){strike(t,ult?3:1.2);freeze(t,.2*passive)}
-        else {strike(t,ult?1.9:1.05);if(random()<.3*passive){t.burn=2;t.fire=Math.round(atk*.2)}}
+        else {strike(t,ult?1.9:1.05);if(random()<.3*passive){t.burn=2;t.fire=Math.round(atk*.2*(1+gear.burn/100))}}
       }
       break
     case 'Darius':
@@ -336,7 +354,7 @@ export function resolve(s,p,random){
       break
     case 'Zuri':
       if(ult)enemies.forEach((t,i)=>strike(t,i?1.4:2.8))
-      else {strike(front,1.1);if(random()<.35){front.burn=2;front.fire=Math.round(atk*.25)}}
+      else {strike(front,1.1);if(random()<.35){front.burn=2;front.fire=Math.round(atk*.25*(1+gear.burn/100))}}
       break
     case 'Ivo':
       if(ult)for(const t of enemies){strike(t,2.2);freeze(t,.6)}

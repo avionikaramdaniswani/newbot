@@ -1,11 +1,13 @@
+import {sets,rarity,thresholds,slugOf,gearStats,maxPlus,makeGear,migrateGear,boostSub,reroll} from './gear.js?v=stats44'
+export {rarity,thresholds}
 import {catalog} from './gearCatalog.js?v=gear43'
-import {names,official,roster,bonus,base,team,resolve,cardName,selectedCard} from './skills.js?v=cards41'
+import {names,official,roster,bonus,base,team,resolve,cardName,selectedCard} from './skills.js?v=stats44'
 export {names}
 export const slots=['Senjata','Zirah','Cincin','Kalung','Helm','Sepatu']
-const sets=Object.keys(catalog)
+
 export function equipment(item){
   // Items earned before sets existed keep a stable appearance through upgrades.
-  const slug=item.set??sets[(item.id-1)%sets.length]
+  const slug=slugOf(item)
   const group=catalog[slug]
   return {name:group.names[item.type],set:group.set,url:'/rpg/gear/'+slug+'/'+item.type+'.webp'}
 }
@@ -13,8 +15,6 @@ export function gearIcon(item){
   const {name,url}=equipment(item)
   return '<img class="gearIcon" loading="lazy" src="'+url+'" alt="'+name+'">'
 }
-export const rarity=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Ancient','Divine','Celestial','Eternal']
-export const thresholds=[1,20,50,100,250,500,1000,2500,5000,10000]
 export const tiers={R:[1,100,6],SR:[1.2,150,6],SSR:[1.45,200,6],UR:[1.75,300,6],EX:[2,400,7]}
 const trainingCost={R:1,SR:1.12,SSR:1.25,UR:1.45,EX:1.7}
 export const limits=n=>tiers[roster[cardName(n)].tier]
@@ -158,17 +158,21 @@ export function stats(s,name){
     const n=cardName(key),id=name?key:selectedCard(s,n)
     const h=s.heroes[id]||hero(),[hp,atk,def,crit,critDamage,basic,passive,ultimate]=base[n]
     const l=h.level-1,f=limits(n)[0]*(1+.15*(h.stars-1))*(1+.16*l+.005*l*l)
-    const [weapon,armor,ring,neck,helm,boots]=h.gear.map(id=>s.bag.find(i=>i.id===id)?.power||0)
+    const gear=gearStats(h.gear.map(id=>id&&s.bag.find(i=>i.id===id)))
     const boost=active.includes(n)&&selectedCard(s,n)===id?b:{power:0,defense:0}
-    const max=Math.round((hp*f+4*neck+7*helm+3*boots)*(1+boost.power/100))
-    const attack=Math.round((atk*f+weapon+.65*ring)*(1+boost.power/100))
-    const defense=Math.round((def*f+armor+.45*boots)*(1+boost.defense/100))
-    const critical=Math.min(.75,crit/100+Math.min(.22,ring*.002)+(n==='Lumi'?.01*(h.skills[1]-1):0))
-    const multiplier=critDamage/100+Math.min(1,neck*.005)
+    const max=Math.round((hp*f+gear.flatHp)*(1+gear.hp/100)*(1+boost.power/100))
+    const attack=Math.round((atk*f+gear.flatAtk)*(1+gear.atk/100)*(1+boost.power/100))
+    const defense=Math.round((def*f+gear.flatDef)*(1+gear.def/100)*(1+boost.defense/100))
+    const critical=Math.min(.85,(crit+gear.crit+(n==='Lumi'?h.skills[1]-1:0))/100)
+    const multiplier=Math.min(3.5,(critDamage+gear.critDmg)/100)
     const [basicLv,passiveLv,ultLv]=h.skills
     const skillPower=(basic*basicLv+passive*passiveLv+ultimate*ultLv)/350
-    const cp=Math.round((attack*5+max*.5+defense*4+attack*critical*(multiplier-1)*5)*(1+skillPower))
-    result[n]={max,attack,defense,critical,multiplier,cp}
+    // Estimate conditional effects at partial uptime. Crit and flat stats already contribute directly.
+    const utility=(gear.drain*.5+gear.burst*.15+gear.reduction*.75+gear.heal*.25+gear.shield*.25+
+      gear.ult*.25+gear.basic*.5+gear.boss*.15+gear.mp*.3+gear.resist*.1+gear.pierce*.15+
+      gear.control*.1+gear.burn*.08+gear.regen+gear.area*.25)/100
+    const cp=Math.round((attack*5+max*.5+defense*4+attack*critical*(multiplier-1)*5)*(1+skillPower)*(1+utility))
+    result[n]={max,attack,defense,critical,multiplier,cp,gear}
   }
   return name?result[cardName(name)]:result
 }
@@ -211,13 +215,14 @@ function accountWin(s,event){
 }
 export function fresh(){
   const s={...supplies(),previousAccess:[],version:0,wave:1,record:0,losses:0,level:1,xp:0,gold:0,exp:0,stones:0,books:0,scrolls:0,crystals:0,pity:0,
-    heroes:{Bram:hero(),Zuri:hero(),Ivo:hero()},lineup:[...names],serial:1,bag:[{id:1,type:0,power:2,plus:0,rank:0}]}
+    heroes:{Bram:hero(),Zuri:hero(),Ivo:hero()},lineup:[...names],serial:1,gearVersion:1,bag:[makeGear(1,0,sets[0],0,1,Math.random)]}
   s.heroes.Zuri.gear[0]=1
   restoreCards(s)
   start(s)
   return s
 }
 export function migrate(s){
+  migrateGear(s)
   if(!s.previousAccess){
     // All six actions were available before account gates were introduced.
     s.previousAccess=['summon','claimPass','upgrade','skill','buyScroll','ascend']
@@ -266,9 +271,8 @@ function drop(s,random,minimum=0){
   let rank=thresholds.filter(v=>s.wave>=v).length-1
   while(rank>0&&random()>.2)rank--
   rank=Math.max(rank,minimum)
-  const power=Math.ceil((2+s.wave*.06+.00010*s.wave**2)*(1+.18*rank))
   const roll=Math.floor(random()*slots.length*sets.length)
-  const item={id:++s.serial,type:Math.floor(roll/sets.length),set:sets[roll%sets.length],rank,plus:0,power}
+  const item=makeGear(++s.serial,Math.floor(roll/sets.length),sets[roll%sets.length],rank,s.wave,random)
   if(s.bag.length<80&&rank>(s.sellRank??-1))s.bag.push(item)
   else {s.gold+=price(item);item.sold=true}
   return item
@@ -300,7 +304,7 @@ function finish(s,win,random,event){
       }
       if(n===100)s.scrolls+=9
       if(milestones[n])event.milestone=milestones[n]
-      if(n===50||n===500)event.item=drop(s,random,n===50?2:4)
+      if(n===50||n===500)event.item=drop(s,random,n===50?1:3)
     }
     if(!event.item&&random()<info.drop)event.item=drop(s,random)
     s.wave++
@@ -430,16 +434,20 @@ export function step(s,action,id,random=Math.random,now=Date.now()){
     if(action==='sell')s.gold+=price(item)
     else s.stones+=1+item.rank
     s.bag.splice(s.bag.indexOf(item),1)
-  }else if(item&&action==='upgrade'&&item.plus<30&&s.gold>=cost(item)&&s.stones>=stones(item)){
+  }else if(item&&action==='reroll'&&!lockedAt(s,'upgrade')&&Number.isInteger(id.index)&&item.subs[id.index]&&s.stones>=stones(item)&&s.gold>=cost(item)){
+    s.stones-=stones(item);s.gold-=cost(item)
+    reroll(item,id.index,random)
+  }else if(item&&action==='upgrade'&&item.plus<maxPlus(item)&&s.gold>=cost(item)&&s.stones>=stones(item)){
     s.gold-=cost(item);s.stones-=stones(item)
     if(random()*100<chance(item)){
       item.fails=0;item.plus++
+      boostSub(item,random)
       item.base??=item.power
       item.power=item.base+Math.ceil(item.base*.085*item.plus)
       event={forged:true}
     }else{item.fails=(item.fails||0)+1;event={forged:false}}
   }else return false
-  if(['level','ascend','equip','unequip','upgrade'].includes(action)){
+  if(['level','ascend','equip','unequip','upgrade','reroll'].includes(action)){
     const p=stats(s)
     s.party.forEach((a,i)=>{
       const max=p[s.lineup[i]]?.max||1

@@ -132,6 +132,8 @@ test('Hero progression, item exclusivity and forge pity are server enforced',()=
   assert.equal(step(s,'sell',1),false)
   assert.ok(step(s,'unequip',{name:'Zuri',item:1}))
   assert.ok(step(s,'equip',{name:'Bram',item:1}))
+  s.bag[0].rank=5
+  s.gold=1e10
   s.bag[0].plus=25
   for(let i=0;i<5;i++)assert.equal(step(s,'upgrade',1,()=>.999).forged,false)
   assert.equal(step(s,'upgrade',1,()=>.999).forged,true)
@@ -749,5 +751,99 @@ test('Painted UR battle poses skip legacy atlases and animate without swapping t
     for(const clip of ['idle','attack_1','ultimate','hit','victory'])assert.equal(prepareClip(unit,clip),undefined)
     idle([unit],400)
     assert.ok(sprite.y<0&&Number.isFinite(sprite.angle))
+  }
+})
+
+import {sets,makeGear,mainStats,gearStats,maxPlus,bonuses as setEffects,subValue,migrateGear} from '../src/web/rpg/gear.js'
+test('All 90 items support six rarities, distinct rolls, scaling and cumulative set bonuses',()=>{
+  assert.equal(sets.length,15)
+  for(const set of sets){
+    const pieces=[]
+    for(let slot=0;slot<6;slot++){
+      for(let rank=0;rank<6;rank++){
+        const i=makeGear(slot+1,slot,set,rank,100,()=>.5)
+        assert.equal(maxPlus(i),5*(rank+1))
+        assert.equal(new Set(i.subs.map(x=>x.key)).size,rank)
+        assert.ok(i.subs.every(x=>!(x.key in mainStats(i))))
+        const high=makeGear(slot+1,slot,set,rank,1000,()=>.5)
+        for(const [k,v] of Object.entries(mainStats(i)))assert.ok(mainStats(high)[k]>v)
+        if(!rank)pieces.push(i)
+      }
+      if(slot%2){
+        const group=gearStats(pieces)
+        for(const [k,v] of Object.entries(setEffects[set][(slot-1)/2]))assert.ok(group[k]>=v,set+' '+k)
+      }
+    }
+  }
+  const split=['blood-reaper','blood-reaper','ocean-guardian','ocean-guardian','arcane-eclipse','arcane-eclipse']
+  const g=gearStats(split.map((set,i)=>makeGear(i+1,i,set,0,100,()=>0)))
+  assert.equal(g.mp,10)
+  assert.ok(g.hp>=10&&g.atk>=8)
+  assert.equal(g.drain,0)
+})
+test('Forge milestones and paid rerolls preserve boosts, reject invalid requests and stop at cap',()=>{
+  const s=fresh()
+  Object.assign(s,{level:8,gold:1e10,stones:100})
+  const item=s.bag[0]=makeGear(1,0,sets[0],1,50,()=>0)
+  for(let j=0;j<5;j++)assert.ok(step(s,'upgrade',1,()=>0).forged)
+  const old=item.subs[0]
+  assert.equal(old.ups,1)
+  assert.ok(subValue(old)>old.base)
+  assert.equal(step(s,'reroll',{item:1,index:1}),false)
+  const gold=s.gold
+  assert.ok(step(s,'reroll',{item:1,index:0},()=>0))
+  assert.equal(s.gold,gold-cost(item))
+  assert.notEqual(item.subs[0].key,old.key)
+  assert.equal(item.subs[0].ups,1)
+  for(let j=5;j<10;j++)assert.ok(step(s,'upgrade',1,()=>0).forged)
+  assert.equal(step(s,'upgrade',1),false)
+  s.gold=0
+  assert.equal(step(s,'reroll',{item:1,index:0}),false)
+})
+test('Legacy gear preserves upgrades, base power, owners and safe sell filters exactly once',()=>{
+  const s=fresh()
+  delete s.gearVersion
+  s.sellRank=6
+  s.bag=[{id:1,type:0,rank:0,plus:26,power:65,base:20},{id:2,type:2,rank:9,plus:0,power:1000}]
+  migrateGear(s,()=>.3)
+  assert.equal(s.sellRank,4)
+  assert.equal(s.heroes.Zuri.gear[0],1)
+  assert.equal(s.bag[0].power,65)
+  assert.equal(s.bag[0].subs.reduce((n,x)=>n+x.ups,0),5)
+  assert.ok(s.bag.every(i=>i.rank===5&&i.floor>=1))
+  const snapshot=structuredClone(s)
+  migrate(s)
+  assert.deepEqual(s,snapshot)
+})
+test('Battle applies gear caps, healing, lifesteal, boss damage and MP resistance',()=>{
+  const s=fresh()
+  const item=s.bag[0]
+  item.subs=['crit','critDmg','drain','reduction','mp','boss','resist','pierce'].map(key=>({key,base:500,ups:0}))
+  const p=stats(s),g=p.Zuri.gear
+  assert.deepEqual([p.Zuri.critical,p.Zuri.multiplier,g.drain,g.reduction,g.mp,g.boss,g.resist,g.pierce],[.85,3.5,35,40,50,80,60,50])
+  s.party[1].hp=5
+  s.cursor=1
+  Object.assign(s.mobs[0],{hp:10000,max:10000,art:7})
+  const hit=resolve(s,p,()=>.99)
+  assert.equal(hit.amount,Math.round(p.Zuri.attack*1.1*1.8))
+  assert.equal(s.party[1].hp,5+Math.round(hit.amount*.35))
+  assert.equal(s.party[1].energy,30)
+  s.wave=100
+  s.party[0].hp=0
+  s.cursor=5
+  resolve(s,p,()=>.1)
+  assert.equal(s.party[1].energy,37)
+})
+
+test('Each forge step improves the percentage main stat, including early rings',()=>{
+  for(let type=0;type<6;type++)for(let rank=0;rank<6;rank++){
+    const item=makeGear(1,type,sets[0],rank,1,()=>0)
+    let previous=mainStats(item)
+    while(item.plus<maxPlus(item)){
+      item.plus++
+      const next=mainStats(item)
+      for(const key of Object.keys(next))if(!key.startsWith('flat'))assert.ok(next[key]>previous[key])
+      previous=next
+    }
   }
 })

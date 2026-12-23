@@ -40,7 +40,7 @@ export async function registerRpg(app,db){
       return reply.type('image/webp').header('Cache-Control','public, max-age=86400').send(await cache)
     })
   }
-  for(const file of ['index.html','gearCatalog.js','summon.js','haven.js','style.css','play.js','skills.js','game.js','heroes.js','figures.js','combat.js','kael.js','sky.js','lantern-forest.png','actors.png','items.png','vault.png','party.png','phaser.js']){
+  for(const file of ['index.html','gear.js','gearCatalog.js','summon.js','haven.js','style.css','play.js','skills.js','game.js','heroes.js','figures.js','combat.js','kael.js','sky.js','lantern-forest.png','actors.png','items.png','vault.png','party.png','phaser.js']){
     const path=file==='phaser.js'?createRequire(import.meta.url).resolve('phaser/dist/phaser.min.js'):new URL('./rpg/'+file,import.meta.url)
     const mime={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',png:'image/png'}[file.split('.').pop()]
     app.get(file==='index.html'?'/rpg':'/rpg/'+file,async (_,reply)=>reply.type(mime)
@@ -103,8 +103,8 @@ export async function registerRpg(app,db){
     }
     const {state}=game
     const enter=action==='enter'||action==='register'
-    if(!state.capacity||!state.previousAccess||!state.boostItems||enter){
-      const legacy=!state.capacity||!state.previousAccess||!state.boostItems
+    if(!state.gearVersion||!state.capacity||!state.previousAccess||!state.boostItems||enter){
+      const legacy=!state.gearVersion||!state.capacity||!state.previousAccess||!state.boostItems
       const previous=state.version
       migrate(state)
       if(legacy)state.version++
