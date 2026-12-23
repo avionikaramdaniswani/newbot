@@ -1,10 +1,10 @@
-import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=art42'
-import {gateFor,town,building,refreshHaven} from './haven.js?v=cards41'
+import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=gear43'
+import {gateFor,town,building,refreshHaven} from './haven.js?v=gear43'
 import {showFigure,animateFigure} from './figures.js?v=art42'
 import {paintedHeroes,heroes,tiers,galleryIds} from './heroes.js?v=art42'
 import {attack,idle,prepareClip} from './combat.js?v=art42'
 import {cardName,selectedCard,official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=cards41'
-import {ascensionCost,maxCP,slotCost,salvage,expendable,accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=cards41'
+import {equipment,gearIcon,ascensionCost,maxCP,slotCost,salvage,expendable,accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=gear43'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -168,14 +168,14 @@ function inventory(id){
   $('heading').textContent='Tas · '+s.bag.length+'/80'
   const html=tabs+(gearType>=0?'<button data-allgear>‹ Semua · '+slots[gearType]+'</button>':'')+wallet()+'<label>Equipment untuk <select id="wearer">'+Object.keys(s.heroes).map(n=>'<option '+(bagHero===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'
   const grid='<div class="grid">'+list.slice().reverse().map(i=>
-    '<button data-id="'+i.id+'" class="'+(i===a?'chosen':'')+'" style="--tier:'+rankColor(i.rank)+'">'+slots[i.type]+' +'+i.plus+'<small>'+ (owner(s,i.id)||rarity[i.rank])+'</small></button>').join('')+'</div>'
+    '<button data-id="'+i.id+'" class="'+(i===a?'chosen':'')+'" style="--tier:'+rankColor(i.rank)+'">'+gearIcon(i)+slots[i.type]+' +'+i.plus+'<small>'+ (owner(s,i.id)||rarity[i.rank])+'</small></button>').join('')+'</div>'
   let panel='<p>'+(gearType>=0?'Belum ada '+slots[gearType].toLowerCase()+'.':'Tas kosong. Kalahkan musuh untuk mencari equipment.')+'</p>'
   if(a){
     const wearer=owner(s,a.id)
     const desc=['ATK','DEF','ATK & Crit','HP & Crit DMG','HP','HP & DEF'][a.type]
     const old=s.bag.find(i=>i.id===s.heroes[bagHero].gear[a.type])
     const diff=a.power-(old?.power||0)
-    panel='<h3 style="color:'+rankColor(a.rank)+'">'+slots[a.type]+' · '+rarity[a.rank]+' +'+a.plus+'</h3><p>'+desc+' · Power '+fmt(a.power)+(wearer?' · '+wearer:' · '+(diff>0?'+':'')+diff+' vs '+bagHero)+'</p><div class="ops">'+
+    panel='<h3 style="color:'+rankColor(a.rank)+'">'+equipment(a).name+' · '+rarity[a.rank]+' +'+a.plus+'</h3><p>'+equipment(a).set+' · '+slots[a.type]+' · '+desc+' · Power '+fmt(a.power)+(wearer?' · '+wearer:' · '+(diff>0?'+':'')+diff+' vs '+bagHero)+'</p><div class="ops">'+
       (wearer?'<button data-act="unequip">Lepas</button>':'<button data-act="equip">Pakai</button><button data-act="sell">Jual · '+fmt(price(a))+'</button><button data-act="recycle">Daur ulang · '+(a.rank+1)+' batu</button>')+'</div>'+
       (a.plus>=30?'<p>Tempa maksimal</p>':'<button class="wide" data-act="upgrade" '+(s.gold<cost(a)||s.stones<stones(a)?'disabled':'')+'>Tempa '+chance(a)+'% · '+fmt(cost(a))+' emas + '+stones(a)+' batu</button><small>Gagal '+(a.fails||0)+'/5 · Setelah 5 gagal, tempa berikutnya pasti berhasil.</small>')
   }
@@ -304,7 +304,7 @@ function updateVitals(){
     row.dataset.gearKey=gearKey
     row.innerHTML=slots.map((label,i)=>{
     const item=s.bag.find(x=>x.id===h?.gear[i])
-    return '<button data-gear="'+(item?.id||0)+'" data-type="'+i+'" '+(h?'':'disabled')+' aria-label="'+label+'" style="--rank:'+(item?rankColor(item.rank):'#8294ac')+'"><svg viewBox="0 0 24 24"><path d="'+gearPaths[i]+'"/></svg><small>'+(item?'+'+item.plus:label)+'</small></button>'
+    return '<button data-gear="'+(item?.id||0)+'" data-type="'+i+'" '+(h?'':'disabled')+' aria-label="'+label+'" style="--rank:'+(item?rankColor(item.rank):'#8294ac')+'">'+(item?gearIcon(item):'<svg viewBox="0 0 24 24"><path d="'+gearPaths[i]+'"/></svg>')+'<small>'+(item?'+'+item.plus:label)+'</small></button>'
     }).join('')
   }
   $('numbers').innerHTML=[['HP',p.max],['ATK',p.attack],['DEF',p.defense],['Crit',Math.round(p.critical*100)+'%'],['Crit DMG',Math.round(p.multiplier*100)+'%'],['MP',a&&slot<s.activeCount?a.energy+'/100':'—']].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')

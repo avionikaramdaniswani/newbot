@@ -193,6 +193,22 @@ test('Private RPG session enters Infinite and resumes a turn without resetting',
   assert.equal(resumed.version,hit.version)
   assert.equal((await call('enter')).wave,1)
   const {default:sharp}=await import('sharp')
+  const {equipment}=await import('../src/web/rpg/game.js')
+  const {catalog}=await import('../src/web/rpg/gearCatalog.js')
+  const gearNames=new Set()
+  for(const set of Object.keys(catalog)){
+    for(let type=0;type<6;type++){
+      const {name,url}=equipment({set,type})
+      const icon=await app.inject(url)
+      assert.equal(icon.statusCode,200,url)
+      assert.equal(icon.headers['content-type'],'image/webp')
+      const {width,height,hasAlpha}=await sharp(icon.rawPayload).metadata()
+      assert.deepEqual([width,height,hasAlpha],[192,192,true])
+      gearNames.add(name)
+    }
+  }
+  assert.equal(gearNames.size,90)
+  assert.deepEqual(equipment({id:1,type:0}),equipment({id:1,type:0,plus:15}))
   const unique=new Set()
   const {heroes}=await import('../src/web/rpg/heroes.js')
   const ur=heroes.filter(h=>h.tier==='UR')

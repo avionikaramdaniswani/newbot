@@ -1,0 +1,1 @@
+Ikon Mution Chronicles — file PNG RGBA 1024x1024. Sumber ilustrasi per set terdiri dari enam objek dengan transparansi; setiap ikon dipisahkan dan diekspor ulang ke kanvas 1024x1024. Pratinjau tidak untuk dipakai sebagai ikon. Path sesuai manifest.

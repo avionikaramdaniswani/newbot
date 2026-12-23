@@ -453,3 +453,8 @@ header{gap:7px;padding:8px 11px}
 .materials [aria-pressed=true]:after{content:"✓";color:#ffda82;margin-left:auto}
 
 .cardLimit small{display:block;margin-top:3px;color:#a9b5cb}
+
+.gearIcon{display:block;object-fit:contain;width:44px;height:44px;flex:none;filter:drop-shadow(0 2px 2px #03050d99)}
+#gearRow .gearIcon{width:90%;height:32px;margin:auto}
+.grid [data-id]{min-width:0;padding:6px 2px}
+.grid [data-id] small{max-width:100%;overflow:hidden;text-overflow:ellipsis}

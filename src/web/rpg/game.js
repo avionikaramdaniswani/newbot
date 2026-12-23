@@ -1,6 +1,18 @@
+import {catalog} from './gearCatalog.js?v=gear43'
 import {names,official,roster,bonus,base,team,resolve,cardName,selectedCard} from './skills.js?v=cards41'
 export {names}
 export const slots=['Senjata','Zirah','Cincin','Kalung','Helm','Sepatu']
+const sets=Object.keys(catalog)
+export function equipment(item){
+  // Items earned before sets existed keep a stable appearance through upgrades.
+  const slug=item.set??sets[(item.id-1)%sets.length]
+  const group=catalog[slug]
+  return {name:group.names[item.type],set:group.set,url:'/rpg/gear/'+slug+'/'+item.type+'.webp'}
+}
+export function gearIcon(item){
+  const {name,url}=equipment(item)
+  return '<img class="gearIcon" loading="lazy" src="'+url+'" alt="'+name+'">'
+}
 export const rarity=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Ancient','Divine','Celestial','Eternal']
 export const thresholds=[1,20,50,100,250,500,1000,2500,5000,10000]
 export const tiers={R:[1,100,6],SR:[1.2,150,6],SSR:[1.45,200,6],UR:[1.75,300,6],EX:[2,400,7]}
@@ -255,7 +267,8 @@ function drop(s,random,minimum=0){
   while(rank>0&&random()>.2)rank--
   rank=Math.max(rank,minimum)
   const power=Math.ceil((2+s.wave*.06+.00010*s.wave**2)*(1+.18*rank))
-  const item={id:++s.serial,type:Math.floor(random()*6),rank,plus:0,power}
+  const roll=Math.floor(random()*slots.length*sets.length)
+  const item={id:++s.serial,type:Math.floor(roll/sets.length),set:sets[roll%sets.length],rank,plus:0,power}
   if(s.bag.length<80&&rank>(s.sellRank??-1))s.bag.push(item)
   else {s.gold+=price(item);item.sold=true}
   return item

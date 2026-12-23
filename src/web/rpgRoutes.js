@@ -40,12 +40,19 @@ export async function registerRpg(app,db){
       return reply.type('image/webp').header('Cache-Control','public, max-age=86400').send(await cache)
     })
   }
-  for(const file of ['index.html','summon.js','haven.js','style.css','play.js','skills.js','game.js','heroes.js','figures.js','combat.js','kael.js','sky.js','lantern-forest.png','actors.png','items.png','vault.png','party.png','phaser.js']){
+  for(const file of ['index.html','gearCatalog.js','summon.js','haven.js','style.css','play.js','skills.js','game.js','heroes.js','figures.js','combat.js','kael.js','sky.js','lantern-forest.png','actors.png','items.png','vault.png','party.png','phaser.js']){
     const path=file==='phaser.js'?createRequire(import.meta.url).resolve('phaser/dist/phaser.min.js'):new URL('./rpg/'+file,import.meta.url)
     const mime={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',png:'image/png'}[file.split('.').pop()]
     app.get(file==='index.html'?'/rpg':'/rpg/'+file,async (_,reply)=>reply.type(mime)
       .header('Cache-Control',mime==='image/png'?'public, max-age=86400':'no-cache')
       .header('Referrer-Policy','no-referrer').send(await readFile(path)))
+  }
+  const gearRoot=new URL('../../Asset/Equipment/Compact/',import.meta.url)
+  for(const file of await readdir(gearRoot,{recursive:true})){
+    const asset=file.replaceAll('\\','/')
+    if(!/^[a-z-]+\/[0-5]\.webp$/.test(asset))continue
+    app.get('/rpg/gear/'+asset,async (_,reply)=>reply.type('image/webp')
+      .header('Cache-Control','public, max-age=86400').send(await readFile(new URL(asset,gearRoot))))
   }
   const hdRoot=new URL('../../Asset/Heroes/',import.meta.url)
   for(const file of await readdir(hdRoot,{recursive:true})){
