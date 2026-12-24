@@ -83,7 +83,8 @@ function create(){
 function render(){
   syncTeam()
   $('cards').classList.toggle('eternal',s.record>=10000)
-  $('level').textContent='Lv. '+s.level+' · '+(s.record>=5000?'Penakluk ':'')+profile.nickname
+  $('level').textContent=profile.nickname
+  $('playerLv').textContent='Lv. '+s.level
   $('accountCP').textContent=fmt(teamCP(s))+' CP'
   $('xp').style.width=(100*s.xp/accountTarget(s))+'%'
   if(view==='progress')refreshProgress()
@@ -117,13 +118,18 @@ function render(){
   const cards=$('cards')
   const key=s.lineup.join('/')+'/'+s.activeCount
   if(cards.dataset.team!==key){
-    cards.innerHTML=s.lineup.map((name,i)=>'<button data-hero="'+i+'" style="--tier:'+tiers[heroes[heroIndex(name)]?.tier]+'"><img src="'+portrait(name)+'" alt="'+name+'"><span>'+(i>=s.activeCount?'Terkunci':name)+'</span><div class="bar"><i></i></div><div class="bar"><i class="energy"></i></div></button>').join('')
+    cards.innerHTML=s.lineup.map((name,i)=>{
+      const locked=i>=s.activeCount
+      return '<button data-hero="'+i+'" '+(locked?'disabled':'')+'><img src="'+portrait(name)+'" alt=""><span>'+(locked?'Terkunci':name)+'</span><div class="bar"><i></i></div><div class="bar"><i class="energy"></i></div></button>'
+    }).join('')
     cards.dataset.team=key
   }
   s.party.forEach((a,i)=>{
     const card=cards.children[i]
     card.className=!a.hp?'faint':a.energy===100?'charged':''
     const [hp,mp]=card.querySelectorAll('i')
+    hp.parentNode.dataset.value=short(a.hp)
+    mp.parentNode.dataset.value=a.energy
     hp.style.width=100*a.hp/a.max+'%'
     mp.style.width=a.energy+'%'
   })
@@ -282,7 +288,7 @@ function updateVitals(){
   const {name}=heroes[inspecting],h=s.heroes[inspectedCard]
   const slot=selectedCard(s,name)===inspectedCard?s.lineup.indexOf(name):-1,a=s.party[slot],p=stats(s,inspectedCard)
   const [,cap,stars]=limits(name)
-  $('vitals').innerHTML=h?'<strong>'+'★'.repeat(h.stars)+'☆'.repeat(stars-h.stars)+'</strong><span>Lv. '+h.level+' / '+cap+'</span><b>CP '+fmt(p.cp)+'</b>':'Belum dimiliki · '+(name==='Veya'?'Floor 10 atau Summon':banners.some(b=>b.name===name)?'Limited':'Standard')
+  $('vitals').innerHTML=h?'<strong>'+'★'.repeat(h.stars)+'<em>'+'★'.repeat(stars-h.stars)+'</em>'+'</strong><span>Lv. '+h.level+' / '+cap+'</span><b>CP '+fmt(p.cp)+'</b>':'Belum dimiliki · '+(name==='Veya'?'Floor 10 atau Summon':banners.some(b=>b.name===name)?'Limited':'Standard')
   $('lockCard').hidden=!h
   $('lockCard').textContent=h?.locked?'Buka kunci':'Kunci'
   const gearKey=[name,!!h,h?.gear,...s.bag.filter(x=>h?.gear.includes(x.id)).map(x=>x.plus)].join(':')
@@ -294,7 +300,7 @@ function updateVitals(){
     return '<button data-gear="'+(item?.id||0)+'" data-type="'+i+'" '+(h?'':'disabled')+' aria-label="'+label+'" style="--rank:'+(item?rankColor(item.rank):'#8294ac')+'">'+(item?gearIcon(item):'<svg viewBox="0 0 24 24"><path d="'+gearPaths[i]+'"/></svg>')+'<small>'+(item?'+'+item.plus:label)+'</small></button>'
     }).join('')
   }
-  $('numbers').innerHTML=[['HP',p.max],['ATK',p.attack],['DEF',p.defense],['Crit',Math.round(p.critical*100)+'%'],['Crit DMG',Math.round(p.multiplier*100)+'%'],['MP',a&&slot<s.activeCount?a.energy+'/100':'—']].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')
+  $('numbers').innerHTML=[['HP',p.max],['ATK',p.attack],['DEF',p.defense],['Crit',Math.round(p.critical*100)+'%'],['Crit DMG',Math.round(p.multiplier*100)+'%'],['MP',a&&slot<s.activeCount?a.energy+'/100':'—']].map(([k,v])=>'<div>'+k+'<b>'+(typeof v==='number'?fmt(v):v)+'</b></div>').join('')
   const extras=$('gearEffects')
   const worn=h?.gear.map(id=>id&&s.bag.find(i=>i.id===id)).filter(Boolean)||[]
   extras.hidden=!worn.length
@@ -305,15 +311,20 @@ function updateVitals(){
   $('lineup').hidden=!h
   $('lineup').textContent=s.pendingLineup?'Formasi berikutnya · '+s.pendingLineup.slice(0,s.activeCount).join(' · '):'Atur formasi'
   const panel=$('growth')
+  panel.hidden=!h
+  $('levelUpNow').hidden=!h
   if(!h){delete panel.dataset.key;panel.replaceChildren();return}
   const l=h.skills[trained],need=copies[h.stars],q=levelQuote(s,inspectedCard,1)
   const key=[s.level,name,h.level,h.stars,h.gear,h.skills,trained,s.gold,s.exp,s.crystals,s.books,s.version&&s.bag.filter(i=>h.gear.includes(i.id)).map(i=>i.plus)].join('/')
   if(panel.dataset.key===key)return
   panel.dataset.key=key
+  const up=$('levelUpNow')
+  up.disabled=!q.levels||h.level>=cap
+  up.innerHTML=h.level>=cap?'Level maksimal':'Naik Level<small>'+fmt(q.needGold)+' emas · '+fmt(q.need)+' EXP</small>'
   panel.innerHTML='<button class="wide" data-grow="skill" '+(l===10||s.books<l||s.gold<l*l*250?'disabled':'')+'>'+skills[name][trained][0]+' · Lv. '+l+(l<10?' → '+(l+1)+' · '+s.books+'/'+l+' buku + '+fmt(l*l*250)+' emas':' MAX')+'</button>'+
-    '<h3>Upgrade level</h3><div class="budget">'+fmt(s.gold)+' emas · '+fmt(s.exp)+' EXP</div>'+(h.level<cap?'<small>Level berikutnya · '+fmt(q.need)+' EXP + '+fmt(q.needGold)+' emas</small><div class="ops">'+[1,10,400].map(count=>{
+    (h.level<cap?'<div class="budget">'+fmt(s.gold)+' emas · '+fmt(s.exp)+' EXP</div><div class="ops">'+[10,400].map(count=>{
       const x=levelQuote(s,inspectedCard,count)
-      return '<button data-grow="level" data-count="'+count+'" '+(!x.levels?'disabled':'')+'>'+(count===400?'MAX ':'')+'+'+(x.levels||(count===400?0:count))+(x.levels?'<small>'+fmt(x.exp)+' EXP<br>'+fmt(x.gold)+' emas</small>':'')+'</button>'
+      return '<button data-grow="level" data-count="'+count+'" '+(!x.levels?'disabled':'')+'>'+(count===400?'Maks. ':'Naik ')+'+'+(x.levels||(count===400?0:count))+(x.levels?'<small>'+fmt(x.exp)+' EXP<br>'+fmt(x.gold)+' emas</small>':'')+'</button>'
     }).join('')+'</div>':'')+
     (h.stars<stars?'<button class="wide" data-grow="ascend">Naik ke '+(h.stars+1)+'★ · '+need+' kartu + '+ascensionCost(name,h.stars)+' kristal</button>':'<p>Bintang maksimal</p>')
   markLock(panel,'[data-grow=skill]','skill')
@@ -330,17 +341,29 @@ function inspect(id){
   const {tier,name,role,element,title,lore}=heroes[i]
 
   page.style.setProperty('--tone',tiers[tier])
-  page.innerHTML='<div class="charTop heroHead"><button data-roster="1" aria-label="Kembali">‹</button><h1>'+id+'</h1><span>'+role+'</span><button class="elementTag" data-element>'+elementIcon(element)+element+'</button><b>'+tier+'</b></div>'+
-    '<div class="dossier"><div class="stage"><button data-cycle="-1" aria-label="Sebelumnya">‹</button><div class="figure"></div><button data-cycle="1" aria-label="Berikutnya">›</button></div>'+
-    '<div id="vitals"></div><div class="cardLimit"><span>CP maks. <b>'+fmt(maxCP(name))+'</b> · Lv. '+limits(name)[1]+' · 6★<small>Skill 10 · Tanpa gear & formasi</small></span><button id="lockCard" data-lock="1"></button></div><div id="gearRow" class="gearSix"></div><div class="statTitle">Statistik</div><div id="numbers"></div><details id="gearEffects"></details>'+
-    '<div class="statTitle">Skill</div>'+skillPanel(name)+'<details><summary>'+title+'</summary><p class="story">'+lore+'</p></details></div>'
-  showFigure(page.querySelector('.figure'),i,name,originalFigures)
+  page.innerHTML='<div class="heroScene"><div class="charTop heroHead"><button data-roster="1" aria-label="Kembali">←</button><div class="heroSwitch"><button data-cycle="-1" aria-label="Sebelumnya">‹</button><h1>'+id+'</h1><button data-cycle="1" aria-label="Berikutnya">›</button></div><div class="identityBand"><b>'+tier+'</b>'+role+'<button class="elementTag" data-element>'+elementIcon(element)+element+'</button></div><button id="lockCard" data-lock="1"></button></div>'+
+    '<div class="stage"><div class="figure"></div><div id="gearRow" class="gearSix"></div></div></div>'+
+    '<div class="dossier"><div id="vitals"></div><div class="sheetTabs"><button data-sheet="stats" aria-pressed="true">Statistik</button><button data-sheet="skills" aria-pressed="false">Skill</button></div>'+
+    '<div id="statsPane"><div id="numbers"></div><details id="gearEffects"></details><div class="cardLimit"><span>CP maks. <b>'+fmt(maxCP(name))+'</b> · Lv. '+limits(name)[1]+' · 6★<small>Skill 10 · Tanpa gear & formasi</small></span></div></div>'+
+    '<div id="skillsPane" hidden>'+skillPanel(name)+'</div><div id="growth"></div><details><summary>'+title+'</summary><p class="story">'+lore+'</p></details></div>'+
+    '<div class="heroActions"><button data-lineup id="lineup">Atur formasi</button><button data-grow="level" data-count="1" id="levelUpNow"></button></div>'
+  const figure=page.querySelector('.figure')
+  figure.classList.toggle('illustrated',paintedHeroes.has(name))
+  showFigure(figure,i,name,originalFigures)
   updateVitals()
 }
 page.onclick=e=>{
   if(view==='bag')return bagUI.click(e)
   const d=e.target.closest('button')?.dataset
   const name=heroes[inspecting]?.name
+  if(d?.sheet){
+    const skills=d.sheet==='skills'
+    $('skillsPane').hidden=!skills
+    $('statsPane').hidden=skills
+    $('growth').classList.toggle('training',skills)
+    page.querySelectorAll('[data-sheet]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sheet===d.sheet))
+    return
+  }
   if(d?.place)return visit(d.place)
   if(d?.claim!==undefined)return send('claimPass',{index:+d.claim,week:s.pass.week})
   if(d?.buy!==undefined)return send('buyScroll',+d.buy)
@@ -630,7 +653,7 @@ function skillPanel(name){
   const icons=['M4 19 18 5l3-1-1 4L6 21M3 13l8 8','M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z M12 6v12','M12 1 15 9 23 12 15 15 12 23 9 15 1 12 9 9Z']
   return '<div class="skills">'+skills[name].map(([title],i)=>
     '<button data-skill="'+i+'" aria-pressed="'+(i===0)+'"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="'+icons[i]+'"/></svg><small>'+['Basic','Pasif','Ultimate'][i]+'</small>'+title+'</button>'
-  ).join('')+'</div><p id="skillText">'+skills[name][0][1]+'</p><div id="growth"></div><button data-lineup id="lineup">Atur formasi</button>'
+  ).join('')+'</div><p id="skillText">'+skills[name][0][1]+'</p>'
 }
 
 async function loadTeam(lineup){

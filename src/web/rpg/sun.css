@@ -1,0 +1,158 @@
+/* Sunlit forest · mobile battle HUD */
+:root{--paper:#fff3d6;--inkDeep:#112f33;--teal:#00575a;--toast:#bd843d;--sun:linear-gradient(#ffdb61,#ffad13 72%,#ee8b09);--paperShade:linear-gradient(#fffae7,#ffe5b3)}
+body{font-family:"Trebuchet MS",system-ui,sans-serif}
+main{position:relative;isolation:isolate;background:#102e31}
+main:not(.browsing){background:#0b302f url(lantern-forest.png) center/100% 100%}
+main:not(.browsing) article{background:none;overflow:visible}
+#sky{height:calc(100% + 128px);top:-70px;filter:brightness(1.22) saturate(1.16)}
+#scene{overflow:hidden}
+main:not(.browsing) header{background:linear-gradient(#04242dde,transparent);box-shadow:none;border:none}
+header:after,nav:before,nav [aria-current]:before,nav [aria-current]:after{display:none}
+header{gap:8px;padding:9px 11px}
+#accountLevel{display:grid;grid-template-columns:minmax(0,max-content) auto;align-items:center;justify-content:start;gap:1px 6px;text-shadow:0 1px 3px #001619}
+#level{font:900 clamp(13px,4vw,18px) system-ui}
+#playerLv{background:var(--sun);color:#332007;border-radius:15px;text-shadow:none;font:800 10px system-ui;padding:2px 6px;white-space:nowrap;justify-self:start}
+#accountCP,#accountLevel .bar{grid-column:1/-1}
+#accountCP{font-weight:800;color:var(--paper)}
+#accountLevel .bar{height:7px;margin:1px 0;background:#153238;border:1px solid #c3b48e}
+#xp{background:var(--sun)}
+header #gems,header .money{border-color:#e4ce9c96;color:var(--paper);font-weight:900;background:#04272be6;height:30px}
+#run{left:50%;transform:translateX(-50%);top:9px;padding:2px 18px 9px;height:51px;white-space:nowrap;font:900 clamp(15px,4.5vw,20px) system-ui;color:#fff3cf;gap:5px;border:0;border-radius:0;background:linear-gradient(#ffe8a1,#cd862e);clip-path:polygon(0 0,100% 0,100% 80%,50% 100%,0 80%);isolation:isolate}
+#run:before{content:"";position:absolute;inset:2px;background:linear-gradient(#09717a,#004147);clip-path:inherit;z-index:-1}
+#run.boss:before{background:linear-gradient(#bf4825,#681d15)}
+#run:active{transform:translateX(-50%) translateY(2px)}
+#resonance{left:12px;right:auto}
+#speed,#resonance{top:10px;background:#063435eb;border:2px solid #ffd88b}
+#speed{width:57px;border-radius:20px;font-size:15px;gap:3px}
+#speed:before{content:"▶▶";letter-spacing:-3px;font-size:10px;margin-right:3px}
+main:not(.browsing) footer{background:#062d2f}
+main:not(.browsing) footer:before{background:linear-gradient(transparent,#062d2f)}
+#cards{padding:0 9px 16px;gap:5px}
+#cards button{border:1.5px solid #ffe7b2;background:#06272b;box-shadow:0 1px 0 1px #08191c;border-radius:10px;padding:0 4px 5px}
+#cards img{width:calc(100% + 8px);margin:0 -4px;height:clamp(42px,9dvh,90px);background:#28494c}
+#cards span{font:850 clamp(10px,3vw,13px)/18px system-ui;color:#ffefd2}
+#cards .bar{margin:4px 0 1px 12px;height:5px;overflow:visible;margin-top:13px}
+#cards .bar i{border-radius:5px}
+#cards .bar:before,#cards .bar:after{position:absolute;bottom:2px}
+#cards .bar:before{content:"♥";color:#ff6757;left:-13px;font-size:13px;line-height:13px}
+#cards .bar:last-child:before{content:"";width:7px;height:9px;border-radius:80% 15% 60% 50%;background:#59cffe;transform:rotate(-38deg);bottom:4px;left:-11px}
+#cards .bar:after{content:attr(data-value);font:800 10px/11px system-ui;bottom:5px;left:0;right:0;text-align:center}
+#cards button:disabled{opacity:.85;filter:grayscale(1)}
+#cards button:disabled .bar{display:none}
+#cards button:disabled span:before{content:"";display:block;margin:2px auto;background:linear-gradient(#fff,#aaa);width:12px;height:10px;border-radius:2px;box-shadow:0 -5px 0 -3px #ddd}
+footer nav{background:var(--paperShade);border-top:3px solid #fff9e7;border-radius:46% 46% 0 0/10px 10px 0 0;box-shadow:0 -2px #bf9155;padding-bottom:2px}
+footer nav button,footer nav button[aria-current]{color:#362410;background:transparent;text-shadow:none;font:800 clamp(11px,3vw,14px) system-ui;gap:1px;padding:7px 0 3px;isolation:isolate}
+footer nav button svg{width:34px;height:34px;stroke:#40291b;stroke-width:2.3;filter:none}
+footer nav button[aria-current]:before{display:block;position:absolute;inset:-7px auto auto;background:var(--sun);width:min(19vw,72px);height:calc(100% + 4px);border:2px solid #bd791c;box-shadow:inset 0 0 0 3px #ffe799,0 0 0 2px var(--paper);border-radius:50%;z-index:-1}
+footer nav button[aria-current] svg{transform:translateY(-2px)}
+/* Hero profile */
+main:has(#characters:not([hidden]) .heroScene) :is(header,footer){display:none}
+#characters:has(.heroScene){background:var(--paper);color:var(--inkDeep);overflow:hidden}
+.heroScene{position:relative;height:49%;flex:none;isolation:isolate;background:#25555b url(/rpg/hd/Detail/summon-forest.webp) center 15%/100% 142%}
+.heroScene .heroHead{position:relative;z-index:2;display:flex;flex-direction:column;padding:9px 0 0;gap:4px;background:linear-gradient(#052a36bc,transparent);border:none;color:#fff0c1}
+.heroScene .heroHead h1{margin:0;max-width:61%;font:900 clamp(21px,7vw,33px)/1.2 system-ui;text-shadow:0 2px 2px #132215,0 0 6px #082429;color:inherit}
+.identityBand{display:flex;align-items:center;gap:8px;background:#052b32e6;color:var(--paper);border:1px solid #ffe3a8;border-radius:22px;padding-right:8px;font-size:12px;font-weight:800}
+.identityBand b{clip-path:none;border-radius:20px;font:900 italic 13px system-ui;padding:4px 12px}
+.identityBand button.elementTag{min-height:28px;padding:0;color:var(--paper)}
+.heroScene .heroHead :is([data-roster],#lockCard){position:absolute;top:11px;left:10px;width:46px;height:38px;border-radius:22px;background:var(--paperShade);color:#533516;font:bold 23px system-ui;border:1px solid #a66b32;box-shadow:0 2px #8c602c}
+.heroScene #lockCard:not([hidden]){left:auto;right:9px;width:16%;font-size:11px;line-height:12px}
+.heroScene .stage{position:absolute;inset:48px 0 -18px;height:auto;margin:0;background:none}
+.heroScene .figure{background:none!important;mask-image:none}
+.heroScene .figure:before{display:none}
+.heroScene #gearRow{position:absolute;inset:12% 4% 15%;margin:0;grid-template-columns:repeat(2,clamp(40px,min(15vw,8.3dvh),72px));grid-template-rows:repeat(3,minmax(0,1fr));align-items:center;justify-content:space-between;pointer-events:none;gap:5px}
+.heroScene #gearRow button{width:100%;height:auto;aspect-ratio:1;max-height:100%;margin:0;padding:2px;pointer-events:auto;display:grid;place-items:center;grid-template-rows:minmax(0,1fr) auto;background:linear-gradient(#fff7dc,#efc17a);border:2px solid #965322;box-shadow:inset 0 0 0 2px #fff4c7,0 2px #67391c;color:#724521;min-height:0;border-radius:10px}
+#gearRow button[data-gear]:not([data-gear="0"]){background:radial-gradient(#fff7d8,var(--rank));border-color:#67391c}
+.heroScene #gearRow small{color:#553216;line-height:11px;font:800 10px system-ui}
+.heroScene #gearRow img.gearIcon{height:100%;width:100%;min-height:0}
+.heroScene #gearRow svg{height:100%;max-height:29px}
+.heroScene #gearRow button:nth-child(5){order:-1}
+.heroScene #gearRow button:nth-child(3){order:1}
+.heroScene #gearRow button:nth-child(6){order:2}
+.heroScene #gearRow button:nth-child(4){order:3}
+
+.heroScene+.dossier{background:linear-gradient(#ffe8b9,var(--paper) 130px);position:relative;flex:1;min-height:0;margin-top:-18px;border-radius:40px 40px 0 0;border-top:3px solid #fffae8;box-shadow:0 -2px #ba874c;padding:0 0 10px;scrollbar-width:none}
+.dossier #vitals{background:none;border:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px 16px 10px;font:900 clamp(16px,4.8vw,22px) system-ui;color:var(--inkDeep)}
+.dossier #vitals strong{grid-column:1/-1;font-size:clamp(20px,3.3dvh,28px);line-height:1.2;color:#ffbf1e;letter-spacing:4px;-webkit-text-stroke:1px #9b5718;text-shadow:0 2px #c88823}
+.dossier #vitals b{background:var(--teal);color:#ffe9a6;border-radius:24px;font-size:.86em;padding:4px}
+#vitals:not(:has(strong)){display:block;grid-template-columns:1fr;font-size:14px}
+.sheetTabs{display:flex;border-radius:16px;border:1px solid #cea969;margin:0 15px;background:#fff8e2;box-shadow:inset 0 -3px #ebcf96}
+.sheetTabs button{flex:1;min-height:39px;border:0;border-radius:15px;background:none;box-shadow:none;font:900 16px system-ui;color:#392917}
+.sheetTabs [aria-pressed=true]{background:linear-gradient(#087374,#00454b);color:var(--paper);box-shadow:inset 0 -4px #ffb923}
+.dossier #numbers{background:none;margin:9px 15px 0;gap:7px;border:0}
+.dossier #numbers div{background:#fffaed;border:1px solid #dec391;color:var(--inkDeep);border-radius:10px;font-size:clamp(11px,3.3vw,15px);font-weight:800;padding:8px;align-items:center;gap:4px}
+.dossier #numbers b{margin-left:auto;color:inherit;font-weight:900}
+#numbers div:before{content:"♥";color:#df4931;font-size:17px;line-height:1}
+#numbers div:nth-child(2):before{content:"⚔";color:#a7661d}
+#numbers div:nth-child(3):before{content:"";width:14px;height:15px;clip-path:polygon(50% 0,100% 18%,89% 70%,50% 100%,11% 70%,0 18%);background:#ce8635}
+#numbers div:nth-child(4):before{content:"✷";color:#e77713}
+#numbers div:nth-child(5):before{content:"✦";color:#c7382e}
+#numbers div:nth-child(6):before{content:"♦";color:#278dd4}
+.dossier :is(.cardLimit,.cardLimit b,.cardLimit small,details,.budget,#growth small,#skillText,.story,.setInfo){color:#634626;letter-spacing:0}
+.dossier .cardLimit{justify-content:center;margin:5px 12px;padding:4px}
+.dossier .skills button{background:#fff9e6;color:var(--inkDeep);border-color:#d9bc84;box-shadow:none}
+.dossier .skills button[aria-pressed=true],.heroActions #lineup{background:var(--teal);color:var(--paper)}
+.dossier .skills small{color:inherit}
+.dossier #growth:not(.training) [data-grow=skill],.dossier #growth.training>:not([data-grow=skill]){display:none}
+.dossier #growth button:disabled{background:#e0d4bb;color:#493822;box-shadow:none}
+.heroActions{display:flex;gap:9px;padding:8px 16px 14px;box-shadow:0 -6px 12px #73442012;background:var(--paper);z-index:1}
+.heroActions button:not([hidden]){display:block;min-height:50px;border-radius:17px;font-weight:900;box-shadow:0 3px #764417,inset 0 0 0 2px #fff4ce88}
+.heroActions [hidden],#lineup[hidden],#lockCard[hidden]{display:none}
+#levelUpNow{flex:1;background:var(--sun);color:#35200b;border:1px solid #af6219;padding:5px;font-size:20px}
+#levelUpNow small{display:block;color:inherit;letter-spacing:0}
+#levelUpNow:disabled{background:#e9d0a5;filter:none}
+@media(max-width:355px){
+ header{padding-inline:7px;gap:5px}
+ #playerLv{font-size:9px;padding:2px 4px}
+ #cards{padding-inline:5px;gap:3px}
+ .dossier #numbers div{padding:6px 4px}
+ .heroActions{padding-inline:9px}
+}
+@media(max-height:690px){
+ #cards img{height:40px}
+ #cards .bar{height:4px;margin-top:11px}
+ footer nav button svg{width:27px;height:27px}
+ .heroScene{height:47%}
+ .heroScene .heroHead h1{font-size:21px}
+ .heroScene #gearRow{inset-block:10% 17%}
+ .heroScene #gearRow small{font-size:9px}
+}
+@media(max-height:480px){
+ #characters:has(.heroScene):not([hidden]){overflow-y:auto}
+ .heroScene{height:310px}
+ .heroScene+.dossier{flex:none;overflow:visible}
+ .heroActions{position:sticky;bottom:0}
+ #cards .bar{margin:2px}
+ #cards .bar:before,#cards .bar:after{display:none}
+}
+
+.heroSwitch{display:flex;align-items:center;justify-content:center;gap:4px;width:63%}
+.heroSwitch button{font:700 24px/1 system-ui;width:32px;min-height:32px;text-shadow:0 1px 3px #000}
+#vitals strong em{color:#dcc49c;-webkit-text-stroke:1px #bf995d;text-shadow:none;font-style:normal}
+.dossier #growth .ops{grid-template-columns:1fr 1fr}
+.dossier #growth h3,.dossier #growth button small,.dossier details p{color:#513318}
+.dossier #growth button:disabled{opacity:1}
+#characters .charTop:not(.heroHead) h1,.inventory .invTop h1,.heroList .heroName,.hallArt h1,.havenMap h1,#starHero,.starActions button{font-family:system-ui;font-weight:900;letter-spacing:-.02em}
+#characters .collectionTabs,.inventory .bagTabs{background:#fff0d3;border-radius:13px;border:1px solid #eac17b}
+#characters .collectionTabs button,.inventory .bagTabs button{border-radius:12px;color:#4d3521;font-weight:800}
+#characters .collectionTabs [aria-pressed=true],.inventory .bagTabs [aria-pressed=true]{background:linear-gradient(#09757a,#064549);color:#fff4de;box-shadow:inset 0 -3px #ffb41e}
+#characters .heroList .heroCard{border-width:2px}
+#characters .heroList .heroName em{letter-spacing:0}
+#characters .heroList .requirement{bottom:33%}
+.inventory .invActions button.accent,.hallRow button:not(:disabled),.starActions button+button,#identity .primary{background:var(--sun);border-radius:14px;color:#39210d;font-weight:900}
+.havenMap button span{background:linear-gradient(#096166,#03343a);border-radius:12px;font-family:system-ui;font-weight:800}
+@media(max-height:690px){
+ .heroScene .stage{inset:45px 0 -12px}
+ .heroScene #gearRow button{padding:1px}
+ .heroScene .heroHead{padding-top:6px}
+}
+
+.heroScene .figure.illustrated{inset:6% 0 12%;max-height:72vw;top:auto;height:82%}
+.heroScene #gearRow button{position:relative;grid-template-columns:minmax(0,1fr)}
+.heroScene #gearRow button:not([data-gear="0"]) img.gearIcon{position:absolute;inset:0 0 10%;height:86%;width:86%;object-fit:contain}
+.heroScene #gearRow button:not([data-gear="0"]) small{position:absolute;bottom:1px;background:#fff2cb;border-radius:6px;padding-inline:4px}
+.dossier #gearEffects summary,.dossier .setInfo summary{color:#00575a;font-weight:800}
+.dossier #gearEffects{margin:4px 12px}
+.dossier .skills{margin-top:10px}
+@media(max-height:690px){.heroScene .figure.illustrated{height:77%;bottom:12%}}
+
+.heroScene .figure.illustrated:after{display:none}
