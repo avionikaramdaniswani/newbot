@@ -277,3 +277,167 @@ footer nav button[aria-current]:after{mix-blend-mode:normal}
  #cards img,#cards button:disabled img{height:29px}
  #cards .bar,#cards .bar:first-of-type{margin:2px}
 }
+
+/* Shared typography and touch targets */
+body{font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:where(button,input,select){font-variant-numeric:inherit}
+:where(h1,h2,h3,h4,p,small,summary,button,label){overflow-wrap:anywhere}
+:is(#identity,dialog,.inventory,.hall,.dossier) :is(h1,h2,h3,h4),#starTitle,#starHero,.starActions button,.starBar button,.hallRow em,.havenMap button span,.charTop h1,.invTop strong{font-family:var(--round);font-weight:900;letter-spacing:0;line-height:1.2}
+:is(dialog,.hall,.inventory,#identity) :is(p,small){line-height:1.45;letter-spacing:0}
+main button,dialog button,#identity button{line-height:1.2}
+header{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:clamp(6px,2vw,10px);padding-inline:clamp(8px,2.8vw,14px)}
+header #accountLevel{grid-template-columns:minmax(0,1fr) auto;min-width:0;column-gap:3px;padding:0}
+header #level{min-width:0;line-height:1.25}
+header #accountCP{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header #gems,header .money{font-size:clamp(12px,3.55vw,16px);padding-right:7px;white-space:nowrap}
+header #gems svg,header .money .icon{width:22px;height:22px;flex:none}
+#playerLv{padding-inline:5px}
+#run span{white-space:nowrap;overflow-wrap:normal}
+#run[data-wave*="."]{font-size:clamp(13px,4.2vw,19px)}
+#notice{width:max-content;max-width:94%;line-height:1.45;overflow-wrap:anywhere;text-wrap:balance}
+#cards button{min-width:0;padding-inline:3px}
+#cards img{margin-inline:-3px;width:calc(100% + 6px)}
+#cards .bar{margin-left:12px}
+#cards .bar:after{white-space:nowrap;font-size:clamp(9px,2.8vw,12px)}
+#cards button:disabled span{font-size:clamp(9px,2.85vw,12px)!important}
+footer nav button,footer nav button[aria-current]{font-size:clamp(11px,3.4vw,15px);padding-inline:0;white-space:nowrap}
+footer nav button[aria-current]:before{width:94%;max-width:83px;border-radius:30px;height:calc(100% - 2px);top:0;box-sizing:border-box}
+#characters .charTop:not(.heroHead),.inventory .invTop{min-height:52px;height:auto;padding-block:9px;gap:7px}
+.charTop:not(.heroHead) h1,.inventory .invTop h1{font-size:clamp(19px,5.5vw,23px)}
+.charTop:not(.heroHead) span{font-size:12px;white-space:nowrap}
+.charTop :is(.capacity,[data-break]),.indexFilters summary,.inventory .invTop button{min-height:36px;padding:8px 10px;font-size:12px;line-height:18px}
+#characters .collectionTabs,.inventory .bagTabs{gap:0;padding:2px;margin-bottom:10px;border-radius:14px}
+#characters .collectionTabs button,.inventory .bagTabs button{font-size:13px;min-height:37px;border:0;background:none;color:#543917;box-shadow:none}
+#characters .collectionTabs button[aria-pressed=true],.inventory .bagTabs button[aria-pressed=true]{color:#fff8de;background:linear-gradient(#076769,#043f45);box-shadow:inset 0 -3px #ffb82f}
+#characters .heroList{padding-bottom:18px}
+.heroList .heroCard .heroName{font-size:clamp(12px,14cqw,18px);line-height:1.15;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;bottom:6px}
+.heroList .heroName em{font-size:clamp(9px,9.5cqw,12px);letter-spacing:0}
+.heroList .heroCard .requirement{bottom:35%;line-height:1.2}
+.formationStrip button b{font:900 clamp(10px,2.6vw,12px) var(--round);padding-bottom:8px}
+.heroSwitch h1{min-width:0}
+.heroSwitch button{flex:none}
+#vitals:not(:has(strong)){display:block!important;font-size:14px;padding:12px}
+.dossier #numbers div{font-size:clamp(12px,3.55vw,16px);gap:4px}
+.dossier #numbers b{font-size:inherit;min-width:0}
+.dossier #numbers div:before{flex:none}
+.dossier .skills{margin-top:12px}
+.dossier .skills button{padding:8px 3px;font-size:12px}
+.dossier .skills small{font-size:10px;letter-spacing:.04em}
+.dossier #skillText,.dossier .story{font-size:14px;line-height:1.5;color:#432e19}
+.dossier #growth{margin:12px 14px 0}
+.dossier #growth button{padding:10px 6px;line-height:1.4}
+.dossier #growth small,.dossier .cardLimit small{font-size:11px;line-height:1.45}
+.dossier .cardLimit{margin:10px auto}
+.dossier details{margin:12px 14px}
+.dossier summary{font-weight:700;cursor:pointer;padding:8px}
+.heroActions #levelUpNow small{max-width:100%;font-size:clamp(11px,3vw,13px);padding:4px 10px}
+.heroActions:has(#levelUpNow[hidden]){display:none}
+.inventory .invTop strong{font-size:16px}
+.inventory .invTools{margin:4px 0 7px}
+.inventory .invTools button{border:none;background:none}
+.inventory .invSlots button{min-height:38px}
+.inventory .invActions button{font-size:13px;line-height:1.2;padding:8px 4px}
+.inventory .invMenu{max-height:none;flex:1;margin-bottom:12px;overflow:auto}
+.invMenu~.invScroll,.invMenu~.invActions{display:none}
+.invMenu .invFields{gap:13px 8px}
+.invFields label,.invMenu select{min-width:0;font-size:13px}
+.invMenu select{min-height:41px;padding-inline:6px}
+.invMenu .invActions{margin-top:12px;position:sticky;bottom:-13px;background:#172235}
+.invMenu .invActions button{min-height:42px}
+.inventory .stock{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px}
+.inventory .stock button{padding:9px 2px;gap:5px;color:#fff;background:#142e3c;border:1px solid #425a69}
+.inventory .stock button[aria-pressed=true]{border-color:var(--ink);background:#264554;box-shadow:inset 0 -3px var(--ink)}
+.inventory .stock svg{stroke:none;width:29px;height:29px}
+.inventory .stock small{color:#fff6df;line-height:1.2}
+.inventory .stock b{color:var(--ink);font-size:12px}
+.inventory .supplies p{margin:6px 0 14px}
+.gearPage .relic{padding:8px 0 14px}
+.gearPage .relic h2{font-size:21px;margin:20px 0 3px}
+.gearPage .relic p{margin:6px 0}
+.gearPage .relic span{font-size:13px}
+.gearPage .statLine{font-size:14px;align-items:baseline;text-align:left;gap:8px}
+.gearPage .statLine b{white-space:nowrap}
+.gearPage .setStep>div{min-width:0}
+.gearPage .setStep{gap:10px}
+.invBox>small{margin:8px 0}
+
+#identity{padding:21px 18px}
+#identity h2{font-size:24px;margin:8px 0}
+#identity :is(#accountInfo,#accountProgress){margin:6px 0;overflow-wrap:anywhere}
+#identity #accountInfo:empty{display:none}
+#avatars{margin:18px 0}
+#fields{min-width:0}
+#nickname{margin:6px 0 0;width:100%;padding:8px 10px}
+#identity label:has(#cinematic){display:flex;align-items:center;gap:8px;min-height:39px;font-size:13px}
+#cinematic{margin:0;width:17px;height:17px;accent-color:#efb352}
+#hint{margin:0 0 10px}
+dialog:not(#summonRoom){padding:15px 16px;overscroll-behavior:contain}
+dialog:not(#summonRoom)>.row{position:sticky;top:-15px;background:#143441;z-index:3;padding:8px 0;margin-top:-8px}
+#heading{font:900 clamp(19px,5vw,23px)/1.18 var(--round);margin:0;text-align:left}
+#content{font-size:14px;line-height:1.5}
+#content small{font-size:12px;letter-spacing:0}
+#content progress{width:100%;accent-color:#ffc965}
+#content .hallRow{min-height:48px;padding-block:9px;text-align:left}
+#content .hallRow em{white-space:nowrap;font-size:14px}
+#content .hallRow span{white-space:nowrap}
+#record{text-align:left;margin-top:12px}
+#record h3{margin:8px 0;color:var(--honey)}
+#record h4{margin:10px 0 3px;color:#f8cf85;font-size:14px;border-top:1px solid #ffffff20;padding-top:9px}
+#record>div,.rankLine{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:3px 0;color:var(--mist);font-size:13px}
+#record b,.rankLine b{color:var(--ivory);font-size:14px}
+#record p{font-size:13px;line-height:1.5;text-align:left}
+.rankLine{margin:0;border-bottom:1px solid #ffffff15;padding:9px 0;text-align:left}
+.rankLine span{white-space:nowrap}
+.resPanel{padding-top:12px}
+.bonusRow{gap:6px;grid-template-columns:1fr 1fr 1.4fr}
+.slotPick small{font-size:11px;letter-spacing:0}
+#hallBody{padding:13px 14px}
+#hallBody h3{font-size:18px;margin:0 0 6px}
+#hallBody p{margin:6px 0 12px}
+.hallRow{gap:9px}
+.hallRow>b{min-width:0;line-height:1.35}
+.hallRow em{font-size:15px}
+.hallRow button{flex:none;min-width:78px;padding:8px 7px}
+.hallRow small{font-size:12px;margin-top:3px}
+.hallRow .gearIcon{width:38px;height:38px}
+.havenMap button span{white-space:nowrap;font-size:clamp(12px,3.7cqw,16px)}
+#starWallet{font-size:clamp(11px,3vw,14px);line-height:1.35}
+#starStage .starBar{gap:6px}
+#starStage .starActions button{font-size:clamp(15px,4.4vw,18px)}
+#starStage .starActions small{line-height:1.25;font-size:12px}
+#starStage #starTitle{font-size:clamp(23px,7vw,34px)}
+#starHero small{letter-spacing:0;font-size:13px}
+.starInfo{font-size:14px;text-align:left}
+.starInfo button{margin:auto}
+.starResults{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:355px){
+ header{gap:5px;padding:7px}
+ #profile{width:40px}
+ #accountLevel #level{font-size:12px}
+ header #gems,header .money{font-size:11px;padding-right:5px}
+ .heroScene .heroHead h1{font-size:21px}
+ .dossier #numbers div{font-size:12px;padding-inline:5px;gap:3px}
+ .dossier #numbers div:nth-child(5):before{width:10px}
+ .inventory .invActions button{font-size:12px}
+ .invMenu .invFields{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .invMenu select{font-size:12px;padding-inline:3px}
+ .inventory .invTop strong{font-size:15px}
+ .inventory .gearPage .relic .gearIcon{width:108px;height:108px}
+ .relic:before{width:104px;height:104px}
+ #characters .charTop:not(.heroHead){padding-inline:10px}
+ .hallRow{gap:7px}
+ #hallBody{padding-inline:11px}
+ .hallRow button{font-size:11px}
+ .heroList .heroCard .heroName{font-size:12px}
+ #starStage{padding-inline:10px}
+ .starFoot{margin-inline:-10px}
+ #identity{padding:18px 14px}
+}
+@media(max-height:520px){
+ #characters:not([hidden]) .inventory{min-height:470px}
+ #characters:not([hidden]):has(.heroScene){overflow:auto}
+ .heroScene{height:300px}
+ footer nav button:after,footer nav button[aria-current]:after{width:24px}
+ footer nav button,footer nav button[aria-current]{font-size:11px}
+ #cards .bar:first-of-type{margin-top:2px}
+}

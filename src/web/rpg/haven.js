@@ -1,6 +1,7 @@
 import {maxPlus,mainStats,labels} from './gear.js?v=stats44'
 import {equipment,gearIcon,lockedAt,havenRewards,passGoal,scrollPrices,boosts,cost,stones,chance,slots,owner,rarity} from './game.js?v=bag45'
 
+const fmt=n=>n.toLocaleString('id-ID')
 const places=[
   ['pass','Event Pass',50,5,43,26],
   ['pool','Summon',20,24,36,23],
@@ -36,23 +37,23 @@ function passPage(s){
   const p=s.pass
   if(!p)return '<p>Menunggu giliran pertama…</p>'
   const total=passGoal(havenRewards.length-1)
-  return '<h3>'+p.wins+' kemenangan</h3><progress max="'+total+'" value="'+p.wins+'"></progress><p>Menang di Menara, termasuk saat mengulang Floor. Reset Senin pukul 00.00 WIB.</p>'+
+  return '<h3>'+fmt(p.wins)+' kemenangan</h3><progress max="'+total+'" value="'+p.wins+'"></progress><p>Menang di Menara, termasuk saat mengulang Floor. Reset Senin pukul 00.00 WIB.</p>'+
     havenRewards.map(([,amount,label],i)=>{
       const got=p.claimed.includes(i),ready=available(p,i)
-      return '<div class="hallRow '+(ready?'ready':'')+'"><em>'+passGoal(i)+'</em><b>'+amount+' '+label+(i===havenRewards.length-1?'<small>+1 Limited Scroll</small>':'')+'</b><button data-claim="'+i+'" '+(ready?'':'disabled')+'>'+(got?'Diambil':ready?'Klaim':passGoal(i)-p.wins+' lagi')+'</button></div>'
+      return '<div class="hallRow '+(ready?'ready':'')+'"><em>'+passGoal(i)+'</em><b>'+fmt(amount)+' '+label+(i===havenRewards.length-1?'<small>+1 Limited Scroll</small>':'')+'</b><button data-claim="'+i+'" '+(ready?'':'disabled')+'>'+(got?'Diambil':ready?'Klaim':passGoal(i)-p.wins+' lagi')+'</button></div>'
     }).join('')
 }
 function merchant(s,name){
-  return '<h3>'+s.gems+' Gems</h3><p>Durasi 30 menit battle aktif. EXP Scroll menambah EXP hero dan XP akun.</p>'+scrollPrices.map((price,i)=>
+  return '<h3>'+fmt(s.gems)+' Gems</h3><p>Scroll aktif selama 30 menit pertempuran. EXP Scroll menambah EXP hero dan XP akun.</p>'+scrollPrices.map((price,i)=>
     '<div class="hallRow"><em>+'+boosts[i%3]+'%</em><b>'+name(i)+'<small>Dimiliki '+s.boostItems[i]+'</small></b><button data-buy="'+i+'" '+(s.gems<price?'disabled':'')+'>'+price+' Gems</button></div>').join('')
 }
 function forge(s,color){
-  return '<h3>'+s.gold.toLocaleString('id-ID')+' emas · '+s.stones+' batu</h3><p>Setelah 5 kegagalan, tempa berikutnya pasti berhasil.</p>'+
+  return '<h3>'+s.gold.toLocaleString('id-ID')+' emas · '+fmt(s.stones)+' batu</h3><p>Setelah 5 kegagalan, tempa berikutnya pasti berhasil.</p>'+
     (s.bag.map(item=>{
       const max=item.plus>=maxPlus(item)
-      return '<div class="hallRow">'+gearIcon(item)+'<b style="color:'+color(item.rank)+'">'+equipment(item).name+' +'+item.plus+'<small>'+rarity[item.rank]+' · '+(owner(s,item.id)||'Tas')+' · Lv. '+item.floor+'</small><small>'+Object.entries(mainStats(item)).map(([k,v])=>labels[k]+' +'+v+(k.startsWith('flat')?'':'%')).join(' · ')+'</small>'+
+      return '<div class="hallRow">'+gearIcon(item)+'<b style="color:'+color(item.rank)+'">'+equipment(item).name+' +'+item.plus+'<small>'+rarity[item.rank]+' · '+(owner(s,item.id)||'Inventaris')+' · Lv. '+fmt(item.floor)+'</small><small>'+Object.entries(mainStats(item)).map(([k,v])=>labels[k]+' +'+v+(k.startsWith('flat')?'':'%')).join(' · ')+'</small>'+
       (max?'':'<small>'+cost(item).toLocaleString('id-ID')+' emas · '+stones(item)+' batu</small>')+'</b><button data-smith="'+item.id+'" '+(max||s.stones<stones(item)||s.gold<cost(item)?'disabled':'')+'>'+(max?'MAX':'Tempa '+chance(item)+'%')+'</button></div>'
-    }).join('')||'<p>Tas kosong. Cari equipment di Menara.</p>')
+    }).join('')||'<p>Belum ada gear. Kalahkan musuh di Menara untuk mendapatkannya.</p>')
 }
 export function refreshHaven(page,s,name,color){
   const marker=page.querySelector('[data-place="pass"]')

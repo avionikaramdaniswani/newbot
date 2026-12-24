@@ -1,12 +1,12 @@
-import {inventoryUI} from './inventory.js?v=bag45'
+import {inventoryUI} from './inventory.js?v=tidy49'
 import {maxPlus,mainStats,subValue,labels,slugOf,bonuses as gearSets} from './gear.js?v=stats44'
-import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=bag45'
-import {gateFor,town,building,refreshHaven} from './haven.js?v=bag45'
+import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=tidy49'
+import {gateFor,town,building,refreshHaven} from './haven.js?v=tidy49'
 import {showFigure,animateFigure} from './figures.js?v=art42'
 import {paintedHeroes,heroes,tiers,galleryIds} from './heroes.js?v=art42'
 import {attack,idle,prepareClip} from './combat.js?v=sun48'
 import {cardName,selectedCard,official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=stats44'
-import {equipment,gearIcon,ascensionCost,maxCP,slotCost,salvage,expendable,accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=bag45'
+import {equipment,gearIcon,ascensionCost,maxCP,slotCost,salvage,expendable,accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=tidy49'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -84,6 +84,7 @@ function render(){
   syncTeam()
   $('cards').classList.toggle('eternal',s.record>=10000)
   $('level').textContent=profile.nickname
+  $('accountLevel').title=profile.nickname+' · '+levelInfo()
   $('playerLv').textContent='Lv. '+s.level
   $('accountCP').textContent=fmt(teamCP(s))+' CP'
   $('xp').style.width=(100*s.xp/accountTarget(s))+'%'
@@ -144,7 +145,7 @@ document.addEventListener('error',e=>{
   else if(img.src.endsWith('portrait-1024.png?v=art42'))img.src=new URL('hero-768.png?v=art42',img.src).href
 },true)
 const compact=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1})
-const short=n=>compact.format(n)
+const short=n=>compact.format(n).replace('.',',')
 const clock=b=>{
   const sec=Math.ceil(b.ms/1000)
   return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
@@ -326,7 +327,7 @@ function updateVitals(){
       const x=levelQuote(s,inspectedCard,count)
       return '<button data-grow="level" data-count="'+count+'" '+(!x.levels?'disabled':'')+'>'+(count===400?'Maks. ':'Naik ')+'+'+(x.levels||(count===400?0:count))+(x.levels?'<small>'+fmt(x.exp)+' EXP<br>'+fmt(x.gold)+' emas</small>':'')+'</button>'
     }).join('')+'</div>':'')+
-    (h.stars<stars?'<button class="wide" data-grow="ascend">Naik ke '+(h.stars+1)+'★ · '+need+' kartu + '+ascensionCost(name,h.stars)+' kristal</button>':'<p>Bintang maksimal</p>')
+    (h.stars<stars?'<button class="wide" data-grow="ascend">Naik ke '+(h.stars+1)+'★ · '+need+' kartu + '+fmt(ascensionCost(name,h.stars))+' kristal</button>':'<p>Bintang maksimal</p>')
   markLock(panel,'[data-grow=skill]','skill')
   markLock(panel,'[data-grow=ascend]','ascend')
 }
@@ -414,7 +415,7 @@ async function tick(){
       if(event.win)for(const unit of units)if(unit.pack&&unit.node.visible)unit.victoryAt=scene.time.now
       if(event.win!==undefined){
         const item=event.item
-        notice(event.win?'+'+fmt(event.gold)+' emas'+(event.firstGold?' (termasuk bonus)':'')+' · +'+fmt(event.exp)+' EXP · +'+fmt(event.accountXP)+' XP akun'+(event.gems?' · +'+event.gems+' Gems':'')+(event.scroll!=null?' · '+scrollName(event.scroll):'')+(event.milestone?' · '+event.milestone:item?' · '+rarity[item.rank]:''):(next.losses>=3?'Auto Recovery':'Kalah')+' · Floor '+event.floor+' → '+next.wave)
+        notice(event.win?'+'+fmt(event.gold)+' emas'+(event.firstGold?' (termasuk bonus)':'')+' · +'+fmt(event.exp)+' EXP · +'+fmt(event.accountXP)+' XP akun'+(event.gems?' · +'+event.gems+' Gems':'')+(event.scroll!=null?' · '+scrollName(event.scroll):'')+(event.milestone?' · '+event.milestone:item?' · '+rarity[item.rank]:''):(next.losses>=3?'Auto Recovery':'Kalah')+' · Floor '+fmt(event.floor)+' → '+fmt(next.wave))
         delay=event.win?550:2000
       }
     }
@@ -498,14 +499,27 @@ function openPool(limited=true){
 }
 function refreshTower(){
   const f=floorInfo(s.wave)
-  $('record').innerHTML='<b>Floor '+s.wave+' · '+f.title+'</b><p>Rekor '+s.record+' · Checkpoint '+checkpoint(s)+' · '+fmt(teamCP(s))+' CP</p><p>HP '+fmt(f.hp)+' · ATK '+fmt(f.atk)+' · DEF '+fmt(f.def)+'</p><p>+'+fmt(f.gold)+' emas'+(s.wave>s.record&&f.firstGold?' + '+fmt(f.firstGold)+' bonus':'')+' · +'+fmt(f.exp)+' EXP'+(f.gems?' · '+(f.gems+(s.wave>s.record?f.firstGems:0))+' Gems':'')+' · '+Math.round(f.drop*100)+'% drop</p>'+(f.boss&&s.wave>=100?'<p>Serangan boss punya peluang 20% menguras 5 MP. Resistansi mengurangi peluang ini.</p>':'')+'<small>Kalah '+s.losses+'× tanpa rekor baru. Jika kalah lagi, mulai di Floor '+restart({...s,losses:s.losses+1})+'. Setiap 3 kekalahan mundur 35 floor dari checkpoint secara kumulatif.</small>'
+  const next=restart({...s,losses:s.losses+1})
+  const rewards=[
+    ['Emas','+'+fmt(f.gold+(s.wave>s.record?f.firstGold:0))],
+    ['EXP','+'+fmt(f.exp)],
+    ...(f.gems?[['Gems','+'+fmt(f.gems+(s.wave>s.record?f.firstGems:0))]]:[]),
+    ['Peluang gear',Math.round(f.drop*100)+'%']
+  ]
+  const rows=items=>items.map(([key,value])=>'<div><span>'+key+'</span><b>'+value+'</b></div>').join('')
+  $('record').innerHTML='<h3>Floor '+fmt(s.wave)+' · '+f.title+'</h3>'+
+    rows([['Rekor',fmt(s.record)],['Checkpoint',fmt(checkpoint(s))],['CP tim',fmt(teamCP(s))]])+
+    '<h4>Musuh</h4>'+rows([['HP',fmt(f.hp)],['ATK',fmt(f.atk)],['DEF',fmt(f.def)]])+
+    (f.boss&&s.wave>=100?'<p>Serangan bos bisa menguras 5 MP. Resistansi mengurangi peluangnya.</p>':'')+
+    '<h4>Hadiah dasar</h4>'+rows(rewards)+
+    '<p>Jika kalah, mulai lagi di Floor '+fmt(next)+'. Setiap 3 kekalahan tanpa rekor baru, titik mulai mundur 35 floor.</p>'
 }
 async function openTower(){
   if(modal.open||!s)return
   view='tower'
   activeTab('fight')
   $('heading').textContent='Menara Abadi'
-  $('content').innerHTML='<div id="record"></div><button data-pool class="wide">Summon Hero</button><details><summary>Hadiah pencapaian</summary><p>Setiap 25 Floor pertama kali ditaklukkan, bonus emas senilai 2 kemenangan normal.</p>'+Object.entries(milestones).map(([n,v])=>'<p>'+n+' · '+v+' '+(s.record>=n?'✓':'')+'</p>').join('')+'</details><h3>Top 10 Global</h3><div id="board"></div>'
+  $('content').innerHTML='<div id="record"></div><button data-pool class="wide">Summon Hero</button><details><summary>Hadiah pencapaian</summary><p>Saat pertama kali menaklukkan floor kelipatan 25, kamu mendapat bonus emas senilai 2 kemenangan.</p>'+Object.entries(milestones).map(([n,v])=>'<p>'+n+' · '+v+' '+(s.record>=n?'✓':'')+'</p>').join('')+'</details><h3>Top 10 Global</h3><div id="board"></div>'
   refreshTower()
   modal.showModal()
   return loadBoard($('board'))
@@ -520,7 +534,11 @@ async function loadBoard(board){
     board.textContent=list.length?'':'Belum ada rekor.'
     list.forEach(({name,wave},i)=>{
       const row=document.createElement('p')
-      row.textContent=(i+1)+'. '+name+' · '+'Floor '+wave
+      row.className='rankLine'
+      const player=document.createElement('b'),score=document.createElement('span')
+      player.textContent=(i+1)+'. '+name
+      score.textContent='Floor '+fmt(wave)
+      row.append(player,score)
       board.append(row)
     })
   }catch{board.textContent='Peringkat belum tersedia.'}
@@ -578,7 +596,7 @@ function locked(){
   $('account').hidden=false
   $('fields').hidden=true
   $('accountTitle').textContent='Masuk lewat WhatsApp'
-  $('accountInfo').textContent='Ketik .rpg di grup atau chat pribadi bot, lalu buka tombol Main Mution Chronicles.'
+  $('accountInfo').textContent='Ketik .rpg di grup atau chat pribadi bot, lalu tekan Main Mution Chronicles.'
 }
 function displayAvatar(){
   $('profile').classList.toggle('guardian',s.record>=1000)
@@ -591,9 +609,13 @@ function editProfile(){
   $('account').hidden=false
   $('cancel').hidden=registering
   $('accountTitle').textContent=registering?'Pilih identitasmu':'Profil pemain'
-  $('accountInfo').textContent=registering?'':('ID '+profile.playerId+' · Bergabung '+new Date(profile.joined).toLocaleDateString('id-ID'))
+  const joined=new Date(profile?.joined)
+  $('accountInfo').textContent=registering?'':[
+    profile?.playerId&&'ID '+profile.playerId,
+    profile?.joined&&Number.isFinite(joined.getTime())&&'Bergabung '+joined.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})
+  ].filter(Boolean).join(' · ')
   $('accountProgress').textContent=registering?'':levelInfo()
-  $('save').textContent=registering?'Start Adventure':'Simpan'
+  $('save').textContent=registering?'Mulai bermain':'Simpan'
   $('nickname').value=profile?.nickname||''
   avatar=profile?.avatar??1
   $('cinematic').checked=cinematic
@@ -687,14 +709,14 @@ function syncTeam(){
   icon.dataset.team=key
   icon.hidden=false
   icon.classList.toggle('active',!!b.name)
-  icon.setAttribute('aria-label','Elemental Resonance · '+(b.name||'Belum aktif'))
+  icon.setAttribute('aria-label','Resonansi elemen · '+(b.name||'Belum aktif'))
   icon.innerHTML=b.element?elementIcon(b.element):'<svg viewBox="0 0 32 32"><defs><linearGradient id="prism"><stop stop-color="#73f5ff"/><stop offset=".5" stop-color="#d598ff"/><stop offset="1" stop-color="#ffe089"/></linearGradient></defs><path d="M16 2 28 13 16 30 4 13Z" fill="'+(b.name?'url(#prism)':'#8691a0')+'"/><path d="M4 13H28M16 2 11 13 16 30 21 13Z" fill="none" stroke="#1a233d"/></svg>'
   if(view==='resonance')showResonance()
 }
 function showResonance(){
   const b=bonus(s)
   view='resonance'
-  $('heading').textContent='Elemental Resonance'
+  $('heading').textContent='Resonansi elemen'
   $('content').innerHTML='<div class="resPanel"><strong>'+(b.name||'Belum aktif')+'</strong><div class="bonus">'+
     ['ATK','HP','DEF'].map((k,i)=>'<span>'+k+'<b>+'+(i===2?b.defense:b.power)+'%</b></span>').join('')+'</div>'+
     '<div class="teamIcons">'+team(s).map(n=>'<span>'+elementIcon(byName[cardName(n)].element)+n+'</span>').join('')+'</div>'+

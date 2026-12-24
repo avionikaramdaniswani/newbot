@@ -31,19 +31,19 @@ export function inventoryUI({root,state,send,portrait,rankColor,gearPaths,suppli
     const fee=bagCost(s)
     const top='<div class="invTop">'+(origin?button('hero','‹ '+origin):'<h1>Inventaris</h1>')+
       (tab?'':button('expand',s.bag.length+' / '+bagSize(s)+(fee?' ＋':''),!fee))+'</div>'
-    const tabs='<div class="bagTabs">'+['Equipment','Konsumsi','Material'].map((n,i)=>'<button data-inv="tab:'+i+'" aria-pressed="'+(i===tab)+'">'+n+'</button>').join('')+'</div>'
+    const tabs='<div class="bagTabs">'+['Gear','Konsumsi','Material'].map((n,i)=>'<button data-inv="tab:'+i+'" aria-pressed="'+(i===tab)+'">'+n+'</button>').join('')+'</div>'
     if(tab&&mode!=='expand')return top+tabs+'<div class="invScroll supplies">'+supplies(tab,stock)+'</div>'
     const tools='<div class="invSlots">'+[-1,0,1,2,3,4,5].map(i=>'<button aria-pressed="'+(i===f.slot)+'" aria-label="'+(slots[i]||'Semua')+'" data-inv="slot:'+i+'">'+(i<0?'Semua':'<svg viewBox="0 0 24 24"><path d="'+gearPaths[i]+'"/></svg>')+'</button>').join('')+'</div>'
     let box=''
     if(mode==='expand')box='<p>Tambah 20 slot · '+fmt(s.gems)+' Gems tersedia</p>'+controls(button('cancel','Batal')+button('buy',fmt(fee)+' Gems',s.gems<fee,'accent'))
     if(mode==='auto')box=select('auto','Jual otomatis saat drop',[[-1,'Hanya saat penuh'],...ranks.map(([id,n])=>[id,'≤ '+n])],s.sellRank??-1)+'<small>Saat penuh, semua gear baru otomatis dijual.</small>'+controls(button('cancel','Batal')+button('save','Simpan',false,'accent'))
-    if(mode==='filter')box='<div class="invFields">'+select('sort','Urutkan',[['rank','Rarity tertinggi'],['power','Power tertinggi'],['floor','Level tertinggi'],['plus','Tempa tertinggi'],['id','Terbaru']],f.sort)+select('rank','Rarity',[['','Semua'],...ranks],f.rank)+select('set','Set',[['','Semua'],...sets.map(k=>[k,catalog[k].set])],f.set)+select('status','Status',[['','Semua'],['worn','Dipakai'],['free','Tidak dipakai'],['locked','Terkunci']],f.status)+'</div>'+controls(button('reset','Atur ulang')+button('apply','Terapkan',false,'accent'))
+    if(mode==='filter')box='<div class="invFields">'+select('sort','Urutkan',[['rank','Tier tertinggi'],['power','Daya tertinggi'],['floor','Level tertinggi'],['plus','Tempa tertinggi'],['id','Terbaru']],f.sort)+select('rank','Tier',[['','Semua'],...ranks],f.rank)+select('set','Set',[['','Semua'],...sets.map(k=>[k,catalog[k].set])],f.set)+select('status','Status',[['','Semua'],['worn','Dipakai'],['free','Tidak dipakai'],['locked','Terkunci']],f.status)+'</div>'+controls(button('reset','Atur ulang')+button('apply','Terapkan',false,'accent'))
     const items=listGear(s.bag,worn,f)
     const selection=bulk?controls(button('multi','Batal')+button('sell','Jual',!checked.size)+button('recycle','Daur ulang',!checked.size,'accent')):
       controls(button('auto','Jual otomatis')+button('multi','Pilih banyak',false,'accent'))
-    return top+tabs+tools+'<div class="invTools"><span>'+(bulk?checked.size+' dipilih':items.length+' item')+'</span>'+button('filter','Filter'+(f.rank||f.set||f.status||f.sort!=='rank'?' •':'')+' ⌄')+'</div>'+
-      (box?'<div class="invBox">'+box+'</div>':'')+'<div class="invScroll"><div class="gearGrid">'+grid(items,worn)+'</div>'+
-      (items.length?'':'<p class="invEmpty">Tidak ada equipment yang cocok.</p>')+'</div>'+selection
+    return top+tabs+tools+'<div class="invTools"><span>'+(bulk?checked.size+' dipilih':items.length+' item')+'</span>'+button('filter',mode==='filter'?'Tutup ↑':'Filter'+(f.rank||f.set||f.status||f.sort!=='rank'?' •':'')+' ⌄')+'</div>'+
+      (box?'<div class="invBox invMenu">'+box+'</div>':'')+'<div class="invScroll"><div class="gearGrid">'+grid(items,worn)+'</div>'+
+      (items.length?'':'<p class="invEmpty">Tidak ada gear yang cocok.</p>')+'</div>'+selection
   }
   function detail(s,i,who){
     const info=equipment(i),fee=cost(i),need=stones(i),limit=maxPlus(i),gate=lockedAt(s,'upgrade')
@@ -53,7 +53,7 @@ export function inventoryUI({root,state,send,portrait,rankColor,gearPaths,suppli
     const equipped=holder?.gear.map(id=>s.bag.find(x=>x.id===id)).filter(Boolean)||[]
     const count=equipped.filter(x=>slugOf(x)===slugOf(i)).length
     const sub=i.subs.map((x,j)=>'<div class="subRow">'+rows({[x.key]:subValue(x)})+(mode==='roll'?button('rollStat:'+j,'Acak',blocked):'')+'</div>').join('')
-    const title='<div class="invTop">'+back+'<strong>Detail Equipment</strong>'+button('lock',lockIcon(i.locked)+(i.locked?' Buka':' Kunci'))+'</div>'
+    const title='<div class="invTop">'+back+'<strong>Detail gear</strong>'+button('lock',lockIcon(i.locked)+(i.locked?' Buka':' Kunci'))+'</div>'
     let action='',panel=''
     const budget='<small>'+fmt(fee)+' emas + '+need+' batu · Saldo '+fmt(s.gold)+' / '+s.stones+' batu</small>'
     if(mode==='forge'){
@@ -73,7 +73,7 @@ export function inventoryUI({root,state,send,portrait,rankColor,gearPaths,suppli
       panel+='<p>'+chosen+' · '+(delta>=0?'+':'')+fmt(delta)+' CP jika dipasang</p>'+(!origin&&!mode?button('pick','Ganti karakter'):'')
     }
     const actions=mode?button('cancel','Kembali')+action:
-      button('forge',gate?'Lv. '+gate:i.plus===limit?'MAX':'Tempa',!!gate||i.plus===limit)+button('roll','Reroll',!!gate||!i.subs.length)+
+      button('forge',gate?'Lv. '+gate:i.plus===limit?'MAX':'Tempa',!!gate||i.plus===limit)+button('roll','Acak stat',!!gate||!i.subs.length)+
       button('equip',who?'Lepas':'Pakai',false,'accent')+button('more','Lainnya',!!who||!!i.locked)
     return title+'<div class="invScroll gearPage" style="--ink:'+rankColor(i.rank)+'"><div class="relic">'+gearIcon(i)+'<h2>'+info.name+'</h2><b>'+rarity[i.rank]+' · '+slots[i.type]+'</b><p>Lv. '+(i.estimated?'≈ ':'')+fmt(i.floor)+'　 +'+i.plus+'/'+limit+'</p>'+
       (who?'<span><img src="'+portrait(cardName(who))+'" alt="">Dipakai '+who+'</span>':'')+'</div>'+
@@ -163,7 +163,7 @@ export function inventoryUI({root,state,send,portrait,rankColor,gearPaths,suppli
     if(key==='sell'||key==='recycle'){
       const ids=i?[itemId]:[...checked],sell=key==='sell'
       const reward=s.bag.reduce((total,x)=>total+((i?x.id===itemId:checked.has(x.id))?(sell?price(x):1+x.rank):0),0)
-      if(confirm((sell?'Jual ':'Daur ulang ')+ids.length+' equipment untuk '+fmt(reward)+(sell?' emas?':' batu?')))return submit('bulkGear',{ids,mode:key,reward})
+      if(confirm((sell?'Jual ':'Daur ulang ')+ids.length+' gear untuk '+fmt(reward)+(sell?' emas?':' batu?')))return submit('bulkGear',{ids,mode:key,reward})
     }
     render()
   }
