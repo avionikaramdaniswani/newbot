@@ -1,11 +1,12 @@
+import {inventoryUI} from './inventory.js?v=bag45'
 import {maxPlus,mainStats,subValue,labels,slugOf,bonuses as gearSets} from './gear.js?v=stats44'
-import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=stats44'
-import {gateFor,town,building,refreshHaven} from './haven.js?v=stats44'
+import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.js?v=bag45'
+import {gateFor,town,building,refreshHaven} from './haven.js?v=bag45'
 import {showFigure,animateFigure} from './figures.js?v=art42'
 import {paintedHeroes,heroes,tiers,galleryIds} from './heroes.js?v=art42'
 import {attack,idle,prepareClip} from './combat.js?v=art42'
 import {cardName,selectedCard,official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=stats44'
-import {equipment,gearIcon,ascensionCost,maxCP,slotCost,salvage,expendable,accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=stats44'
+import {equipment,gearIcon,ascensionCost,maxCP,slotCost,salvage,expendable,accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=bag45'
 
 const $=id=>document.getElementById(id)
 const modal=document.querySelector('dialog')
@@ -29,7 +30,7 @@ async function request(action,id,details={}){
     return await res.json()
   }finally{clearTimeout(timeout)}
 }
-let s,selected,timer,scene,toast,speed=1,busy=false,view='',queue=[]
+let s,timer,scene,toast,speed=1,busy=false,view='',queue=[]
 
 const colors=['#dedacc','#66caff','#cd92ff','#ffbf45']
 const frames=[[30,60,373,350],[463,80,329,325],[901,13,320,399],[1318,95,456,315],
@@ -121,7 +122,7 @@ function render(){
   })
 }
 const fmt=n=>Number(n).toLocaleString('id-ID')
-let bagHero='Zuri',trained=0
+let trained=0
 const portrait=n=>'/rpg/hd/Detail/'+n+'/portrait-384.webp?v=art42'
 document.addEventListener('error',e=>{
   const img=e.target
@@ -129,9 +130,6 @@ document.addEventListener('error',e=>{
   if(img.src.endsWith('portrait-384.webp?v=art42'))img.src=new URL('portrait-1024.png?v=art42',img.src).href
   else if(img.src.endsWith('portrait-1024.png?v=art42'))img.src=new URL('hero-768.png?v=art42',img.src).href
 },true)
-function wallet(){
-  return '<div class="wallet">'+[['Emas',s.gold],['EXP',s.exp],['Batu',s.stones],['Buku',s.books],['Kristal',s.crystals],['Scroll',s.scrolls]].map(([k,v])=>'<span>'+k+' <b>'+fmt(v)+'</b></span>').join('')+'</div>'
-}
 const compact=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1})
 const short=n=>compact.format(n)
 const clock=b=>{
@@ -139,8 +137,7 @@ const clock=b=>{
   return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
 }
 const scrollName=i=>['Gold','EXP'][Math.floor(i/3)]+' Scroll '+['I','II','III'][i%3]
-let bagTab=0,chosen=0,gearType=-1
-function suppliesPanel(tabs){
+function suppliesPanel(bagTab,chosen){
   const material=bagTab===2
   const items=material?[['Batu',s.stones,'Bahan tempa equipment.'],['Buku',s.books,'Menaikkan level skill.'],['Kristal',s.crystals,'Digunakan bersama duplikat untuk Ascension.']]:
     [['Summon Scroll',s.scrolls,'Satu panggilan hero tanpa Gems.'],...s.boostItems.map((count,i)=>[scrollName(i),count,'+'+boosts[i%3]+'% '+(i<3?'Gold':'EXP hero dan XP akun')+' dari battle selama 30 menit aktif.']),['Limited Scroll',s.limitedScrolls||0,'Satu tarikan Limited. Hadiah terakhir Event Pass.']]
@@ -152,9 +149,8 @@ function suppliesPanel(tabs){
     const shape=material?['M2 14V9H4V6H9V4H14V7H17V10H19V16H2Z','M3 3H16V15H5V17H16V19H3Z','M6 3H14V5H17V10H15V14H12V18H8V14H5V10H3V5H6Z'][i]:'M3 2H18V6H16V17H14V19H1V14H4V6H2V3H3Z'
     return '<button data-stock="'+i+'" aria-pressed="'+(i===chosen)+'" style="--ink:'+color+'"><svg viewBox="0 0 20 20" shape-rendering="crispEdges"><path fill="'+color+'" d="'+shape+'"/><path fill="#fff9" d="M5 3H15V5H5ZM6 7H8V12H6Z"/><path fill="#15193277" d="M4 14H16V16H4Z"/><path fill="'+(i>3?'#437fe5':'#a55e25')+'" d="M9 7H13V9H15V11H13V13H9V11H7V9H9Z"/></svg><small>'+label+'</small><b>×'+fmt(num)+'</b></button>'
   }).join('')
-  $('heading').textContent='Tas'
-  $('content').innerHTML=tabs+'<div class="stock">'+cards+'</div><h3>'+name+'</h3><p>'+desc+'</p>'+
-    (material?'':(!chosen||chosen===7)?'<button data-pool class="wide">Buka Summon</button>':'<button class="wide" data-use="'+(chosen-1)+'" '+(!count||blocked?'disabled':'')+'>'+(blocked?'Tier lain aktif':b?'Tambah 30 menit':count?'Gunakan':'Belum dimiliki')+'</button>')+'<div id="feedback" role="status"></div>'
+  return '<div class="stock">'+cards+'</div><h3>'+name+'</h3><p>'+desc+'</p>'+
+    (material?'':(!chosen||chosen===7)?'<button data-pool class="wide">Buka Summon</button>':'<button class="wide" data-use="'+(chosen-1)+'" '+(!count||blocked?'disabled':'')+'>'+(blocked?'Tier lain aktif':b?'Tambah 30 menit':count?'Gunakan':'Belum dimiliki')+'</button>')
 }
 function effectText(line){
   return Object.entries(line).map(([key,v])=>labels[key]+' +'+fmt(v)+(key.startsWith('flat')?'':'%')).join(' · ')
@@ -164,50 +160,6 @@ function setInfo(item,h){
   const count=h.gear.filter(id=>{const i=id&&s.bag.find(x=>x.id===id);return i&&slugOf(i)===slug}).length
   return '<details class="setInfo"><summary>'+equipment(item).set+' · '+count+'/6</summary>'+
     gearSets[slug].map((line,i)=>'<div class="'+(count>=2*i+2?'on':'')+'">'+(2*i+2)+' · '+effectText(line)+'</div>').join('')+'</details>'
-}
-function gearPanel(i,wearer){
-  const key=wearer||bagHero,h=s.heroes[key]
-  const projected={...h,gear:[...h.gear]}
-  projected.gear[i.type]=i.id
-  const delta=stats({...s,heroes:{...s.heroes,[key]:projected}},key).cp-stats(s,key).cp
-  const blocked=lockedAt(s,'upgrade')||s.gold<cost(i)||s.stones<stones(i)
-  return '<section class="itemStats"><header>'+gearIcon(i)+'<div><b style="color:'+rankColor(i.rank)+'">'+equipment(i).name+' +'+i.plus+'/'+maxPlus(i)+'</b><small>'+rarity[i.rank]+' · '+slots[i.type]+' · Lv. '+(i.estimated?'≈':'')+fmt(i.floor)+'</small></div></header>'+
-    '<strong>'+effectText(mainStats(i))+'</strong>'+
-    i.subs.map((sub,j)=>'<div class="subLine">'+effectText({[sub.key]:subValue(sub)})+(sub.ups?' (+'+sub.ups+')':'')+'<button data-roll="'+j+'" '+(blocked?'disabled':'')+'>Acak</button></div>').join('')+
-    (i.subs.length?'<small>Acak satu stat · '+fmt(cost(i))+' emas + '+stones(i)+' batu</small>':'')+
-    setInfo(i,h)+'<small>'+(wearer?'Dipakai '+key:key+' · '+(delta>0?'+':'')+fmt(delta)+' CP jika dipasang')+'</small></section>'
-}
-function inventory(id){
-  if(!s.heroes[bagHero])bagHero=selectedCard(s,s.lineup[0])
-  const tabs='<div class="bagTabs">'+['Equipment','Consumable','Material'].map((v,i)=>'<button data-tab="'+i+'" aria-pressed="'+(bagTab===i)+'">'+v+'</button>').join('')+'</div>'
-  view='bag'
-  activeTab('bag')
-  if(!modal.open)modal.showModal()
-  if(bagTab)return suppliesPanel(tabs)
-  const list=s.bag.filter(i=>gearType<0||i.type===gearType)
-  const a=list.find(i=>i.id===id)||list.at(-1)
-  selected=a?.id
-  $('heading').textContent='Tas · '+s.bag.length+'/80'
-  const html=tabs+(gearType>=0?'<button data-allgear>‹ Semua · '+slots[gearType]+'</button>':'')+wallet()+'<label>Equipment untuk <select id="wearer">'+Object.keys(s.heroes).map(n=>'<option '+(bagHero===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'
-  const grid='<div class="grid">'+list.slice().reverse().map(i=>
-    '<button data-id="'+i.id+'" class="'+(i===a?'chosen':'')+'" style="--tier:'+rankColor(i.rank)+'">'+gearIcon(i)+slots[i.type]+' +'+i.plus+'<small>'+ (owner(s,i.id)||rarity[i.rank])+'</small></button>').join('')+'</div>'
-  let panel='<p>'+(gearType>=0?'Belum ada '+slots[gearType].toLowerCase()+'.':'Tas kosong. Kalahkan musuh untuk mencari equipment.')+'</p>'
-  if(a){
-    const wearer=owner(s,a.id)
-    panel=gearPanel(a,wearer)+'<div class="ops">'+
-      (wearer?'<button data-act="unequip">Lepas</button>':'<button data-act="equip">Pakai</button><button data-act="sell">Jual · '+fmt(price(a))+'</button><button data-act="recycle">Daur ulang · '+(a.rank+1)+' batu</button>')+'</div>'+
-      (a.plus>=maxPlus(a)?'<p>Tempa maksimal</p>':'<button class="wide" data-act="upgrade" '+(s.gold<cost(a)||s.stones<stones(a)?'disabled':'')+'>Tempa '+chance(a)+'% · '+fmt(cost(a))+' emas + '+stones(a)+' batu</button><small>Gagal '+(a.fails||0)+'/5 · Setelah 5 gagal, tempa berikutnya pasti berhasil.</small>')
-  }
-  const openSet=selected===Number($('content').querySelector('[data-id].chosen')?.dataset.id)&&$('content').querySelector('.setInfo')?.open
-  const scroll=$('content').querySelector('.grid')?.scrollTop||0
-  $('content').innerHTML=html+panel+grid+'<label>Jual otomatis <select id="filter">'+['Hanya saat penuh',...rarity.map(n=>'≤ '+n)].map((v,i)=>'<option value="'+(i-1)+'">'+v+'</option>').join('')+'</select></label><div id="feedback" role="status"></div>'
-  if(openSet&&$('content').querySelector('.setInfo'))$('content').querySelector('.setInfo').open=true
-  markLock($('content'),'[data-act=upgrade]','upgrade')
-  $('content').querySelector('.grid').scrollTop=scroll
-  $('wearer').onchange=e=>{bagHero=e.target.value;inventory(selected)}
-  $('filter').value=s.sellRank??-1
-  $('filter').onchange=e=>send('filter',Number(e.target.value))
-  if(!modal.open)modal.showModal()
 }
 function rankColor(rank){return ['#c3cad7','#74bcff','#ca98ff','#ffd464','#ff656f','#92fff2'][rank]}
 
@@ -312,6 +264,13 @@ const gearPaths=[
   'M4 19V10a8 8 0 0 1 16 0v9l-5 2v-8l5-2M4 11l5 2v8Z',
   'M5 3h10l-1 10 7 4v3H4v-5l2-3ZM5 7h9M5 16h8'
 ]
+const bagUI=inventoryUI({root:page,state:()=>s,send,portrait,rankColor,gearPaths,supplies:suppliesPanel,backHero:id=>inspect(id),pool:openPool})
+function openBag(hero=null,slot=-1,id=0){
+  if(!s||!ready)return notice('Memuat progres…')
+  showCharacters('bag')
+  activeTab('bag')
+  bagUI.open(hero,slot,id)
+}
 function updateVitals(){
   const {name}=heroes[inspecting],h=s.heroes[inspectedCard]
   const slot=selectedCard(s,name)===inspectedCard?s.lineup.indexOf(name):-1,a=s.party[slot],p=stats(s,inspectedCard)
@@ -372,6 +331,7 @@ function inspect(id){
   updateVitals()
 }
 page.onclick=e=>{
+  if(view==='bag')return bagUI.click(e)
   const d=e.target.closest('button')?.dataset
   const name=heroes[inspecting]?.name
   if(d?.place)return visit(d.place)
@@ -379,7 +339,7 @@ page.onclick=e=>{
   if(d?.buy!==undefined)return send('buyScroll',+d.buy)
   if(d?.smith!==undefined)return send('upgrade',+d.smith)
   if(d?.element!==undefined)showResonance()
-  if(d?.gear!==undefined){bagTab=0;gearType=+d.type;bagHero=inspectedCard;inventory(+d.gear)}
+  if(d?.gear!==undefined)return openBag(inspectedCard,+d.type,+d.gear)
   if(d?.lock)return send('lockCard',{name:inspectedCard,locked:!s.heroes[inspectedCard].locked})
   if(d?.expand)return expandCards()
   if(d?.break)return pickCards(false)
@@ -453,10 +413,10 @@ async function tick(){
         $('hallNote').textContent=!event?'Periksa saldo atau progres':action==='buyScroll'?scrollName(id)+' masuk ke tas':action==='claimPass'?'Hadiah diterima':event.forged?'Tempa berhasil':'Tempa gagal · Level tetap'
       }
     }
-    if(view==='bag'&&(action!=='turn'||event?.win))inventory(selected)
-    if(view==='bag'&&action==='useScroll')$('feedback').textContent=event?scrollName(id)+' aktif':'Scroll belum bisa dipakai.'
+    if(view==='bag')bagUI.refresh(action,event)
     if($('feedback')&&event?.forged!==undefined)$('feedback').textContent=event.forged?'Tempa berhasil':'Tempa gagal · Level tetap'
   }catch(err){
+    if(view==='bag')bagUI.refresh(action,null)
     if($('feedback'))$('feedback').textContent=err.message;else notice(err.message)
     if(action==='summon')finishSummon(s,null,err.message)
     if($('hallNote'))$('hallNote').textContent=err.message
@@ -561,28 +521,10 @@ $('cards').onclick=e=>{
   const i=e.target.closest('button')?.dataset.hero
   if(i!==undefined)inspect(selectedCard(s,s.lineup[+i]))
 }
-$('bag').onclick=()=>{if(s){bagTab=0;gearType=-1;inventory(selected)}}
+$('bag').onclick=()=>openBag()
 $('close').onclick=()=>modal.close()
-modal.onclose=()=>{if(!page.hidden&&page.dataset.haven){view='haven';activeTab('haven');refreshHaven(page,s,scrollName,rankColor);return}view=page.hidden?'':$('vitals')?'hero':'char';activeTab(page.hidden?'fight':'char');if(view==='hero')updateVitals();if(view==='char')roster()}
-$('content').onclick=e=>{
-  const d=e.target.closest('button')?.dataset
-
-  if(d?.tab!==undefined){chosen=0;gearType=-1;bagTab=+d.tab;inventory(selected)}
-  if(d?.stock!==undefined){chosen=+d.stock;inventory(selected)}
-  if(d?.use!==undefined)send('useScroll',+d.use)
-  if(d?.allgear!==undefined){gearType=-1;inventory()}
-  if(d?.id)inventory(+d.id)
-  if(d?.pool!==undefined)openPool(view!=='bag'||chosen===7)
-
-  if(d?.roll!==undefined){
-    const item=s.bag.find(x=>x.id===selected)
-    const sub=item?.subs[+d.roll]
-    if(sub&&confirm('Acak '+labels[sub.key]+' pada '+equipment(item).name+' dengan '+fmt(cost(item))+' emas dan '+stones(item)+' batu? Stat lama akan diganti.'))send('reroll',{item:selected,index:+d.roll})
-    return
-  }
-  if(d?.act)send(d.act,{item:selected,name:d.act==='unequip'?owner(s,selected):bagHero})
-}
-
+modal.onclose=()=>{if(!page.hidden&&page.querySelector('.inventory')){view='bag';activeTab('bag');return}if(!page.hidden&&page.dataset.haven){view='haven';activeTab('haven');refreshHaven(page,s,scrollName,rankColor);return}view=page.hidden?'':$('vitals')?'hero':'char';activeTab(page.hidden?'fight':'char');if(view==='hero')updateVitals();if(view==='char')roster()}
+$('content').onclick=e=>{if(e.target.closest('[data-pool]'))openPool()}
 document.onvisibilitychange=()=>{
   schedule()
 }

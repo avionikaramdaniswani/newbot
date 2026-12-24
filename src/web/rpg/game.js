@@ -96,6 +96,8 @@ function hero(level=1){
   return {level,stars:1,skills:[1,1,1],gear:Array(6).fill(null)}
 }
 export const ascensionCost=(id,stars)=>Math.ceil(copies[stars]*({R:1,SR:1.25,SSR:1.5,UR:2}[roster[cardName(id)].tier]))
+export const bagSize=s=>s.gearCapacity??100
+export const bagCost=s=>bagSize(s)>=800?0:50*(1+(bagSize(s)-100)/20)
 export const slotCost=s=>s.capacity>=800?0:50*(1+(s.capacity-100)/20)
 export const space=s=>s.capacity-Object.keys(s.heroes).length
 export const salvage=id=>({R:1,SR:2,SSR:4,UR:8}[roster[cardName(id)].tier])
@@ -273,7 +275,7 @@ function drop(s,random,minimum=0){
   rank=Math.max(rank,minimum)
   const roll=Math.floor(random()*slots.length*sets.length)
   const item=makeGear(++s.serial,Math.floor(roll/sets.length),sets[roll%sets.length],rank,s.wave,random)
-  if(s.bag.length<80&&rank>(s.sellRank??-1))s.bag.push(item)
+  if(s.bag.length<bagSize(s)&&rank>(s.sellRank??-1))s.bag.push(item)
   else {s.gold+=price(item);item.sold=true}
   return item
 }
@@ -337,7 +339,26 @@ export function step(s,action,id,random=Math.random,now=Date.now()){
   const n=id?.name,h=typeof n==='string'&&Object.hasOwn(s.heroes,n)?s.heroes[n]:null
   const item=s.bag.find(i=>i.id===(id?.item??id))
   let event=true
-  if(action==='expand'){
+  if(action==='expandGear'){
+    const fee=bagCost(s)
+    if(!fee||id!==fee||s.gems<fee)return false
+    s.gems-=fee
+    s.gearCapacity=bagSize(s)+20
+  }else if(action==='lockGear'&&item&&typeof id.locked==='boolean'){
+    item.locked=id.locked
+  }else if(action==='bulkGear'){
+    const ids=id?.ids,mode=id?.mode
+    if(!['sell','recycle'].includes(mode)||!Array.isArray(ids)||!ids.length||ids.length>bagSize(s))return false
+    const chosen=new Set(ids)
+    const worn=new Set(Object.values(s.heroes).flatMap(h=>h.gear))
+    const items=s.bag.filter(i=>chosen.has(i.id))
+    if(chosen.size!==ids.length||items.length!==ids.length||items.some(i=>i.locked||worn.has(i.id)))return false
+    const reward=items.reduce((sum,i)=>sum+(mode==='sell'?price(i):i.rank+1),0)
+    if(reward!==id.reward)return false
+    s[mode==='sell'?'gold':'stones']+=reward
+    s.bag=s.bag.filter(i=>!chosen.has(i.id))
+    event={reward}
+  }else if(action==='expand'){
     const price=slotCost(s)
     if(!price||id!==price||s.gems<price)return false
     s.gems-=price
@@ -430,7 +451,7 @@ export function step(s,action,id,random=Math.random,now=Date.now()){
   }else if(action==='filter'&&Number.isInteger(id)&&id>=-1&&id<rarity.length)s.sellRank=id
   else if(item&&action==='equip'&&h&&!owner(s,item.id))h.gear[item.type]=item.id
   else if(item&&action==='unequip'&&h&&h.gear[item.type]===item.id)h.gear[item.type]=null
-  else if(item&&['sell','recycle'].includes(action)&&!owner(s,item.id)){
+  else if(item&&['sell','recycle'].includes(action)&&!item.locked&&!owner(s,item.id)){
     if(action==='sell')s.gold+=price(item)
     else s.stones+=1+item.rank
     s.bag.splice(s.bag.indexOf(item),1)

@@ -1,5 +1,5 @@
 import {maxPlus,mainStats,labels} from './gear.js?v=stats44'
-import {equipment,gearIcon,lockedAt,havenRewards,passGoal,scrollPrices,boosts,cost,stones,chance,slots,owner,rarity} from './game.js?v=stats44'
+import {equipment,gearIcon,lockedAt,havenRewards,passGoal,scrollPrices,boosts,cost,stones,chance,slots,owner,rarity} from './game.js?v=bag45'
 
 const places=[
   ['pass','Event Pass',50,5,43,26],

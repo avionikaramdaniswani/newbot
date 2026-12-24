@@ -469,3 +469,54 @@ header{gap:7px;padding:8px 11px}
 .setInfo,.dossier .setInfo{margin:8px 0;color:#aebbd2}
 .setInfo summary,#gearEffects summary{color:#ffdc92;cursor:pointer;padding:5px 0}
 #gearEffects{line-height:1.65}
+
+/* Inventaris */
+.inventory{display:flex;flex-direction:column;min-height:0;flex:1;padding:0 12px;background:radial-gradient(ellipse at top,#25354c,#0e1523 68%);color:#f5efe1;font:14px system-ui}
+.inventory button{border:1px solid #40536a;background:#213149;border-radius:9px;box-shadow:none;font-size:13px;min-height:36px;padding:7px;min-width:0}
+.inventory button:disabled{opacity:.5}
+.inventory button.accent,.inventory button[aria-pressed=true]{background:linear-gradient(#ffe4a3,#dcaa60);border-color:#ffe6ad;color:#302014}
+.inventory svg{width:19px;height:19px;vertical-align:middle;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linejoin:round}
+.invTop,.invTools,.invActions,.invSlots,.statLine,.subRow,.setStep{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.invTop{padding:12px 0;text-align:center}
+.invTop h1{font-size:21px;margin:0;color:#ffe4ad}
+.inventory .bagTabs{margin:0 0 10px;background:#0c1625;border-radius:11px;padding:4px}
+.inventory .bagTabs button,.invSlots button{background:transparent;border-color:transparent;font-size:12px;color:#bccde1;min-height:36px;padding:4px}
+.invSlots button{flex:1;background:#111c2d}
+.invSlots button:first-child{flex:1.7}
+.invTools{margin:6px 0;color:#b5c2d5;font-size:13px}
+.invTools button{background:none;color:#ffdc99;border:0}
+.invScroll{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:3px 1px 14px}
+.gearGrid,.wearGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.inventory .gearTile{position:relative;aspect-ratio:1;overflow:hidden;padding:0;background:radial-gradient(circle at 50% 40%,#ffffff28,transparent 65%),#101a29;border:1.5px solid var(--ink);box-shadow:inset 0 0 16px -7px var(--ink);color:#fff}
+.gearTile .gearIcon{margin:auto;width:85%;height:85%;object-fit:contain}
+.gearTile b,.gearTile small,.gearTile svg,.miniFace{position:absolute;background:#090f1deb;padding:1px 4px;font-size:11px;border-radius:5px}
+.gearTile b{right:0;top:0;color:var(--ink)}
+.gearTile small{bottom:0;left:0}
+.gearTile svg{top:0;left:0;padding:2px;color:#ffdc99}
+.miniFace{bottom:1px;right:1px;width:31%;height:31%;border-radius:50%;border:1px solid #ffdb93;padding:0;object-fit:cover}
+.inventory .gearTile[aria-pressed=true]{outline:2px solid #ffe499;background:#645033;color:white}
+.gearTile[aria-pressed=true]:after{content:'✓';position:absolute;inset:25%;display:grid;place-items:center;background:#101923dc;border-radius:50%;font-size:18px}
+@media(prefers-reduced-motion:no-preference){
+.prismatic:before{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,#b4fff948,transparent 60%);animation:glint 4s infinite}
+@keyframes glint{0%{transform:translateX(-110%)}45%,100%{transform:translateX(110%)}}
+}
+.invActions{padding:10px 0;flex-wrap:wrap}
+.invActions button{flex:1;min-height:43px}
+.invBox,.gearPage section{background:#172235;border:1px solid #30415b;border-radius:13px;padding:13px;margin-bottom:10px}
+.inventory>.invBox{overflow:auto;max-height:40%}
+.invFields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.invBox label,.invBox small,.relic p,.supplies p,.invEmpty{display:block;color:#bccbdf;font-size:13px}
+.invBox select{width:100%;padding:9px;color:white;background:#0c1522;border:1px solid #455875;border-radius:6px;margin:4px 0}
+.invNote{text-align:center;padding:6px;color:#ffe0a0}
+.relic,.invEmpty{text-align:center;padding:14px 0}
+.relic .gearIcon{margin:auto;width:128px;height:128px;object-fit:contain;filter:drop-shadow(0 0 24px color-mix(in srgb,var(--ink) 35%,transparent))}
+.relic h2{margin:6px 0;color:var(--ink);font-size:22px}
+.relic span{display:inline-flex;gap:7px;align-items:center;background:#111928;padding:4px 12px 4px 4px;border-radius:22px}
+.relic span img{width:30px;border-radius:50%}
+.inventory h3{font-size:14px;color:#ffda96;margin:3px 0 8px}
+.statLine,.setStep>div{flex:1;padding:5px 0;color:#cfdbeb}
+.statLine b,.active .statLine{color:#92ead1}
+.setStep{border-top:1px solid #2c394f;gap:16px}
+.setStep:not(.active){opacity:.64}
+.wearGrid button{overflow-wrap:anywhere;font-size:11px}
+.wearGrid img{width:100%;display:block;border-radius:6px;margin-bottom:3px}

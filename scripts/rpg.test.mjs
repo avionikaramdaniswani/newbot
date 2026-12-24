@@ -847,3 +847,52 @@ test('Each forge step improves the percentage main stat, including early rings',
     }
   }
 })
+
+test('Independent gear slots, protected items and atomic sale',()=>{
+  const s=fresh()
+  s.gems=100000
+  const cap=s.capacity
+  for(let j=1;j<=35;j++)assert.ok(step(s,'expandGear',50*j))
+  assert.equal(s.gearCapacity,800)
+  assert.equal(s.capacity,cap)
+  assert.equal(step(s,'expandGear',1800),false)
+  const a=makeGear(1,0,sets[0],1,50,()=>0)
+  const b=makeGear(2,1,sets[0],1,50,()=>0)
+  for(const h of Object.values(s.heroes))h.gear.fill(null)
+  s.bag=[a,b]
+  const batch={ids:[1,2],mode:'recycle',reward:4}
+  assert.ok(step(s,'lockGear',{item:1,locked:true}))
+  assert.equal(step(s,'sell',1),false)
+  assert.equal(step(s,'bulkGear',batch),false)
+  assert.ok(step(s,'lockGear',{item:1,locked:false}))
+  s.heroes.Bram.gear[0]=1
+  assert.equal(step(s,'bulkGear',batch),false)
+  s.heroes.Bram.gear[0]=null
+  assert.equal(step(s,'bulkGear',{...batch,reward:5}),false)
+  assert.equal(s.bag.length,2)
+  const before=s.stones
+  assert.ok(step(s,'bulkGear',batch))
+  assert.equal(s.stones,before+4)
+  assert.equal(s.bag.length,0)
+})
+
+import {inventoryUI} from '../src/web/rpg/inventory.js'
+test('Inventory renders every equipment detail and returns to the scrolled grid',()=>{
+  const s=fresh(),scroll={scrollTop:0}
+  const root={querySelector:()=>scroll}
+  const ui=inventoryUI({root,state:()=>s,portrait:n=>n,rankColor:()=> 'gold',gearPaths:Array(6).fill('M0 0')})
+  const click=inv=>ui.click({target:{closest:()=>({dataset:{inv}})}})
+  for(const set of sets)for(let rank=0;rank<6;rank++){
+    s.bag=Array.from({length:6},(_,slot)=>makeGear(slot+1,slot,set,rank,100,()=>.5))
+    ui.open()
+    assert.doesNotMatch(root.innerHTML,/undefined|NaN/)
+    scroll.scrollTop=72
+    for(const i of s.bag){
+      click('item:'+i.id)
+      assert.match(root.innerHTML,/Stat utama/)
+      assert.doesNotMatch(root.innerHTML,/undefined|NaN/)
+      click('back')
+      assert.equal(scroll.scrollTop,72)
+    }
+  }
+})
