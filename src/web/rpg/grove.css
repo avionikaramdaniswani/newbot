@@ -1,0 +1,171 @@
+/* Lantern grove */
+:root{
+ --night:#081821;--pine:#102b36;--edge:#38505a;--brass:#c49759;--honey:#ffd992;--ivory:#fff3d8;--mist:#b5cbd0;
+ --metal:linear-gradient(#ffe5a6,#edb762 78%,#d3934a);
+ --wood:linear-gradient(180deg,#214352,#102936);
+ --rim:inset 0 1px #ffffff14,0 2px #04111a;
+ --line:linear-gradient(90deg,transparent,#a07946 22%,#ffe4a1 50%,#a07946 78%,transparent);
+ --serif:Georgia,'Noto Serif',serif;
+}
+body{grid-template-columns:minmax(0,1fr);background:#050f16;color:var(--ivory);font-family:system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{min-width:0;width:min(100vw,510px);background:var(--night);box-shadow:0 0 65px #000a}
+button,select,input{touch-action:manipulation}
+button{background:var(--wood);border:1px solid #526670;box-shadow:var(--rim);border-radius:6px;min-width:0;transition:filter .14s,transform .14s}
+button:not(:disabled):active{filter:brightness(1.22)}
+nav button:active,.invActions button:active,.starActions button:active{transform:scale(.96)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--honey);outline-offset:-2px}
+header,footer,dialog,#identity{background:linear-gradient(105deg,#193844,#0c202d 45%,#122c39);border-color:#94744b}
+header{position:relative;gap:8px;padding:8px 13px;box-shadow:0 3px 10px #0004;z-index:1}
+header:after,nav:before{position:absolute;content:"";inset:auto 0 -1px;height:1px;background:var(--line);pointer-events:none}
+#profile{flex:none;width:clamp(39px,11vw,48px);height:auto;aspect-ratio:1;border:2px solid #ffdc92;box-shadow:0 0 0 2px #684627,0 3px 5px #0006}
+#accountLevel{color:var(--ivory);line-height:1.3;padding:0 3px}
+#level{display:block;font:700 clamp(12px,3.5vw,16px) var(--serif)}
+#accountCP{color:#b6d7d7;font-size:10px;letter-spacing:.05em}
+#accountLevel .bar{height:5px;border:none;background:#041219}
+#xp{background:linear-gradient(90deg,#419baf,#98f3df)}
+header .money,header #gems{background:#05141cb3;border:1px solid #445959;border-radius:20px;padding:0 9px 0 0;gap:4px;box-shadow:inset 0 2px 4px #0005;height:28px;font-size:clamp(11px,3vw,14px)}
+header #gems{color:#c1eeff}
+header #gems svg,header .money .icon{margin-left:-3px;width:25px;height:25px}
+#run,#speed,#resonance{top:12px;height:42px;border:1px solid #d9b47aab;background:linear-gradient(#183642ed,#071721e6);box-shadow:0 3px 8px #02080c55,inset 0 0 0 2px #0a1727aa;color:#ffe5a9}
+#run{font:700 17px var(--serif);border-left:0;padding:0 17px 0 13px;gap:7px}
+#run svg{width:19px;height:19px;color:#eab56d}
+#run.boss{background:linear-gradient(#883d31,#451f29);border-color:#ffab71}
+#speed,#resonance{width:42px}
+#resonance{right:61px}
+#notice{border-radius:4px;background:#071a24ec;border-inline:2px solid var(--brass);font-size:12px;color:var(--ivory)}
+main footer{padding:0;border-top:0;box-shadow:none;position:relative}
+main:not(.browsing) footer:before{content:"";position:absolute;inset:-32px 0 100%;background:linear-gradient(transparent,#16323f);pointer-events:none}
+#cards{padding:0 10px 9px;gap:6px;grid-template-columns:repeat(5,minmax(0,1fr));position:relative;margin-top:-6px}
+#cards button{position:relative;padding:0 3px 4px;overflow:hidden;border-radius:10px 10px 4px 4px;background:#091922;border:1px solid var(--tier,#b59868);box-shadow:0 3px 5px #0007}
+#cards img{width:calc(100% + 6px);margin:0 -3px;height:clamp(39px,8.4dvh,86px);object-fit:cover;object-position:50% 30%;mask-image:linear-gradient(#000 53%,transparent 100%)}
+#cards span{display:block;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-16px;text-shadow:0 1px 3px #000;color:white;font:700 clamp(10px,2.9vw,14px)/17px var(--serif)}
+#cards .bar{height:4px;margin:2px 0 0;background:#020e15}
+#cards .bar:first-of-type i{background:#78e2a1}
+#cards .energy{background:#62c9ff}
+#cards button.charged{border-color:#a7f8ff;box-shadow:0 0 9px #40cfff}
+#cards button.charged span{color:#acfbff}
+footer nav{position:relative;margin:0;padding:0 4px;background:linear-gradient(#132f3c,#081821);border:0;isolation:isolate}
+nav:before{inset:0 0 auto}
+footer nav button{position:relative;min-height:54px;padding:7px 0 6px;font:600 clamp(11px,3vw,13px) system-ui;color:#a8bdc4;gap:2px}
+footer nav svg{display:block;width:29px;height:29px;stroke:none;filter:drop-shadow(0 2px 1px #0008);transition:transform .18s}
+footer nav [aria-current]{color:#ffdb91;box-shadow:none;background:radial-gradient(ellipse at 50% 0,#dfa04c35,transparent 77%)}
+nav [aria-current]:before{content:"";position:absolute;inset:0 10% auto;height:2px;background:var(--line)}
+nav [aria-current]:after{content:"";position:absolute;top:-2px;width:6px;height:6px;transform:rotate(45deg);background:#ffe4ad;box-shadow:0 0 8px #ffbd55}
+nav [aria-current] svg{color:#ffda89}
+
+/* Collection, armory and character sheet */
+#characters,.inventory,.dossier,.hall{background:radial-gradient(ellipse at top right,#20434c,transparent 56%),var(--night);color:var(--ivory)}
+.charTop:not(.heroHead),.invTop{height:58px;flex:none;padding-block:8px}
+.charTop:not(.heroHead) h1,.invTop h1{display:flex;align-items:center;gap:9px;font:700 23px var(--serif);color:var(--ivory);margin:0}
+.charTop:not(.heroHead) h1:before,.invTop h1:before,.statTitle:before,.gearPage h3:before{content:"";display:inline-block;width:8px;height:8px;transform:rotate(45deg);border:1px solid var(--brass);background:#ffda8c;box-shadow:inset 0 0 0 2px #624128}
+.charTop .capacity,.inventory .invTop button,.inventory .invTools button{background:#071b25aa;border:1px solid #53707a;color:var(--honey);border-radius:5px;padding:6px 10px;font-size:12px;min-height:36px}
+.collectionTabs,.inventory .bagTabs{background:#07182280;padding:0;gap:0;margin-bottom:12px;border-radius:0;border-bottom:1px solid #39505a}
+.collectionTabs button,.inventory .bagTabs button,#starStage .starTabs button{font:600 13px system-ui;min-height:41px;background:none;border:0;color:var(--mist);border-radius:0;box-shadow:none}
+.collectionTabs button[aria-pressed=true],.inventory .bagTabs button[aria-pressed=true],#starStage .starTabs [aria-pressed=true]{color:var(--honey);background:linear-gradient(transparent,#dcb46524);box-shadow:inset 0 -2px #f4c36b}
+.formationStrip>*{border-radius:50%;box-shadow:inset 0 0 0 2px var(--night),0 2px 6px #0005}
+.formationStrip img{border:2px solid #091924;border-radius:50%}
+#characters .heroList{background:none;gap:12px 9px;padding-inline:13px}
+.heroList .heroCard{aspect-ratio:.74;border-radius:12px 12px 5px 5px;box-shadow:0 3px 7px #02090e8a}
+.heroList .heroCard:after{background:linear-gradient(transparent 40%,#08131d40 57%,#071621eb 78%,#071621);box-shadow:inset 0 0 0 2px #08132066,inset 0 -3px var(--accent)}
+.heroList .badge{padding:4px 12px 4px 7px;letter-spacing:.03em}
+.heroList .heroName{font-family:var(--serif);bottom:7%}
+.heroHead{background:#0919239c;padding:5px 10px;min-height:48px}
+.heroHead h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dossier .stage{height:clamp(162px,30dvh,325px);background:radial-gradient(ellipse,#2b5560,transparent 72%)}
+.dossier .stage [data-cycle]{background:#071921cc;border:1px solid #edc78199;width:42px;height:42px}
+#vitals{background:linear-gradient(90deg,transparent,#25444c,transparent);border-block:1px solid #b1ccce23}
+#gearRow button,.inventory .gearTile{border-radius:6px;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--rank,var(--ink)) 23%,#0b202b),#08151e 90%);box-shadow:inset 0 0 0 2px #02131e88,0 2px 5px #0006}
+.statTitle{font:700 18px var(--serif)}
+#numbers,.skills button,.invBox,.gearPage section{background:#102a36;border:1px solid #2e4954;border-radius:7px}
+#numbers div{color:var(--mist);padding:9px 11px}
+#numbers div:nth-child(odd){border-color:#2e4954}
+.skills button[aria-pressed=true]{background:#204552}
+.inventory button,.invBox select{border-radius:6px}
+.inventory .invSlots button{min-height:40px;background:#102935;border:1px solid #36505c;color:#bed6da}
+.inventory .invSlots [aria-pressed=true]{color:var(--honey);background:#343537;border-color:#f4c97e}
+.inventory .invActions{padding:9px 0 11px;border-top:1px solid #43535a}
+.inventory .invActions button,.invBox button{background:var(--wood);box-shadow:var(--rim);border-color:#536d77}
+.inventory button.accent,.inventory .invActions button.accent,.hallRow button:not(:disabled),#identity .primary,.starActions button+button,dialog .primary{color:#362113;background:var(--metal);box-shadow:inset 0 0 0 2px #fff1bc55,0 2px #834821;border:1px solid #ffdf92;text-shadow:0 1px #ffefbf66}
+.gearGrid{gap:9px}
+.inventory .gearTile[aria-pressed=true]{outline:2px solid #ffe499;outline-offset:-3px}
+.inventory .gearTile:disabled{opacity:.42}
+.relic{position:relative;isolation:isolate}
+.relic:before{content:"";position:absolute;top:10px;left:50%;width:132px;height:132px;border-radius:50%;transform:translateX(-50%);border:1px solid color-mix(in srgb,var(--ink) 45%,transparent);outline:1px dashed #f9da9d55;outline-offset:5px;z-index:-1}
+.relic h2{margin-top:18px}
+.gearPage h3:before{margin:0 10px 1px 2px;width:6px;height:6px}
+.gearPage section{text-align:left;padding:14px}
+.gearPage section .statLine{color:var(--mist);font-variant-numeric:tabular-nums}
+.invNote{position:absolute;bottom:15%;left:50%;transform:translateX(-50%);padding:9px 14px;background:#06121bf5;border:1px solid var(--brass);border-radius:7px;pointer-events:none;z-index:2;animation:dismiss 2.2s forwards}
+@keyframes dismiss{80%{opacity:1}100%{opacity:0;visibility:hidden}}
+.inventory{position:relative}
+.invBox select{background:#081c27}
+.inventory .wearGrid button{display:flex;flex-direction:column;gap:3px;padding:4px;font-size:11px}
+.inventory .wearGrid small{letter-spacing:0;font-size:10px}
+.inventory .invEmpty,.inventory .invBox small,.inventory .relic p{letter-spacing:normal;font-weight:500;line-height:1.5}
+
+/* Haven and overlays */
+.havenMap button span{background:linear-gradient(#204452f5,#091921f5);border:1px solid #f4cd89;box-shadow:0 0 0 2px #101723,0 4px 8px #09061688,inset 0 0 0 2px #37515a;padding:8px 12px}
+.havenMap button:not(:disabled):active{transform:translateX(-50%)}
+.havenMap button:active span{transform:scale(.96)}
+.havenMap h1,.hallArt h1{color:#ffe6ac;font-family:var(--serif)}
+.hallArt{border-bottom:1px solid #977345}
+.hallRow{border-color:#31434b;gap:9px;padding-block:12px}
+.hallRow small{color:var(--mist);line-height:1.45}
+.hallRow button{border-radius:5px}
+#starStage .starTabs{background:#071722ac;box-shadow:0 4px 18px #0002}
+.starFoot{background:linear-gradient(transparent,#051822b3 43%,#071825ed);margin-inline:-15px;padding-inline:15px}
+.starActions button{border-radius:6px;background:var(--wood);border-color:#74abaa;min-height:54px}
+#starOverlay{background:radial-gradient(ellipse,#224755ee,#04101afc 72%)}
+#account{background:linear-gradient(#05192540,#08121ede),url(/rpg/lantern-forest.png) center/cover;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));align-items:safe center}
+#identity,dialog{background:linear-gradient(140deg,#1c414c,#0c202b 68%);border:1px solid #c69f65;border-radius:13px;box-shadow:inset 0 0 0 3px #061822,inset 0 0 0 4px #6d674e,0 16px 54px #0009}
+#identity h2,dialog h2{font-family:var(--serif);color:var(--ivory)}
+#identity input[type=text],#nickname{background:#071a25;color:var(--ivory);border:1px solid #516970;border-radius:6px;min-height:44px;font-size:16px}
+#identity .primary{min-height:46px}
+dialog::backdrop{background:#020b12b8;backdrop-filter:blur(3px)}
+dialog .row{border-bottom:1px solid #cfa86644;padding-bottom:8px}
+#close{min-width:40px;min-height:40px}
+@media(max-width:365px){
+ header{gap:5px;padding-inline:8px}
+ header .money,header #gems{padding-right:4px;gap:2px}
+ header #gems svg,header .money .icon{width:20px;height:20px}
+ .inventory{padding-inline:8px}
+ .inventory .invActions button,.inventory .bagTabs button,.inventory .invTop button{font-size:11px;padding-inline:3px}
+ .heroHead .elementTag{font-size:10px}
+ .invSlots{gap:4px}
+ .invActions{gap:4px}
+ #characters .heroList{padding-inline:9px;gap:9px 6px}
+ #cards{padding-inline:6px;gap:4px}
+ .hallRow{gap:5px}
+}
+@media(max-height:660px){
+ header{padding-block:4px}
+ #profile{width:38px}
+ footer nav button{min-height:47px;padding:4px 0}
+ footer nav svg{width:23px;height:23px}
+ #cards img{height:40px}
+ .charTop:not(.heroHead),.invTop{height:48px}
+ .formationStrip{width:min(100% - 24px,46dvh)}
+ .inventory>.invBox{max-height:38dvh}
+}
+@media(max-height:480px){
+ #characters:not([hidden]){overflow-y:auto}
+ .inventory,#characters .heroList,.dossier{flex:none;min-height:420px}
+ .inventory{height:540px}
+ #cards img{height:34px}
+ #cards span{display:none}
+ #cards{max-width:350px;margin:auto;padding-bottom:4px}
+ #buffs{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .charTop,.invTop,.hallArt,.starBar,dialog[open],#identity{animation:arrive .2s ease-out}
+ @keyframes arrive{from{opacity:.4;transform:translateY(5px)}}
+}
+
+/* Keep Phaser's 390 × 520 world proportional around the combat line. */
+#scene{container-type:size}
+@supports(height:1cqh){
+ #scene canvas{position:absolute;top:62%;left:50%;transform:translate(-50%,-62%);width:min(100%,90cqh)!important;height:auto!important;aspect-ratio:3/4}
+}
+.formationStrip button b{padding-bottom:5px}
+.cardLimit small{letter-spacing:.03em}
+#cards button:nth-last-child(-n+2).faint span{font-size:10px}

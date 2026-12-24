@@ -3,15 +3,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mution Chronicles</title>
-<link rel="stylesheet" href="/rpg/style.css?v=bag45">
+<link rel="stylesheet" href="/rpg/style.css?v=grove46">
+<link rel="stylesheet" href="/rpg/grove.css?v=grove46">
 <main>
 <header><button class="face" id="profile" aria-label="Profil"></button><button class="info" id="accountLevel"><b id="level"></b><span id="accountCP"></span><span class="bar"><i id="xp"></i></span></button><div class="money"><span class="icon i7"></span><b id="gold"></b></div><button id="gems" aria-label="Gems dan summon"><svg viewBox="0 0 20 18" shape-rendering="crispEdges"><path fill="#63caff" d="M1 6 5 1H15L19 6 10 17Z"/><path fill="#e6ffff" d="M1 6 5 1H10L6 6Z"/><path fill="#5171ec" d="M1 6H6L10 17ZM14 6H19L10 17Z"/><path fill="#acfaff" d="M6 6H14L10 17Z"/></svg><b id="gemCount">0</b></button></header>
-<article><img id="sky" src="/rpg/lantern-forest.png" alt="" fetchpriority="high"><button hidden id="retry">Coba lagi</button><div id="buffs"></div><div id="scene"></div><button id="run">Memuat…</button><button id="resonance" aria-label="Elemental Resonance" aria-haspopup="dialog" hidden></button><button id="speed">1×</button><div id="ultimate" hidden></div><div id="notice" hidden></div></article>
+<article><img id="sky" src="/rpg/lantern-forest.png" alt="" fetchpriority="high"><button hidden id="retry">Coba lagi</button><div id="buffs"></div><div id="scene"></div><button id="run" aria-haspopup="dialog">Memuat…</button><button id="resonance" aria-label="Elemental Resonance" aria-haspopup="dialog" hidden></button><button id="speed" aria-label="Kecepatan pertarungan">1×</button><div id="ultimate" hidden></div><div id="notice" hidden></div></article>
 <div id="characters" hidden></div><footer><div id="cards"></div><nav aria-label="Menu RPG">
-<button id="fight" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 3l4 1 13 14-2 2L4 7zM15 20l5-5M19 19l3 3M14 8l4-4 4-1-1 4-4 4M10 15l-5 5-2-2 5-5M4 15l5 5M5 19l-3 3"/></svg>Fight</button>
-<button id="char"><svg viewBox="0 0 24 24"><path d="M4 11V7l8-5 8 5v11l-6 4v-9l6-3M4 10l6 3v9l-6-4zM12 2v6"/></svg>Karakter</button>
-<button id="bag"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="16" rx="4"/><path d="M9 6V4a3 2 0 0 1 6 0v2M4 12h16M10 12v3h4v-3"/></svg>Inventaris</button>
-<button id="haven"><svg viewBox="0 0 24 24"><path d="M2 21V7l3-4 3 4v5h8V7l3-4 3 4v14H2ZM9 21v-3a3 3 0 0 1 6 0v3M9 12V6l3-5 3 5v6M2 8h6m8 0h6"/></svg>Haven</button>
+<button id="fight" aria-current="page"><svg aria-hidden="true" viewBox="0 0 36 36"><path fill="currentColor" d="M4 2l7 2 19 23-4 4L5 9z"/><path fill="#ffffff90" d="M4 2l7 2 16 20Z"/><path fill="currentColor" d="M32 2l-7 2L6 27l4 4L31 9z"/><path fill="#fff9" d="M32 2l-7 2L9 25Z"/><path stroke="currentColor" stroke-width="3" d="M4 21l11 10m6 0 11-10M5 32l5-6m16 0 5 6"/></svg>Fight</button>
+<button id="char"><svg aria-hidden="true" viewBox="0 0 36 36"><path fill="currentColor" d="M18 2C9 4 6 8 6 17L4 26l10 7V20l-6-5 9 3 1 9 2-9 8-3-6 5v13l10-7-2-9C30 8 27 4 18 2Z"/><path fill="#fff9" d="M18 2l-3 8 3 6 3-6Zm-6 5-4 7 5-2Z"/></svg>Karakter</button>
+<button id="bag"><svg aria-hidden="true" viewBox="0 0 36 36"><path fill="none" stroke="currentColor" stroke-width="3" d="M12 9V6q6-7 12 0v3"/><path fill="currentColor" d="M6 10l12-3 12 3 3 19-15 4-15-4z"/><path fill="#10242f" d="M5 14l13 5 13-5v3l-13 5-13-5Z"/><path fill="#fff9" d="M6 10l12-3 12 3-12 6Z"/><path fill="currentColor" stroke="#10242f" d="M18 15l4 5-4 5-4-5Z"/></svg>Inventaris</button>
+<button id="haven"><svg aria-hidden="true" viewBox="0 0 36 36"><path fill="currentColor" d="M2 32l2-17H2l5-9 5 9h-2v3h3v-7h-2l7-10 7 10h-2v7h3v-3h-2l5-9 5 9h-2l2 17H22v-6a4 4 0 0 0-8 0v6Z"/><path fill="#10242f" d="M17 11h2v5h-2zM6 20h2v4H6zm22 0h2v4h-2z"/></svg>Haven</button>
 </nav></footer>
 <div id="levelUp" hidden role="status"></div></main>
 <aside id="account" hidden>
@@ -44,6 +45,6 @@ window.rpgEngine=new Promise((resolve,reject)=>{
   script.onerror=()=>reject(Error('Mesin game gagal dimuat'))
   document.head.append(script)
 })
-import('/rpg/play.js?v=bag45').catch(()=>rpgFail('Game gagal dimuat'))
+import('/rpg/play.js?v=grove46').catch(()=>rpgFail('Game gagal dimuat'))
 </script>
 </html>

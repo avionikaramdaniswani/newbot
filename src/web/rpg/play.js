@@ -91,7 +91,14 @@ function render(){
   $('gold').textContent=short(s.gold)
   $('gemCount').textContent=short(s.gems)
   $('buffs').innerHTML=s.buffs.map((b,i)=>b?'<span>'+['Gold','EXP'][i]+' +'+boosts[b.tier]+'% · '+clock(b)+'</span>':'').join('')
-  $('run').textContent='Floor '+s.wave+'  ›'
+  const floor=$('run')
+  if(floor.dataset.wave!==String(s.wave)){
+    floor.dataset.wave=s.wave
+    const info=floorInfo(s.wave)
+    floor.classList.toggle('boss',info.boss)
+    floor.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M3 2h4v4h3V2h4v4h3V2h4v7l-3 3 2 10h-6v-5a2 2 0 0 0-4 0v5H4l2-10-3-3Z"/></svg><span>Floor '+fmt(s.wave)+'</span> ›'
+    floor.setAttribute('aria-label','Menara · Floor '+s.wave+' · '+info.title)
+  }
   const all=[...s.party,...s.mobs]
   units.forEach(({node,sprite,fill},i)=>{
     const a=all[i]
@@ -110,7 +117,7 @@ function render(){
   const cards=$('cards')
   const key=s.lineup.join('/')+'/'+s.activeCount
   if(cards.dataset.team!==key){
-    cards.innerHTML=s.lineup.map((name,i)=>'<button data-hero="'+i+'"><img src="'+portrait(name)+'" alt="'+name+'">'+(i>=s.activeCount?'Terkunci':name)+'<div class="bar"><i></i></div><div class="bar"><i class="energy"></i></div></button>').join('')
+    cards.innerHTML=s.lineup.map((name,i)=>'<button data-hero="'+i+'" style="--tier:'+tiers[heroes[heroIndex(name)]?.tier]+'"><img src="'+portrait(name)+'" alt="'+name+'"><span>'+(i>=s.activeCount?'Terkunci':name)+'</span><div class="bar"><i></i></div><div class="bar"><i class="energy"></i></div></button>').join('')
     cards.dataset.team=key
   }
   s.party.forEach((a,i)=>{
