@@ -40,9 +40,9 @@ export async function registerRpg(app,db){
       return reply.type('image/webp').header('Cache-Control','public, max-age=86400').send(await cache)
     })
   }
-  for(const file of ['index.html','gear.js','inventory.js','gearCatalog.js','summon.js','haven.js','style.css','grove.css','sun.css','play.js','skills.js','game.js','heroes.js','figures.js','combat.js','kael.js','sky.js','lantern-forest.png','actors.png','items.png','vault.png','party.png','phaser.js']){
+  for(const file of ['index.html','gear.js','inventory.js','gearCatalog.js','summon.js','haven.js','style.css','grove.css','sun.css','art.webp','shrine.webp','glade.webp','nunito-latin-900-normal.woff2','nunito-license.txt','play.js','skills.js','game.js','heroes.js','figures.js','combat.js','kael.js','sky.js','lantern-forest.png','actors.png','items.png','vault.png','party.png','phaser.js']){
     const path=file==='phaser.js'?createRequire(import.meta.url).resolve('phaser/dist/phaser.min.js'):new URL('./rpg/'+file,import.meta.url)
-    const mime={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',png:'image/png'}[file.split('.').pop()]
+    const mime={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',webp:'image/webp',woff2:'font/woff2',txt:'text/plain',png:'image/png'}[file.split('.').pop()]
     app.get(file==='index.html'?'/rpg':'/rpg/'+file,async (_,reply)=>reply.type(mime)
       .header('Cache-Control',mime==='image/png'?'public, max-age=86400':'no-cache')
       .header('Referrer-Policy','no-referrer').send(await readFile(path)))

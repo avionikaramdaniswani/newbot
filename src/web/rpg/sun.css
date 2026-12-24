@@ -2,7 +2,7 @@
 :root{--paper:#fff3d6;--inkDeep:#112f33;--teal:#00575a;--toast:#bd843d;--sun:linear-gradient(#ffdb61,#ffad13 72%,#ee8b09);--paperShade:linear-gradient(#fffae7,#ffe5b3)}
 body{font-family:"Trebuchet MS",system-ui,sans-serif}
 main{position:relative;isolation:isolate;background:#102e31}
-main:not(.browsing){background:#0b302f url(lantern-forest.png) center/100% 100%}
+main:not(.browsing){background:#0b302f url(glade.webp) center/100% 100%}
 main:not(.browsing) article{background:none;overflow:visible}
 #sky{height:calc(100% + 128px);top:-70px;filter:brightness(1.22) saturate(1.16)}
 #scene{overflow:hidden}
@@ -48,7 +48,7 @@ footer nav button[aria-current] svg{transform:translateY(-2px)}
 /* Hero profile */
 main:has(#characters:not([hidden]) .heroScene) :is(header,footer){display:none}
 #characters:has(.heroScene){background:var(--paper);color:var(--inkDeep);overflow:hidden}
-.heroScene{position:relative;height:49%;flex:none;isolation:isolate;background:#25555b url(/rpg/hd/Detail/summon-forest.webp) center 15%/100% 142%}
+.heroScene{position:relative;height:49%;flex:none;isolation:isolate;background:#25555b url(shrine.webp) center top/100% 116%}
 .heroScene .heroHead{position:relative;z-index:2;display:flex;flex-direction:column;padding:9px 0 0;gap:4px;background:linear-gradient(#052a36bc,transparent);border:none;color:#fff0c1}
 .heroScene .heroHead h1{margin:0;max-width:61%;font:900 clamp(21px,7vw,33px)/1.2 system-ui;text-shadow:0 2px 2px #132215,0 0 6px #082429;color:inherit}
 .identityBand{display:flex;align-items:center;gap:8px;background:#052b32e6;color:var(--paper);border:1px solid #ffe3a8;border-radius:22px;padding-right:8px;font-size:12px;font-weight:800}
@@ -90,7 +90,7 @@ main:has(#characters:not([hidden]) .heroScene) :is(header,footer){display:none}
 .dossier :is(.cardLimit,.cardLimit b,.cardLimit small,details,.budget,#growth small,#skillText,.story,.setInfo){color:#634626;letter-spacing:0}
 .dossier .cardLimit{justify-content:center;margin:5px 12px;padding:4px}
 .dossier .skills button{background:#fff9e6;color:var(--inkDeep);border-color:#d9bc84;box-shadow:none}
-.dossier .skills button[aria-pressed=true],.heroActions #lineup{background:var(--teal);color:var(--paper)}
+.dossier .skills button[aria-pressed=true],.dossier #lineup{background:var(--teal);color:var(--paper)}
 .dossier .skills small{color:inherit}
 .dossier #growth:not(.training) [data-grow=skill],.dossier #growth.training>:not([data-grow=skill]){display:none}
 .dossier #growth button:disabled{background:#e0d4bb;color:#493822;box-shadow:none}
@@ -156,3 +156,124 @@ main:has(#characters:not([hidden]) .heroScene) :is(header,footer){display:none}
 @media(max-height:690px){.heroScene .figure.illustrated{height:77%;bottom:12%}}
 
 .heroScene .figure.illustrated:after{display:none}
+
+@font-face{font-family:Nunito;src:url(nunito-latin-900-normal.woff2) format('woff2');font-weight:900;font-display:swap}
+:root{--round:Nunito,system-ui,sans-serif}
+main :is(#level,#accountCP,#playerLv,#run,#speed,.money,#gems,#cards span,nav button,.heroHead h1,.identityBand,.identityBand b,#vitals,.sheetTabs button,#numbers div,#numbers b,#levelUpNow,#lineup,.charTop h1,.heroName,.invTop h1,.invActions button){font-family:var(--round);font-weight:900}
+main:not(.browsing){background:#063035}
+#sky{top:-74px;height:calc(100% + 100px);filter:none}
+main:not(.browsing) header{background:linear-gradient(#01242ace,transparent)}
+#profile{width:clamp(44px,14vw,58px);border:3px solid #ffe594}
+header .money,header #gems{font-size:clamp(12px,4vw,17px);padding-right:7px;border-color:#fff8;height:31px;gap:2px}
+#accountLevel{grid-template-columns:auto auto;gap:2px 5px}
+#level{font-size:clamp(13px,4.3vw,20px)}
+#accountCP{font-size:12px;color:#ffeac1}
+#run{top:clamp(4px,1.9dvh,19px);clip-path:none;border-radius:0;box-shadow:none;width:46%;max-width:215px;height:clamp(58px,10dvh,81px);background:none;font-size:clamp(17px,5.4vw,26px);padding:0 0 6px;backdrop-filter:none;filter:drop-shadow(0 2px 2px #001d23aa);text-shadow:0 2px 2px #041316}
+#run:before{inset:0;clip-path:polygon(0 15%,43% 12%,49% 0,57% 12%,100% 15%,100% 78%,50% 100%,0 78%);background:var(--sun)}
+#run:after{content:"";position:absolute;inset:3px;clip-path:polygon(0 15%,43% 12%,49% 0,57% 12%,100% 15%,100% 77%,50% 100%,0 77%);background:linear-gradient(110deg,#00706d,#003436);z-index:-1}
+#run.boss:after{background:#833222}
+#run svg{position:absolute;top:4px;width:16px;height:16px;left:calc(50% - 8px)}
+#run span{margin-top:9px}
+#run span:before,#run span:after,.heroSwitch h1:before,.heroSwitch h1:after{content:"";display:inline-block;background-image:url(art.webp);background-repeat:no-repeat;background-size:3562.8571428571427% 2865.909090909091%;background-position:66.74917491749174% 4.354971240755957%;aspect-ratio:35/44;width:.56em;vertical-align:middle;margin:0 .24em;mix-blend-mode:lighten;clip-path:polygon(0 0,70% 0,100% 100%,0 100%)}
+#run span:after,.heroSwitch h1:after{transform:scaleX(-1)}
+#cards{padding:0 9px 17px;gap:4px}
+#cards button{border-radius:12px;border:2px solid #fff0bf;background:#04191e;padding-inline:4px;display:flex;flex-direction:column;justify-content:start;gap:0;align-items:stretch;box-shadow:0 2px 4px #001114}
+#cards img{height:clamp(48px,9.6dvh,100px);object-fit:cover;object-position:50% 30%;background:linear-gradient(130deg,#a56a53,#253656);mask-image:linear-gradient(black 70%,transparent)}
+#cards span{font-size:clamp(11px,3.6vw,16px);margin-top:-13px}
+#cards .bar{margin-left:14px}
+#cards .bar:after{font:900 11px/11px var(--round)}
+#cards button:disabled img{height:clamp(48px,9.6dvh,100px)}
+#cards button:disabled span{font-size:clamp(9px,3vw,13px)!important}
+#cards button:disabled span:before{background-image:url(art.webp);background-repeat:no-repeat;background-size:4022.5806451612902% 3408.108108108108%;background-position:34.703947368421055% 80.31045751633987%;aspect-ratio:31/37;background-color:transparent;box-shadow:none;width:18px;height:auto;margin-top:-10px}
+footer nav{min-height:clamp(62px,10.8dvh,94px);border-radius:22px 22px 0 0;background:linear-gradient(#fff9e6,#fae6bc);box-shadow:0 -2px #e1b679,inset 0 3px #ffe3b6}
+footer nav button,footer nav button[aria-current]{font-size:clamp(11px,3.6vw,16px);padding:3px 0 5px;gap:2px}
+footer nav button svg{display:none}
+footer nav button:after,footer nav button[aria-current]:after{content:"";display:block;position:static;order:-1;transform:none;background:none;box-shadow:none;width:clamp(31px,5.7dvh,52px);height:auto}
+footer nav button[aria-current]:before{height:100%;top:-6px}
+#fight:after{background-image:url(art.webp);background-repeat:no-repeat;background-size:1619.4805194805194% 1576.25%;background-position:4.871794871794871% 94.41151566469094%;aspect-ratio:77/80;clip-path:polygon(4% 0,50% 30%,92% 0,100% 20%,74% 53%,100% 82%,87% 100%,50% 73%,11% 100%,0 81%,24% 53%,0 20%)}
+#char:after{background-image:url(art.webp);background-repeat:no-repeat;background-size:1539.5061728395062% 1501.1904761904761%;background-position:17.409948542024015% 94.81733220050977%;aspect-ratio:81/84;clip-path:polygon(50% 0,97% 28%,100% 80%,53% 100%,0 80%,3% 28%)}
+#bag:after{background-image:url(art.webp);background-repeat:no-repeat;background-size:1312.6315789473683% 1537.8048780487804%;background-position:29.166666666666668% 94.74130619168787%;aspect-ratio:95/82;clip-path:polygon(15% 6%,43% 10%,60% 0,86% 5%,100% 90%,92% 100%,9% 100%,0 92%)}
+#haven:after{background-image:url(art.webp);background-repeat:no-repeat;background-size:1370.3296703296703% 1416.8539325842696%;background-position:41.69550173010381% 94.62457337883959%;aspect-ratio:91/89;clip-path:polygon(0 50%,22% 13%,34% 34%,49% 0,70% 3%,66% 25%,80% 22%,100% 56%,100% 100%,0 100%)}
+
+.heroScene{height:54%;background-size:100% 116%}
+.heroScene .heroHead{background:linear-gradient(#003141ad,transparent)}
+.heroScene .heroHead h1{font-size:clamp(23px,7.7vw,36px);max-width:80%}
+.heroScene .heroHead .heroSwitch{width:68%;gap:1px}
+.heroScene .figure.illustrated{height:87%;bottom:11%;max-height:84vw}
+.heroScene #gearRow{inset:13% 3% 13%;grid-template-columns:repeat(2,clamp(42px,min(16vw,8.3dvh),78px))}
+.heroScene #gearRow button{background:radial-gradient(#ffe6aa,#f5ab44);border:2px solid #653317;box-shadow:inset 0 0 0 3px #fff4c7,inset 0 0 0 4px #ad5317,0 2px #53230e}
+.heroScene #gearRow button:not([data-gear="0"]) img.gearIcon{width:81%;height:81%;filter:drop-shadow(0 1px 1px #633000)}
+.heroScene+.dossier{border-radius:13% 13% 0 0/38px 38px 0 0;box-shadow:0 -2px #d5a357,inset 0 4px #efd29f;background:linear-gradient(#ffebc7,#fff6e2 130px)}
+.dossier #vitals{padding-top:8px}
+.dossier #vitals strong{font-size:clamp(21px,3.6dvh,30px)}
+.dossier #numbers div{padding:8px 10px;gap:6px;font-size:clamp(12px,3.9vw,17px)}
+.dossier #numbers b{font-size:inherit}
+.dossier #numbers div:before{content:"";width:1.27em;height:auto;flex:none}
+.dossier #numbers div:nth-child(1):before{background-image:url(art.webp);background-repeat:no-repeat;background-size:2834.090909090909% 3233.3333333333335%;background-position:55.029093931837075% 74.63175122749591%;aspect-ratio:44/39;clip-path:polygon(0 0,100% 0,100% 48%,50% 100%,0 48%)}
+.dossier #numbers div:nth-child(2):before{background-image:url(art.webp);background-repeat:no-repeat;background-size:3197.4358974358975% 3318.4210526315787%;background-position:78.8907284768212% 74.73426001635323%;aspect-ratio:39/38;clip-path:polygon(80% 0,100% 0,100% 24%,20% 100%,0 100%,0 72%)}
+.dossier #numbers div:nth-child(3):before{background-image:url(art.webp);background-repeat:no-repeat;background-size:3041.4634146341464% 2932.5581395348836%;background-position:55.05804311774461% 80.623973727422%;aspect-ratio:41/43;background-color:transparent}
+.dossier #numbers div:nth-child(4):before{background-image:url(art.webp);background-repeat:no-repeat;background-size:2834.090909090909% 2741.304347826087%;background-position:79.05236907730674% 80.65843621399176%;aspect-ratio:44/46;border-radius:50%}
+.dossier #numbers div:nth-child(5):before{content:"✦"}
+.dossier #numbers div:nth-child(6):before{content:"♦"}
+.heroActions{padding:8px 14px 12px;background:linear-gradient(#fff3d6,#ffebc1)}
+.heroActions #levelUpNow{border-radius:28px;border:2px solid #884216;box-shadow:inset 0 0 0 2px #fff4bb,inset 0 -5px #9d530c44,0 3px #844111;font-size:clamp(19px,5.8vw,26px);line-height:1.1;padding:5px 3px 8px}
+#levelUpNow small{background:#572f10;color:#ffedc6;border-radius:20px;padding:3px 9px;margin:2px auto 0;width:fit-content;font:900 11px var(--round)}
+#levelUpNow:disabled small{background:#664f36}
+.sheetTabs button{font-size:clamp(15px,4.5vw,21px)}
+.sheetTabs [aria-pressed=true]{position:relative}
+.sheetTabs [aria-pressed=true]:after{content:"";position:absolute;left:calc(50% - 9px);bottom:-5px;border:9px solid transparent;border-top-color:#ffb923;border-bottom:0}
+@media(max-width:355px),(max-height:690px){
+ #cards img,#cards button:disabled img{height:42px}
+ #cards .bar{margin-left:10px}
+ #cards .bar:after{font-size:9px}
+ .heroScene{height:49%}
+ .heroScene .figure.illustrated{height:78%;bottom:14%}
+ .heroScene #gearRow{inset-block:13% 16%}
+ .dossier #numbers div{gap:3px;padding:6px 4px;font-size:12px}
+ #run{top:1px;height:56px}
+ #run span:before,#run span:after{display:none}
+ header .money,header #gems{font-size:12px}
+ footer nav{min-height:56px}
+}
+@media(max-height:480px){
+ .heroScene{height:310px}
+ #cards .bar{margin:1px}
+ #cards button:disabled span{display:none}
+}
+
+#run{overflow:visible}
+#run i:before,#run i:after{content:"";position:absolute;width:5px;height:38%;bottom:80%;left:12%;border-radius:3px;background:repeating-linear-gradient(40deg,#a66229,#ffda81 3px,#a66229 5px);box-shadow:0 0 0 1px #542d12}
+#run i:after{left:auto;right:12%}
+#run svg{top:7px}
+#run span{margin-top:14px}
+#run:after{z-index:-1}
+#run[data-wave]:is([data-wave*="."]) span:before,#run[data-wave]:is([data-wave*="."]) span:after{display:none}
+footer nav button:after{mix-blend-mode:multiply}
+footer nav button[aria-current]:after{mix-blend-mode:normal}
+#cards img{height:clamp(49px,10.8dvh,96px)}
+#cards button:disabled img{height:clamp(49px,10.8dvh,96px)}
+#cards button:disabled span:before{margin-top:-16px}
+#cards .bar:first-of-type{margin-top:15px}
+#cards span{margin-top:-17px}
+.heroActions{justify-content:center}
+.heroActions #levelUpNow{max-width:84%;padding:6px 3px 10px;min-height:clamp(54px,8.7dvh,82px);border-radius:36px;background:linear-gradient(#ffda5a 0%,#ffc334 50%,#ffac09 51%,#e98404 100%)}
+.heroActions #levelUpNow:disabled{background:#e0cc9e}
+.heroActions #levelUpNow small{margin-top:3px;font-size:12px;padding:3px 15px}
+#statsPane #lineup{margin:9px auto;min-width:60%;border-radius:24px}
+.heroScene .heroHead .identityBand b{background:var(--sun)}
+.heroScene .heroHead .identityBand{font-size:13px}
+#gearRow button img.gearIcon{image-rendering:auto}
+#cards .bar{margin-top:14px}
+@media(max-height:690px){
+ #cards img,#cards button:disabled img{height:48px}
+ #run{top:9px}
+ #run svg{top:5px;width:12px;height:12px}
+ #cards span{margin-top:-11px}
+ #cards .bar,#cards .bar:first-of-type{margin-top:11px}
+ #cards .bar:after{bottom:3px}
+ .heroActions #levelUpNow{max-width:95%;font-size:20px}
+}
+@media(max-height:480px){
+ #cards img,#cards button:disabled img{height:29px}
+ #cards .bar,#cards .bar:first-of-type{margin:2px}
+}

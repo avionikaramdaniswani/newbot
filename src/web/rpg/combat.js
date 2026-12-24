@@ -67,7 +67,7 @@ function poseHero({sprite,clips,pack},action,progress){
   const key=available?hd:pack
   const frame=available?action+'_'+String(offset).padStart(2,'0'):start+offset
   if(sprite.texture.key!==key){
-    sprite.setTexture(key,frame).setOrigin(234/512,438/512).setScale(138/sprite.height)
+    sprite.setTexture(key,frame).setOrigin(234/512,438/512).setScale(155/sprite.height)
   }else if(sprite.frame.name!==frame)sprite.setFrame(frame)
 }
 
@@ -251,7 +251,7 @@ export async function attack(scene,units,e,speed){
     ghosts.forEach((ghost,i)=>{
       const sample=history[2+i*2]
       if(!sample||travel>=1||Math.abs(node.x-sample.x)<6){ghost.setAlpha(0);return}
-      ghost.setPosition(sample.x,sample.y).setTexture(sample.key,sample.pose).setScale(138/ghost.height).setAlpha((3-i)*.085)
+      ghost.setPosition(sample.x,sample.y).setTexture(sample.key,sample.pose).setScale(155/ghost.height).setAlpha((3-i)*.085)
     })
   }
   function draw(t){

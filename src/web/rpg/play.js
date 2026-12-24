@@ -4,7 +4,7 @@ import {openSummon,updatePool,finishSummon,summoning,syncClock} from './summon.j
 import {gateFor,town,building,refreshHaven} from './haven.js?v=bag45'
 import {showFigure,animateFigure} from './figures.js?v=art42'
 import {paintedHeroes,heroes,tiers,galleryIds} from './heroes.js?v=art42'
-import {attack,idle,prepareClip} from './combat.js?v=art42'
+import {attack,idle,prepareClip} from './combat.js?v=sun48'
 import {cardName,selectedCard,official,roster as byName,skills,bonuses,bonus,team} from './skills.js?v=stats44'
 import {equipment,gearIcon,ascensionCost,maxCP,slotCost,salvage,expendable,accountGain,accountTarget,lockedAt,unlocks,boosts,banners,stats,slots,rarity,price,cost,names,limits,copies,teamCP,levelQuote,owner,stones,chance,checkpoint,restart,floorInfo,milestones} from './game.js?v=bag45'
 
@@ -68,8 +68,8 @@ function create(){
     }
     const sprite=this.add.sprite(0,0,key,frame).setOrigin(.5,1)
     if(pack)sprite.setTexture(pack,paintedHeroes.has(pack)?undefined:atlas.heroes[pack].idle.start).setOrigin(...atlas.origin)
-    const bar=this.add.rectangle(-21,4,42,4,0x080911).setOrigin(0)
-    const fill=this.add.rectangle(-21,4,42,3,i<5?0x60ed97:0xf76356).setOrigin(0)
+    const bar=this.add.rectangle(-26,3,52,8,0x092029).setOrigin(0)
+    const fill=this.add.rectangle(-24,5,48,4,i<5?0x60ed97:0xf76356).setOrigin(0)
     const node=this.add.container(0,0,[this.add.ellipse(0,0,49,11,0x000000,.5),sprite,bar,fill]).setVisible(false)
     units.push({node,sprite,fill,pack,clips:atlas.heroes[pack]})
   }
@@ -97,7 +97,7 @@ function render(){
     floor.dataset.wave=s.wave
     const info=floorInfo(s.wave)
     floor.classList.toggle('boss',info.boss)
-    floor.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M3 2h4v4h3V2h4v4h3V2h4v7l-3 3 2 10h-6v-5a2 2 0 0 0-4 0v5H4l2-10-3-3Z"/></svg><span>Floor '+fmt(s.wave)+'</span> ›'
+    floor.innerHTML='<i></i><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M3 2h4v4h3V2h4v4h3V2h4v7l-3 3 2 10h-6v-5a2 2 0 0 0-4 0v5H4l2-10-3-3Z"/></svg><span>Floor '+fmt(s.wave)+'</span>'
     floor.setAttribute('aria-label','Menara · Floor '+s.wave+' · '+info.title)
   }
   const all=[...s.party,...s.mobs]
@@ -107,11 +107,11 @@ function render(){
     if(!a)return
     if(a.hp&&units[i].pack)prepareClip(units[i],'idle')
     const boss=a.art===7
-    const [x,y]=[[135,338],[140,420],[47,303],[47,380],[49,457]][i]||
-      (boss?[300,386]:s.mobs.length===2?[[294,337],[318,420]][i-5]:[[314,303],[265,380],[324,457]][i-5])
+    const [x,y]=[[133,328],[159,445],[49,288],[49,371],[52,460]][i]||
+      (boss?[300,386]:s.mobs.length===2?[[299,317],[310,438]][i-5]:[[314,303],[265,380],[324,457]][i-5])
     node.setPosition(x,y).setDepth(y)
     if(i>=5)sprite.setFrame('p'+a.art)
-    sprite.setScale((boss?150:units[i].pack?138:i<5?81:a.art===6?78:63)/sprite.height)
+    sprite.setScale((boss?150:units[i].pack?155:i<5?92:a.art===6?86:73)/sprite.height)
     units[i].max=a.max
     fill.scaleX=a.hp/a.max
   })
@@ -344,9 +344,9 @@ function inspect(id){
   page.innerHTML='<div class="heroScene"><div class="charTop heroHead"><button data-roster="1" aria-label="Kembali">←</button><div class="heroSwitch"><button data-cycle="-1" aria-label="Sebelumnya">‹</button><h1>'+id+'</h1><button data-cycle="1" aria-label="Berikutnya">›</button></div><div class="identityBand"><b>'+tier+'</b>'+role+'<button class="elementTag" data-element>'+elementIcon(element)+element+'</button></div><button id="lockCard" data-lock="1"></button></div>'+
     '<div class="stage"><div class="figure"></div><div id="gearRow" class="gearSix"></div></div></div>'+
     '<div class="dossier"><div id="vitals"></div><div class="sheetTabs"><button data-sheet="stats" aria-pressed="true">Statistik</button><button data-sheet="skills" aria-pressed="false">Skill</button></div>'+
-    '<div id="statsPane"><div id="numbers"></div><details id="gearEffects"></details><div class="cardLimit"><span>CP maks. <b>'+fmt(maxCP(name))+'</b> · Lv. '+limits(name)[1]+' · 6★<small>Skill 10 · Tanpa gear & formasi</small></span></div></div>'+
+    '<div id="statsPane"><div id="numbers"></div><details id="gearEffects"></details><button data-lineup id="lineup">Atur formasi</button><div class="cardLimit"><span>CP maks. <b>'+fmt(maxCP(name))+'</b> · Lv. '+limits(name)[1]+' · 6★<small>Skill 10 · Tanpa gear & formasi</small></span></div></div>'+
     '<div id="skillsPane" hidden>'+skillPanel(name)+'</div><div id="growth"></div><details><summary>'+title+'</summary><p class="story">'+lore+'</p></details></div>'+
-    '<div class="heroActions"><button data-lineup id="lineup">Atur formasi</button><button data-grow="level" data-count="1" id="levelUpNow"></button></div>'
+    '<div class="heroActions"><button data-grow="level" data-count="1" id="levelUpNow"></button></div>'
   const figure=page.querySelector('.figure')
   figure.classList.toggle('illustrated',paintedHeroes.has(name))
   showFigure(figure,i,name,originalFigures)
