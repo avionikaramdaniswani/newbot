@@ -34,26 +34,49 @@ export function scene(canvas){
    }
   }
  }
- function wall(x,y,flip,j,theme){
-  const paint=[mint,'#de7360','#7887d1'][theme]
-  for(let k=-14;k<14;k++){
-   const b=y+Math.floor((flip?-k-1:k)/2)
-   const strip=(z,h,col)=>r(x+k,b-z,1,h,col)
-   strip(42,43,'#885742');strip(41,38,cream);strip(38,34,'#efd69f')
-   strip(34,25,'#b46d46');strip(32,21,'#fff0c2')
-   if(k>=-12&&k<12){
-    strip(31,19,'#37757c');strip(30,17,'#7dcbd3')
-    strip(29,5,'#60b0bf')
-    if(k%9===0||k%9===1)strip(30,17,'#b7e8dd')
-    if(Math.abs(k)<1)strip(31,20,'#fff2c8')
-    strip(19,1,cream)
+ // One continuous run per side, aligned to the back edges of the floor diamonds.
+ function walls(size,theme){
+  const [light,paint,shade]=[['#a3efd1',mint,'#22635a'],['#ffbc92','#de7360','#924439'],['#c8ceff','#7887d1','#484f91']][theme]
+  const length=14*size
+  for(const side of [-1,1]){
+   for(let k=0;k<length;k++){
+    const x=ox+(side<0?-1-k:k),base=oy-7+(k>>1)
+    const band=(z,h,color)=>r(x,base-z,1,h,color)
+    const pane=k%14,post=k%28,edge=length-1-k
+    // Plinth, painted timber and continuous window sill.
+    band(44,45,'#724331')
+    band(40,38,side<0?'#ffdf9c':'#edba7b')
+    band(7,4,paint);band(3,2,shade)
+    band(34,25,'#925438');band(33,23,cream)
+    band(31,19,side<0?'#88d7e2':'#70bacf')
+    band(31,5,side<0?'#61b5cf':'#5497b7')
+    for(let z=13;z<31;z++){
+     const glint=(k+Math.floor(z/2))%28
+     if(glint<3||glint===5)band(z,1,'#ffffff44')
+    }
+    band(24,1,'#fffae0')
+    if(pane<2)band(32,21,pane?'#fff2c8':'#ba8860')
+    band(11,2,'#fff6d9');band(9,1,'#b27649')
+    if(post<3||edge<4){
+     const part=edge<4?edge:post
+     band(39,39,part===0?shade:part===2?light:paint)
+     band(3,3,shade)
+    }
+    // Stripes follow the same pixel slope across bays and at the corner.
+    const stripe=Math.floor(k/7)%4
+    band(39,6,[red,cream,paint,cream][stripe])
+    band(33,2,['#ae493b','#dfa96a',shade,'#dfa96a'][stripe])
+    band(45,2,light);band(43,3,paint);band(40,1,shade)
    }
-   strip(11,2,'#fff7d8');strip(7,3,paint);strip(43,5,paint);strip(44,2,'#a3efd1')
-   strip(40,2,'#235a54')
-   strip(37,5,Math.floor((k+14)/7)%2?red:'#fff4c7')
-   strip(33,2,Math.floor((k+14)/7)%2?'#ba443a':'#eebe7b')
   }
-  if(j%2===0){r(x-1,y-39,2,10,ink);oval(x,y-28,4,4,'#b75934');oval(x,y-29,3,3,'#ffbc45');r(x-1,y-31,2,4,'#ffffbb')}
+  r(ox-2,oy-46,4,39,shade);r(ox-1,oy-46,2,38,paint)
+ }
+ function lamps(size){
+  const lights=[]
+  for(const side of [-1,1])for(let k=21;k<size*14-5;k+=28){
+   lights.push([ox+side*k,oy-7+(k>>1)-26])
+  }
+  return lights
  }
  function shelf(x,y,a){
   c.save();c.translate(x,y);if(a.turn)c.scale(-1,1)
@@ -137,13 +160,21 @@ export function scene(canvas){
    if(i%2===0)tree(...xy(i,-3),i%4===0)
    if(i%2===0)tree(...xy(-3,i),i%4!==0)
   }
+  // A single foundation meets both end posts without gaps at the corners.
+  const half=s.size*14
+  for(let k=0;k<half;k++){
+   const top=oy-7+(k>>1),depth=half-2*(k>>1)
+   r(ox-k-1,top,1,depth+4,'#9a5c42')
+   r(ox+k,top,1,depth+4,'#703e3b')
+  }
   for(let i=0;i<s.size;i++)for(let j=0;j<s.size;j++){
    const [x,y]=xy(i,j)
-   box(x,y+6,14,6,'#bf8553','#9a5c42','#703e3b')
    tile(x,y,[['#ffdfaa','#ffe6b9'],['#e4dcc6','#fff9df'],['#c4e3d7','#e7f4dc']][s.theme][(i+j)%2])
    r(x-5,y-3,5,1,'#ffffff55')
-   if(!j)wall(x+7,y-3,false,i,s.theme)
-   if(!i)wall(x-7,y-3,true,j,s.theme)
+  }
+  walls(s.size,s.theme)
+  for(const [x,y] of lamps(s.size)){
+   r(x-1,y-12,2,10,ink);oval(x,y,4,4,'#b75934');oval(x,y,3,3,'#ffbc45');r(x-1,y-2,2,4,'#ffffbb')
   }
   const logo=['10001001110011110011111','11011010001010001000100','10101011111011110000100','10001010001010100000100','10001010001010010000100']
   r(ox-27,oy-56,54,17,ink);r(ox-26,oy-55,52,15,red);r(ox-25,oy-54,50,1,'#ffb174')
@@ -169,8 +200,8 @@ export function scene(canvas){
   for(let i=-8;i<16;i+=2)if(i!==2)tree(...xy(i,s.size+9),i%4===0)
   const dark=Math.max(0,(s.t-233)/127)
   r(0,0,W,H,'rgba(30,30,83,'+dark*.49+')')
-  if(dark)for(let i=0;i<s.size;i+=2)for(const [x,y] of [xy(i,0),xy(0,i)]){
-   const g=c.createRadialGradient(x,y-26,1,x,y-26,29);g.addColorStop(0,'rgba(255,217,107,'+dark+')');g.addColorStop(1,'transparent');r(x-30,y-56,60,60,g)
+  if(dark)for(const [x,y] of lamps(s.size)){
+   const g=c.createRadialGradient(x,y,1,x,y,29);g.addColorStop(0,'rgba(255,217,107,'+dark+')');g.addColorStop(1,'transparent');r(x-30,y-30,60,60,g)
   }
   for(let k=0;k<26;k++)r((k*47+t/160+Math.sin(t/800+k)*8)%W,(k*73+t/90)%H,2,1,'#ffd2cc')
   return {pos,oy,ox}
