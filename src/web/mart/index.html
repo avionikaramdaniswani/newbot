@@ -4,7 +4,18 @@
 <div id="world"></div>
 <header><div class="capsule identity"><i id="avatar"></i><div><strong>Mution Mart</strong><small id="stage"></small><progress id="xp"></progress></div></div><div class="capsule wallet"><i id="coins"></i><div><b id="cash"></b><small id="clock"></small></div></div></header>
 <aside><span id="mode"></span><button id="help" aria-label="Cara bermain">?</button></aside>
-<footer><div id="action"></div><nav aria-label="Toko"></nav></footer>
-<dialog><div class="title"><strong></strong><button id="close" aria-label="Tutup">×</button></div><section></section><p></p></dialog>
+<footer><div id="action"></div><button id="mobile" aria-label="Buka HP"></button></footer>
+<dialog aria-label="HP toko">
+<div id="status"><time></time><i></i><span aria-hidden="true"></span></div>
+<div id="screen">
+<nav aria-label="Aplikasi"><div id="today"></div><div id="apps"></div></nav>
+<div id="app"><div class="title"><strong></strong></div><section></section></div>
+<p role="status"></p>
+</div>
+<div id="controls">
+<button id="back" aria-label="Kembali"><svg viewBox="0 0 24 24"><path d="M15 5L8 12L15 19"/></svg></button>
+<button id="home" aria-label="Beranda HP"><svg viewBox="0 0 24 24"><path d="M3 11L12 3L21 11V21H15V14H9V21H3Z"/></svg></button>
+<button id="close" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19"/></svg></button>
+</div></dialog>
 <output hidden></output><div id="loading">Membuka toko…</div>
 </main><script type="module" src="/mart/main.js"></script></body></html>

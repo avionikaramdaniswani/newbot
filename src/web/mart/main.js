@@ -50,14 +50,13 @@ function hud(){
  $('#clock').textContent='Hari '+s.day+' · '+String(Math.floor(minutes/60)).padStart(2,'0')+'.'+String(minutes%60).padStart(2,'0')
  $('#mode').textContent=token?'':'Latihan'
  const c=s.people.find(a=>a.ready),empty=s.items.findIndex(a=>a.kind<3&&!a.n)
+ syncPhone(empty>=0)
  let content=''
  if(ghost){
   ghost.ok=valid(s,ghost.i,ghost.p)
   content=btn('Batal','cancel')+btn('Putar','rotate')+btn(ghost.ok?'Pasang':'Pilih petak','place',true)
  }else if(s.task)content=s.task.type==='fill'?'Mengisi rak…':'Berjalan…'
  else if(c&&!s.staff[0])content=icon('register')+'<span>Kasir<b>'+rp(c.pay)+'</b></span>'+btn('Terima','pay',true)
- else if(empty!==-1)content=goods[s.items[empty].i][0]+' habis'+btn('Cek rak','rack:'+empty,true)
- else if(!s.sales)content='Ketuk rak untuk mengatur barang'
  if(previous!==content){$('#action').innerHTML=content;previous=content}
 }
 function sheet(title,html){
@@ -65,12 +64,41 @@ function sheet(title,html){
  $('dialog p').textContent=''
  $('.title strong').innerHTML=(['build','supply','team','report'].includes(view)?icon(view):'')+title
  $('section').innerHTML=html
- if(!dialog.open){dialog.showModal();dialog.scrollTop=0}
+ if(!dialog.open)dialog.showModal()
+}
+const apps=[['Pemasok','supply'],['Konstruksi','build'],['Karyawan','team'],['Keuangan','report'],['Gudang','storage'],['Pengaturan','settings']]
+const stack=[]
+function syncPhone(empty){
+ const alert=empty&&localStorage.martAlerts!=='off'
+ $('#mobile').classList.toggle('alert',alert)
+ $('#mobile').hidden=!!ghost
+ $('[data-id=storage]').classList.toggle('alert',alert)
+ $('time').textContent=$('#clock').textContent.split(' · ')[1]
+ $('#today').textContent='Hari '+s.day+' · '+rp(s.cash)
+}
+function back(){
+ const page=stack.pop()
+ if(page)open(...page)
+ else dialog.close()
+}
+function navigate(name,i){
+ if(dialog.open&&name!=='home')stack.push([view,index])
+ else stack.length=0
+ open(name,i)
+ $('#app').scrollTop=0
 }
 function open(name,i){
+ $('nav').hidden=name!=='home'
+ $('#app').hidden=name==='home'
  view=name;index=i
  const a=s.items[i]
  switch(name){
+ case 'home':sheet('','');break
+ case 'storage':sheet('Gudang',goods.map(([label],j)=>{
+  const racks=s.items.map((rack,k)=>rack.kind<3&&rack.i===j?btn('Rak '+k+' · '+rack.n,'rack:'+k):'').join('')
+  return row(label,racks||'—',s.stock[j]+' di gudang')
+ }).join('')+btn('Buka pemasok','supply',true));break
+ case 'settings':sheet('Pengaturan',row('Notifikasi rak kosong',btn(localStorage.martAlerts==='off'?'Nonaktif':'Aktif','alerts'))+row('Animasi HP',btn(localStorage.martMotion==='off'?'Nonaktif':'Aktif','motion'))+btn('Cara bermain','help'));break
  case 'help':sheet('Cara bermain','Ketuk lantai untuk berjalan. Ketuk rak untuk memilih barang dan mengisi stok dari pemasok. Harga tinggi bisa membuat pembeli pergi.<br><br>Ketuk Terima saat pembeli tiba di kasir. Setiap 3 menit bermain, biaya toko dan gaji dipotong. Rekrut kasir setelah 4 transaksi.<br><br>'+(token?'Progres tersimpan di akun WhatsApp.':'Latihan tersimpan di browser. Kirim .mart untuk bermain dengan akun WhatsApp.'));break
  case 'build':sheet('Bangun · '+s.size+' × '+s.size,fixtures.map(([label,price,cap],j)=>row(label,btn(rp(price),'new:'+j),cap?'Kapasitas '+cap:'Menarik lebih banyak pembeli')).join('')+
  (s.size<10?row('Perluas toko',btn(rp(expandCost(s)),'expand')):'')+btn('Ganti warna toko','theme')+btn('Pindah meja kasir','move:0')+s.items.slice(1).map((a,j)=>row(fixtures[a.kind][0]+' '+(j+1),btn('Atur','rack:'+(j+1)),a.kind<3?goods[a.i][0]+' · '+a.n:'')).join(''));break
@@ -130,7 +158,13 @@ document.addEventListener('click',async e=>{
  const id=e.target.closest('button')?.dataset.id
  if(!id||!s)return
  const [type,k,qty]=id.split(':'),i=Number(k)
- if(['team','report','build','supply','rack'].includes(type))return open(type,i)
+ if(apps.some(([,id])=>id===type)||['rack','help'].includes(type))return navigate(type,i)
+ if(type==='alerts'||type==='motion'){
+  const pref=type==='alerts'?'martAlerts':'martMotion'
+  localStorage[pref]=localStorage[pref]==='off'?'on':'off'
+  dialog.classList.toggle('still',localStorage.martMotion==='off')
+  hud();open('settings');return
+ }
  if(type==='move'||type==='new')return place(type==='move'?i:-1,i)
  if(type==='cancel'){$('output').hidden=true;ghost=null;return hud()}
  if(type==='rotate'){ghost.turn=!ghost.turn;return}
@@ -153,15 +187,25 @@ world.onclick=e=>{
  const p=Math.round(v+u)+16*Math.round(v-u)
  if(ghost){if(inside(s,p))ghost.p=p;return hud()}
  const hit=s.items.map((a,i)=>({a,i,xy:coords.pos(a.p)})).filter(({xy:[a,b]})=>Math.abs(x-a)<=13&&y>=b-26&&y<=b+5).sort((l,r)=>r.xy[1]-l.xy[1])[0]
- if(hit)return hit.i===0?update({type:'pay'}):open('rack',hit.i)
+ if(hit)return hit.i===0?update({type:'pay'}):navigate('rack',hit.i)
  if(inside(s,p))update({type:'walk',p})
 }
 $('#close').onclick=()=>dialog.close()
-$('#help').onclick=()=>open('help')
-dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+$('#help').onclick=()=>navigate('help')
+$('#mobile').onclick=()=>navigate('home')
+$('#back').onclick=back
+$('#home').onclick=()=>navigate('home')
+dialog.oncancel=e=>{e.preventDefault();back()}
+dialog.onclick=e=>{
+ const b=dialog.getBoundingClientRect()
+ if(e.target===dialog&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))dialog.close()
+}
 // Hand-drawn 16 px sprites. Render as crisp SVG pixels at every device density.
 const palette={k:'#593720',w:'#fff9db',h:'#fff8ac',y:'#ffcf32',o:'#f58a27',r:'#b75425',b:'#347bc5',l:'#86dcff',a:'#adbcd5',d:'#58617e',m:'#61efb0',g:'#18977b',s:'#ffc38a',p:'#ec8460'}
 const sprites={
+ phone:['....kkkkkkkk','...kwwwwwwwwk','...kwaakaaawk','...kwkkkkkkwk','...kwkllllkwk','...kwkllwwkwk','...kwkllllkwk','...kwkgllgkwk','...kwkmggmkwk','...kwkmmmmkwk','...kwkyyyokwk','...kwkkkkkkwk','...kwwwkkwwwk','...kwwwwwwwwk','...kssssssssk','....kkkkkkkk'],
+ storage:['','.......kk','.....kkyykk','...kkyooyyykk','.kkyoohhyooyykk','.koyyyoooyyyyrk','.koookyyooyyrrrk','.koooookkrrrrrrk','.koohhookrrwwrrk','.koohhookrrwwrrk','.koooookkrrrrrrk','..kkoookkrrrrkk','....kkokkrrkk','......kkkkk'],
+ settings:['......kkkk','..kk..kaak..kk','.kaakkkaakkkaak','.kaawwwwwwwwaak','..kawaaaaaaawk','..kawaak kaawak'.replace(' ',''),'kkawaakwwkaawakk','kawaakwwwwkaawak','kadaakwwwwkaadak','kkadaakwwkaadakk','..kadaakkaadak','..kadaaaaaadak','.kaaddddddddaak','.kaakkkddkkkaak','..kk..kddk..kk','......kkkk'],
  team:[
  '......kkkkk','....kkmmmmmkk','...kmwwwwmmmgk','...kwwwwwwmmgk','..kkgggggggggkk',
  '..kkkkmmmmmmmmmk','..kksskkkkkkkkk','..kksssssssssk','..kskskssssk sk'.replace(' ',''),
@@ -192,11 +236,47 @@ function icon(name){
 }
 $('#avatar').innerHTML=icon('team')
 $('#coins').innerHTML=icon('coins')
-$('nav').innerHTML=[
- ['Bangun','build'],['Pemasok','supply'],['Staf','team'],['Laporan','report']
-].map(([label,id])=>btn(icon(id)+'<span>'+label+'</span>',id)).join('')
+$('#mobile').innerHTML=icon('phone')
+dialog.classList.toggle('still',localStorage.martMotion==='off')
+$('#apps').innerHTML=apps.map(([label,id])=>btn(icon(id)+'<span>'+label+'</span>',id)).join('')
 if(await update()){
  $('#loading').hidden=true;world.append(canvas);resize();frame(50);initPixi()
  window.addEventListener('resize',resize)
  setInterval(()=>{if(!document.hidden)update()},token?1000:500)
 }
+
+function wallpaper(){
+ const art=document.createElement('canvas')
+ art.width=96;art.height=144
+ const ctx=art.getContext('2d')
+ const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+ const line=(y,color)=>rect(0,y,96,144-y,color)
+ line(0,'#94dafa');line(45,'#abe7fc');line(72,'#cff4f9');line(89,'#ffefbe')
+ for(const [x,y] of [[-6,16],[62,7],[34,50],[1,77],[75,65]]){
+  rect(x,y,33,3,'#fffbe5');rect(x+5,y-3,18,4,'#fffbe5');rect(x+10,y-6,9,3,'#fffbe5')
+ }
+ for(let y=-9;y<=9;y++){
+  const w=Math.round(Math.sqrt(86-y*y))
+  rect(68-w,87+y,w*2,1,'#ffd068')
+ }
+ for(let x=0;x<96;x+=2){
+  const y=92+Math.round(Math.sin(x*.09)*6+Math.cos(x*.22)*2)
+  rect(x,y,2,22,'#82bfc0')
+  rect(x,99+Math.round(Math.sin(x*.08-2)*5),2,18,'#4f9982')
+ }
+ line(106,'#80d4da')
+ for(let i=0;i<35;i++)rect(i*29%96,107+i*7%15,3+i%6,1,'#d0f3df')
+ for(let x=0;x<96;x+=2){
+  const y=118+Math.round(Math.sin(x*.07-2)*5)
+  rect(x,y,2,34,'#74b45c');rect(x,y,2,3,'#b8dd69')
+ }
+ for(const [x,y] of [[7,118],[33,121],[88,119],[79,126],[2,128]]){
+  rect(x,y-13,2,13,'#814d35')
+  for(let j=0;j<15;j++){const w=1+Math.floor(j/3);rect(x-w,y-19+j,2*w,1,'#357b62');rect(x-w,y-19+j,w,1,'#6eab60')}
+ }
+ rect(13,105,15,12,'#ffecbb');rect(16,110,4,7,'#956043');rect(22,110,4,4,'#6499b5')
+ for(let i=0;i<8;i++)rect(17-i,99+i,7+i*2,1,i===7?'#9c4538':'#eb7150')
+ for(let i=0;i<42;i++)rect((i*31)%96,126+i*13%18,2,1,['#ffda65','#fff3d8','#f39288'][i%3])
+ $('nav').style.backgroundImage='url('+art.toDataURL()+')'
+}
+wallpaper()
