@@ -16,8 +16,13 @@ function toast(msg){
  timer=setTimeout(()=>{el.textContent='';$('output').hidden=true},2400)
 }
 function resize(){
- canvas.width=Math.max(310,s.size*28+142,Math.round(world.clientWidth*300/world.clientHeight))
- canvas.height=Math.round(canvas.width*world.clientHeight/world.clientWidth)
+ const {clientWidth:w,clientHeight:h}=world.parentElement
+ const width=Math.max(310,s.size*28+142,Math.round(w*300/h))
+ const pad=112
+ world.style.inset=-(pad*w/width)+'px'
+ canvas.width=width+2*pad
+ canvas.height=Math.round(width*h/w)+2*pad
+ camera()
  draw=scene(canvas)
  if(pixi){pixi.renderer.resize(canvas.width,canvas.height);texture.source.resize(canvas.width,canvas.height)}
 }
@@ -157,10 +162,12 @@ function binList(){
 let zoom=1,dx=0,dy=0,moved=false
 const fingers=new Map()
 function camera(){
- dx=Math.max(-world.clientWidth*(zoom-1)/2,Math.min(dx,world.clientWidth*(zoom-1)/2))
- dy=Math.max(-world.clientHeight*(zoom-1)/2,Math.min(dy,world.clientHeight*(zoom-1)/2))
+ const maxX=(world.clientWidth*zoom-world.parentElement.clientWidth)/2
+ const maxY=(world.clientHeight*zoom-world.parentElement.clientHeight)/2
+ dx=Math.max(-maxX,Math.min(dx,maxX))
+ dy=Math.max(-maxY,Math.min(dy,maxY))
  world.style.transform='translate('+dx+'px,'+dy+'px) scale('+zoom+')'
- $('#reset').hidden=zoom===1
+ $('#reset').hidden=zoom===1&&!dx&&!dy
 }
 function distance(){
  const [a,b]=fingers.values()
@@ -182,7 +189,7 @@ world.onpointermove=e=>{
  camera()
 }
 world.onpointercancel=world.onpointerup=e=>fingers.delete(e.pointerId)
-$('#reset').onclick=()=>{zoom=1;camera()}
+$('#reset').onclick=()=>{zoom=1;dx=dy=0;camera()}
 $('#zoom').onclick=()=>{zoom=Math.min(3,zoom+.5);camera()}
 function catalog(storage){
  const visible=categories.filter(k=>!storage||unlocked(s,k))
@@ -240,7 +247,7 @@ function open(name,i){
  case 'binMenu':sheet('Rak kardus '+(i+1),binMenu(i));break
  case 'storage':sheet('Gudang',btn('Kelola rak kardus','bins')+catalog(true));break
  case 'settings':sheet('Pengaturan',row('Notifikasi rak kosong',btn(localStorage.martAlerts==='off'?'Nonaktif':'Aktif','alerts'))+row('Animasi HP',btn(localStorage.martMotion==='off'?'Nonaktif':'Aktif','motion'))+btn('Cara bermain','help'));break
- case 'help':sheet('Cara bermain','Ketuk gudang di kiri toko untuk melihat stok. Pesanan tiba dalam 15 detik bermain. Buka Logistik untuk memantau kurir dan meningkatkan kapasitas. Cubit layar untuk zoom, lalu geser untuk melihat sekitar.<br><br>Ketuk lantai untuk berjalan. Ketuk rak untuk memilih barang dan mengisi stok dari pemasok. Harga tinggi bisa membuat pembeli pergi.<br><br>Ketuk Terima saat pembeli tiba di kasir. Setiap 3 menit bermain, biaya toko dan gaji dipotong. Rekrut kasir setelah 4 transaksi.<br><br>'+(token?'Progres tersimpan di akun WhatsApp.':'Latihan tersimpan di browser. Kirim .mart untuk bermain dengan akun WhatsApp.'));break
+ case 'help':sheet('Cara bermain','Ketuk gudang di kiri toko untuk melihat stok. Pesanan tiba dalam 5 detik, lalu dibongkar selama 5 detik. Buka Logistik untuk memantau kurir dan meningkatkan kapasitas. Geser peta dengan satu jari, cubit untuk zoom. Ketuk 1× untuk kembali ke toko.<br><br>Ketuk lantai untuk berjalan. Ketuk rak untuk memilih barang dan mengisi stok dari pemasok. Harga tinggi bisa membuat pembeli pergi.<br><br>Ketuk Terima saat pembeli tiba di kasir. Setiap 3 menit bermain, biaya toko dan gaji dipotong. Rekrut kasir setelah 4 transaksi.<br><br>'+(token?'Progres tersimpan di akun WhatsApp.':'Latihan tersimpan di browser. Kirim .mart untuk bermain dengan akun WhatsApp.'));break
  case 'build':sheet('Bangun · '+s.size+' × '+s.size,construction());break
  case 'supply':sheet('Pemasok · '+rp(s.cash),catalog(false));break
  case 'rack':sheet(fixtures[a.kind][0],rackMenu(a,i));break

@@ -138,7 +138,7 @@ export function scene(canvas){
  }
  // Truck coordinates follow the two axes of the isometric street.
 
- function deliveryTruck(x,y,rolling,night){
+ function vehicle(x,y,rolling,night,car){
   c.save()
   c.translate(Math.round(x),Math.round(y))
   const outline='#402f3a',glass='#34516a',white='#fff9e4'
@@ -156,6 +156,23 @@ export function scene(canvas){
    side(u,v+d-1,z,w,h,left)
    face(u+w-1,v,z,d,h,right)
    roof(u,v,z,w,d,top)
+  }
+  if(car){
+   const [paint,top,reverse]=car
+   roof(-17,-8,0,36,18,'#383a50')
+   body(-17,-8,10,35,17,8,top,paint,paint)
+   body(-10,-7,18,20,15,8,top,glass,'#587990')
+   side(-1,7,18,2,8,paint)
+   side(-17,8,5,35,2,outline)
+   for(const u of [-11,10]){
+    const px=u-8,py=Math.floor((u+8)/2)-3
+    oval(px,py,4,5,'#292537');oval(px,py,2,2,'#b9c2c6')
+   }
+   for(const d of [-7,4])face(17,d,9,4,3,reverse?'#ff5942':white)
+   face(17,-2,8,5,3,outline)
+   side(-17,8,10,3,3,reverse?white:'#ff6754')
+   c.restore()
+   return
   }
   roof(-25,-11,0,52,24,'#363248')
   oval(25,0,4,5,'#242232')
@@ -373,7 +390,7 @@ function depot(x,y,s){
   })
   return bins
  }
- let stageTime=0,stamp=-1
+ let stageTime=0,stamp=-1,eastX,lastDrive
  function shipment(s,t,x,y){
   const batch=s.shipments[0]
   if(!batch){stageTime=0;stamp=-1;return}
@@ -386,7 +403,7 @@ function depot(x,y,s){
    stop+(W+48-stop)*ease(Math.min(1,Math.max(0,(z-unloadAt)/(departAt-unloadAt))))
   const v=road(u)
   c.save();c.translate(Math.round(u),Math.round(v))
-  deliveryTruck(0,0,Math.floor(u/3)%2,s.t>260)
+  vehicle(0,0,Math.floor(u/3)%2,s.t>260)
   if(z>=arrivalAt&&z<unloadAt){
    const lift=Math.min(1,z-arrivalAt,unloadAt-z)
    r(-35,-34,3,Math.round(20*lift),'#52382d')
@@ -413,19 +430,31 @@ function depot(x,y,s){
   const key=s.size*10+s.theme
   if(cached===key){c.drawImage(backdrop,0,0);seed=afterSeed}else{
   r(0,0,W,H,'#91c86d')
-  for(let i=-20;i<25;i++)for(let j=-20;j<25;j++){
+  const extent=Math.ceil(W/56+H/28)+s.size
+  for(let i=-extent;i<=extent;i++)for(let j=-extent;j<=extent;j++){
    const [x,y]=xy(i,j)
    if((i===-5||i===-4)&&j<s.size-4)tile(x,y,'#62bcbd')
-   else if(j>s.size+1&&j<s.size+7){
-    tile(x,y,j===s.size+2?'#535970':'#6a7084')
-    if(j===s.size+4&&i%2===0)for(let k=0;k<14;k++)r(x+k,y+(k>>1),1,2,cream)
-   }else if((i>=-2&&i<=s.size+1&&j>=-2&&j<=s.size+1)||i===1&&j>s.size){
+   else if((i>=-2&&i<=s.size+1&&j>=-2&&j<=s.size+1)||i===1&&j>s.size){
     tile(x,y,'#afa38e');tile(x,y-1,(i+j)%2?'#dfc69e':'#ead2a8')
    }else for(let k=0;k<6;k++)r(x+rand(22)-11,y+rand(10),3,2,['#adde78','#76b763','#fff5ac'][rand(3)])
   }
+  // Continuous road edges and raised median parallel to the storefront.
+  for(let x=0;x<W;x++){
+   const y=oy+14*s.size+21+Math.floor((x-ox)/2)
+   r(x,y,1,112,'#505567')
+   for(const lane of [0,60]){
+    r(x,y+lane+3,1,46,'#666c81')
+    r(x,y+lane+4,1,1,'#e7dcc2')
+    r(x,y+lane+47,1,1,'#e7dcc2')
+   }
+   r(x,y+52,1,8,'#444658')
+   r(x,y+50,1,6,(x>>4)%2?'#f7c256':'#fff0c3')
+   r(x,y+50,1,1,'#ffefb6')
+   r(x,y+112,1,4,'#c8b69a')
+  }
   for(let i=-12;i<15;i++){
    if(i%2===0)tree(...xy(i,-7),i%4===0)
-   if(i%3===0)tree(...xy(-7,i),true)
+   if(i%3===0&&i<s.size)tree(...xy(-7,i),true)
    if(i%2===0)tree(...xy(i,-3),i%4===0)
    if(i%2===0&&i<s.size-6)tree(...xy(-3,i),i%4!==0)
   }
@@ -485,8 +514,21 @@ function depot(x,y,s){
   }
   for(const key of positions.keys())if(key>0&&key<s.id-10)positions.delete(key)
   if(ghost){c.globalAlpha=.72;shelf(...pos(ghost.p),ghost);c.globalAlpha=1}
+  const laneY=(x,lane)=>oy+14*s.size+47+60*lane+Math.floor((x-ox)/2)
+  // Let through traffic clear the delivery lane before admitting another car.
+  const delivering=s.shipments.length>0
+  eastX??=delivering?-80:W*.52-40
+  const elapsed=Math.max(0,t-(lastDrive??t))
+  lastDrive=t
+  if(delivering&&eastX<=-30)eastX=-80
+  else eastX+=elapsed*(delivering?Math.max(1/16,W/6000):1/32)
+  if(eastX>W+35)eastX=-80
+  const east=Math.floor(eastX)
+  const west=W+40-Math.floor((t/27+W*.34)%(W+130))
+  if(east>-30)vehicle(east,laneY(east,0),0,false,['#c54a38','#ff9970',false])
   shipment(s,t,wx,wy)
-  for(let i=-8;i<16;i+=2)if(i!==2)tree(...xy(i,s.size+9),i%4===0)
+  vehicle(west,laneY(west,1),0,false,['#287e93','#83dcd7',true])
+  for(let i=-8;i<16;i+=2)if(i!==2)tree(...xy(i,s.size+15),i%4===0)
   const dark=Math.max(0,(s.t-233)/127)
   r(0,0,W,H,'rgba(30,30,83,'+dark*.49+')')
   if(dark)for(const [x,y] of lamps(s.size)){
