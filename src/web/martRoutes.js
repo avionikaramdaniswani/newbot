@@ -3,6 +3,8 @@ import {readFile} from 'node:fs/promises'
 import {fresh,tick,act} from './mart/engine.js'
 const hash=v=>createHash('sha256').update(v).digest('hex')
 export async function registerMart(app,db){
+ const font=await readFile(new URL('../../node_modules/@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2',import.meta.url))
+ app.get('/mart/pixel.woff2',(_,reply)=>reply.type('font/woff2').header('Cache-Control','public,max-age=86400').send(font))
  const sessions=db.collection('mart_sessions'), games=db.collection('mart_games')
  await sessions.createIndex({expires:1},{expireAfterSeconds:0})
  for(const file of ['index.html','main.js','engine.js','art.js','style.css','pixi.js']){

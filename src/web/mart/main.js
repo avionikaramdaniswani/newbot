@@ -46,7 +46,7 @@ function hud(){
  $('#cash').className=String(s.cash).length>7?'compact':''
  $('#xp').max=(2*lv-1)*4;$('#xp').value=lv===100?$('#xp').max:s.sales-4*(lv-1)**2
  $('#cash').textContent=rp(s.cash)
- $('#clock').className=minutes>=1080?'night':''
+ $('#clock').className=(minutes>=1080?'night':'')+(s.day>=10?' long':'')
  $('#clock').textContent='Hari '+s.day+' · '+String(Math.floor(minutes/60)).padStart(2,'0')+'.'+String(minutes%60).padStart(2,'0')
  $('#mode').textContent=token?'':'Latihan'
  const c=s.people.find(a=>a.ready),empty=s.items.findIndex(a=>a.kind<3&&!a.n)
@@ -61,8 +61,9 @@ function hud(){
  if(previous!==content){$('#action').innerHTML=content;previous=content}
 }
 function sheet(title,html){
+ $('output').hidden=true
  $('dialog p').textContent=''
- $('.title strong').textContent=title
+ $('.title strong').innerHTML=(['build','supply','team','report'].includes(view)?icon(view):'')+title
  $('section').innerHTML=html
  if(!dialog.open){dialog.showModal();dialog.scrollTop=0}
 }
@@ -131,7 +132,7 @@ document.addEventListener('click',async e=>{
  const [type,k,qty]=id.split(':'),i=Number(k)
  if(['team','report','build','supply','rack'].includes(type))return open(type,i)
  if(type==='move'||type==='new')return place(type==='move'?i:-1,i)
- if(type==='cancel'){ghost=null;return hud()}
+ if(type==='cancel'){$('output').hidden=true;ghost=null;return hud()}
  if(type==='rotate'){ghost.turn=!ghost.turn;return}
  if(type==='place'&&!ghost.ok)return toast('Pilih petak kosong yang bisa dijangkau')
  const action={type}
@@ -142,7 +143,7 @@ document.addEventListener('click',async e=>{
  if(type==='price')action.n=Number($('input').value)
  if(type==='assign')action.n=Number($('select').value)
  if(!await update(action))return
- if(['place','fill','theme','expand'].includes(type)){ghost=null;dialog.close();hud()}
+ if(['place','fill','theme','expand'].includes(type)){if(type==='place')$('output').hidden=true;ghost=null;dialog.close();hud()}
  else if(dialog.open){open(view,index);toast(type==='buy'||type==='stock'?'Stok masuk gudang':'Tersimpan')}
 })
 world.onclick=e=>{
@@ -159,7 +160,7 @@ $('#close').onclick=()=>dialog.close()
 $('#help').onclick=()=>open('help')
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
 // Hand-drawn 16 px sprites. Render as crisp SVG pixels at every device density.
-const palette={k:'#152333',w:'#fff9db',h:'#fff8ac',y:'#ffcf32',o:'#f58a27',r:'#b75425',b:'#347bc5',l:'#86dcff',a:'#adbcd5',d:'#58617e',m:'#61efb0',g:'#18977b',s:'#ffc38a',p:'#ec8460'}
+const palette={k:'#593720',w:'#fff9db',h:'#fff8ac',y:'#ffcf32',o:'#f58a27',r:'#b75425',b:'#347bc5',l:'#86dcff',a:'#adbcd5',d:'#58617e',m:'#61efb0',g:'#18977b',s:'#ffc38a',p:'#ec8460'}
 const sprites={
  team:[
  '......kkkkk','....kkmmmmmkk','...kmwwwwmmmgk','...kwwwwwwmmgk','..kkgggggggggkk',
@@ -193,7 +194,7 @@ $('#avatar').innerHTML=icon('team')
 $('#coins').innerHTML=icon('coins')
 $('nav').innerHTML=[
  ['Bangun','build'],['Pemasok','supply'],['Staf','team'],['Laporan','report']
-].map(([label,id])=>btn(icon(id)+label,id)).join('')
+].map(([label,id])=>btn(icon(id)+'<span>'+label+'</span>',id)).join('')
 if(await update()){
  $('#loading').hidden=true;world.append(canvas);resize();frame(50);initPixi()
  window.addEventListener('resize',resize)
