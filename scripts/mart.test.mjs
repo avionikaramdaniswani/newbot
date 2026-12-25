@@ -68,3 +68,18 @@ test('authenticated game persists and rejects stale writes',async t=>{
  assert.equal((await post(key,payload)).statusCode,409)
  assert.equal((await post(await issue('test'))).json().state.stock[0],5)
 })
+
+test('Mart HTML refreshes and all relative assets share the versioned directory',async t=>{
+ const app=Fastify()
+ t.after(()=>app.close())
+ await registerMart(app,{collection:()=>({createIndex(){}})})
+ const page=await app.inject('/mart')
+ assert.equal(page.headers['cache-control'],'no-store')
+ const base=page.body.match(/src="(\/mart\/[a-f0-9]{16}\/)main\.js"/)[1]
+ assert.ok(page.body.includes(base+'style.css'))
+ for(const file of ['main.js','engine.js','art.js','pixi.js','style.css','pixel.woff2']){
+  const asset=await app.inject(base+file)
+  assert.equal(asset.statusCode,200)
+  assert.match(asset.headers['cache-control'],/immutable/)
+ }
+})

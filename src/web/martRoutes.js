@@ -3,15 +3,27 @@ import {readFile} from 'node:fs/promises'
 import {fresh,tick,act} from './mart/engine.js'
 const hash=v=>createHash('sha256').update(v).digest('hex')
 export async function registerMart(app,db){
- const font=await readFile(new URL('../../node_modules/@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2',import.meta.url))
- app.get('/mart/pixel.woff2',(_,reply)=>reply.type('font/woff2').header('Cache-Control','public,max-age=86400').send(font))
+ // Version the entire module tree so relative imports also get fresh URLs in WebViews.
+ const assets=new Map()
+ const version=createHash('sha256')
+ for(const file of ['main.js','engine.js','art.js','style.css','pixi.js','pixel.woff2']){
+  const path=file==='pixi.js'?'../../node_modules/pixi.js/dist/pixi.min.mjs':
+   file==='pixel.woff2'?'../../node_modules/@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2':'./mart/'+file
+  const data=await readFile(new URL(path,import.meta.url))
+  assets.set(file,data)
+  version.update(file).update(data)
+ }
+ const base='/mart/'+version.digest('hex').slice(0,16)+'/'
+ const html=(await readFile(new URL('./mart/index.html',import.meta.url),'utf8')).replaceAll('"/mart/','"'+base)
+ app.get('/mart',(_,reply)=>reply.header('Cache-Control','no-store').type('text/html; charset=utf-8').send(html))
+ for(const [file,data] of assets){
+  const type=file.endsWith('.woff2')?'font/woff2':file.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'
+  for(const prefix of [base,'/mart/']){
+   app.get(prefix+file,(_,reply)=>reply.header('Cache-Control',prefix===base?'public,max-age=31536000,immutable':'no-cache').type(type).send(data))
+  }
+ }
  const sessions=db.collection('mart_sessions'), games=db.collection('mart_games')
  await sessions.createIndex({expires:1},{expireAfterSeconds:0})
- for(const file of ['index.html','main.js','engine.js','art.js','style.css','pixi.js']){
-  const url=new URL(file==='pixi.js'?'../../node_modules/pixi.js/dist/pixi.min.mjs':'./mart/'+file,import.meta.url)
-  const data=await readFile(url)
-  app.get(file==='index.html'?'/mart':'/mart/'+file,(_,reply)=>reply.header('Cache-Control',file==='pixi.js'?'public,max-age=86400':'no-cache').type((file.endsWith('js')?'text/javascript':file.endsWith('css')?'text/css':'text/html')+'; charset=utf-8').send(data))
- }
  app.post('/mart/state',{bodyLimit:1024},async(req,reply)=>{
   reply.header('Cache-Control','no-store')
   const session=await sessions.findOne({_id:hash(req.headers.authorization||''),expires:{$gt:new Date()}})
