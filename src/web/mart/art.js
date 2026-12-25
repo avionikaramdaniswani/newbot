@@ -1,4 +1,4 @@
-import {goods,limit,total,binLoads,binSize} from './engine.js'
+import {passage,arrivalAt,unloadAt,departAt,goods,limit,total,binLoads,binSize} from './engine.js'
 const icons=new Map()
 export function productIcon(id){
  if(!icons.has(id)){
@@ -56,7 +56,7 @@ const ink='#342e40',cream='#fff0be',mint='#3fb899',red='#ef6041'
 const shades=['#43b1de','#ec5942','#f7f5df','#ffa348','#ffce4b','#9b583f','#92ca4c','#fbaac9']
 export function scene(canvas){
  const c=canvas.getContext('2d'),W=canvas.width,H=canvas.height
- let ox=Math.round(W/2)+61,oy=H/2-36,seed=1
+ let ox=Math.round(W/2)+28,oy=H/2-36,seed=1
  const rand=n=>{seed=seed*16807%2147483647;return Math.floor(seed/2147483647*n)}
  const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)}
  const dot=(x,y,color)=>r(x,y,1,1,color)
@@ -89,13 +89,17 @@ export function scene(canvas){
   }
  }
  // One continuous run per side, aligned to the back edges of the floor diamonds.
- function walls(size,theme){
+ function walls(size,theme,shared=false){
   const [light,paint,shade]=[['#a3efd1',mint,'#22635a'],['#ffbc92','#de7360','#924439'],['#c8ceff','#7887d1','#484f91']][theme]
   const length=14*size
   for(const side of [-1,1]){
    for(let k=0;k<length;k++){
     const x=ox+(side<0?-1-k:k),base=oy-7+(k>>1)
     const band=(z,h,color)=>r(x,base-z,1,h,color)
+    if(shared&&side<0&&k>=length-56){
+     band(5,6,shade);band(5,3,light);band(2,2,paint)
+     continue
+    }
     const pane=k%14,post=k%28,edge=length-1-k
     // Plinth, painted timber and continuous window sill.
     band(44,45,'#724331')
@@ -377,33 +381,22 @@ function depot(x,y,s){
   const z=stamp+Math.min(1.95,(t-stageTime)/500)
   const ease=v=>v*v*(3-2*v)
   const road=u=>oy+14*(s.size+3.2)+(u-ox)/2
-  const stop=x+32,park=y+53,turn=stop+38
-  let u,v,angle=0
-  if(z<10){
-   u=-40+(turn+40)*ease(z/10);v=road(u)
-  }else if(z<16){
-   const k=ease((z-10)/6)
-   u=turn-38*k;v=road(turn)*(1-k)+park*k;angle=.33*Math.sin(k*Math.PI)
-  }else if(z<31){u=stop;v=park}
-  else{
-   const k=ease(Math.min(1,(z-31)/7))
-   u=stop+(W+48-stop)*k;v=road(u)+(park-road(stop))*Math.max(0,1-4*k)
-   angle=.22*Math.sin(Math.min(1,4*k)*Math.PI)
-  }
-  c.save();c.translate(Math.round(u),Math.round(v));c.rotate(angle)
+  const stop=x-30
+  const u=z<arrivalAt?-40+(stop+40)*ease(z/arrivalAt):
+   stop+(W+48-stop)*ease(Math.min(1,Math.max(0,(z-unloadAt)/(departAt-unloadAt))))
+  const v=road(u)
+  c.save();c.translate(Math.round(u),Math.round(v))
   deliveryTruck(0,0,Math.floor(u/3)%2,s.t>260)
-  if(z>=16&&z<31){
-   const lift=Math.min(1,z-16,31-z)
+  if(z>=arrivalAt&&z<unloadAt){
+   const lift=Math.min(1,z-arrivalAt,unloadAt-z)
    r(-35,-34,3,Math.round(20*lift),'#52382d')
    r(-35-Math.round(10*lift),-35,Math.ceil(10*lift),3,cream)
   }
   c.restore()
-  if(z>=17&&z<31){
-   const points=[[17,6,11],[21,-35,-7],[26,-46,-37],[30,6,11],[31,6,11]]
-   const i=points.findIndex(a=>a[0]>z)
-   const [start,ax,ay]=points[i-1],[end,bx,by]=points[i]
-   const k=(z-start)/(end-start)
-   person(Math.round(u+ax+(bx-ax)*k),Math.round(v+ay+(by-ay)*k),{id:-2,carry:z>=21&&z<26},t,true)
+  if(z>=arrivalAt&&z<unloadAt){
+   const f=(z-arrivalAt)/(unloadAt-arrivalAt)
+   const k=Math.min(1,2*Math.min(f,1-f))
+   person(Math.round(u-32+49*k),Math.round(v-6-32*k),{id:-2,carry:f<.5},t,true)
   }else positions.delete(-2)
  }
  const backdrop=document.createElement("canvas")
@@ -413,9 +406,10 @@ function depot(x,y,s){
   seed=51
   oy=Math.round(H*.51-s.size*7+10)
   const xy=(i,j)=>[Math.round(ox+(i-j)*14),oy+(i+j)*7]
-  const wx=ox-s.size*14-64,wy=oy+s.size*7-8
-  const entrance=xy(1,s.size)
-  const pos=p=>p<0?[Math.round(entrance[0]+(wx+14-entrance[0])*(-p/4)),Math.round(entrance[1]+(wy+10-entrance[1])*(-p/4))]:xy(p%16,Math.floor(p/16))
+  // Four by four, sharing the store's front row and left wall.
+  const [wx,top]=xy(-4,s.size-4),wy=top+25
+  const entry=passage(s),jDoor=entry>>4
+  const pos=p=>p<0?xy(p/2,jDoor):xy(p%16,Math.floor(p/16))
   const key=s.size*10+s.theme
   if(cached===key){c.drawImage(backdrop,0,0);seed=afterSeed}else{
   r(0,0,W,H,'#91c86d')
@@ -433,9 +427,9 @@ function depot(x,y,s){
    if(i%2===0)tree(...xy(i,-7),i%4===0)
    if(i%3===0)tree(...xy(-7,i),true)
    if(i%2===0)tree(...xy(i,-3),i%4===0)
-   if(i%2===0)tree(...xy(-3,i),i%4!==0)
+   if(i%2===0&&i<s.size-6)tree(...xy(-3,i),i%4!==0)
   }
-  for(let i=-4;i<1;i++)for(let j=s.size-2;j<=s.size+1;j++){
+  for(let i=-4;i<1;i++)for(let j=s.size-4;j<=s.size+1;j++){
    const [x,y]=xy(i,j)
    tile(x,y,'#ad9986');tile(x,y-1,'#decbb2')
    if(j===s.size+1)for(let k=-8;k<8;k++)r(x+k,y+(k>>1),1,2,cream)
@@ -452,22 +446,33 @@ function depot(x,y,s){
    tile(x,y,[['#ffdfaa','#ffe6b9'],['#e4dcc6','#fff9df'],['#c4e3d7','#e7f4dc']][s.theme][(i+j)%2])
    r(x-5,y-3,5,1,'#ffffff55')
   }
-  walls(s.size,s.theme)
-  for(const [x,y] of lamps(s.size)){
-   r(x-1,y-12,2,10,ink);oval(x,y,4,4,'#b75934');oval(x,y,3,3,'#ffbc45');r(x-1,y-2,2,4,'#ffffbb')
-  }
-  const logo=['10001001110011110011111','11011010001010001000100','10101011111011110000100','10001010001010100000100','10001010001010010000100']
-  r(ox-27,oy-56,54,17,ink);r(ox-26,oy-55,52,15,red);r(ox-25,oy-54,50,1,'#ffb174')
-  logo.forEach((row,j)=>[...row].forEach((v,i)=>{if(v==='1')r(ox-23+i*2,oy-52+j*2,2,2,cream)}))
   const entr=xy(1,s.size)
   tile(...entr,'#bf5040')
   for(let k=-5;k<6;k++)r(entr[0]+k,entr[1]+(k>>1),1,2,cream)
   backdrop.getContext("2d").drawImage(canvas,0,0);cached=key;afterSeed=seed
   }
-  for(let j=0;j<40;j++){
-   for(const d of [-1,1])r(wx+j-8+d*14,wy+19+(j>>1)-d*7,1,2,(j>>2)%2?'#ffdc63':'#59433e')
-  }
   const bins=depot(wx,wy,s)
+  walls(s.size,s.theme,true)
+  const logo=['10001001110011110011111','11011010001010001000100','10101011111011110000100','10001010001010100000100','10001010001010010000100']
+  r(ox-27,oy-56,54,17,ink);r(ox-26,oy-55,52,15,red);r(ox-25,oy-54,50,1,'#ffb174')
+  logo.forEach((row,j)=>[...row].forEach((v,i)=>{if(v==='1')r(ox-23+i*2,oy-52+j*2,2,2,cream)}))
+
+  const center=14*jDoor+7
+  for(let k=center-9;k<=center+9;k++){
+   const x=ox-1-k,y=oy-7+(k>>1),d=Math.abs(k-center)
+   r(x,y-31,1,32,'#653729')
+   if(d<9)r(x,y-30,1,31,'#ffca79')
+   if(d<7){
+    r(x,y-27,1,27,'#473234')
+    r(x,y-23,1,23,'#83523c')
+    r(x,y-6,1,7,'#f1ca89')
+   }
+  }
+  tile(...xy(0,jDoor),'#348e81')
+  for(const [x,y] of lamps(s.size)){
+   if(x<ox&&ox-x>=14*s.size-56)continue
+   r(x-1,y-12,2,10,ink);oval(x,y,4,4,'#b75934');oval(x,y,3,3,'#ffbc45');r(x-1,y-2,2,4,'#ffffbb')
+  }
   if(ghost)tile(...pos(ghost.p),ghost.ok?'#66cd77':'#ff6551')
   const objects=[...s.items,...s.people,{...s.player,player:true,carry:s.task?.carry}]
   if(s.worker)objects.push({...s.worker,id:-1,player:true,carry:s.worker.task.carry})

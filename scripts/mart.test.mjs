@@ -251,3 +251,16 @@ test('old saves keep paid inventory without a duplicate shipment',()=>{
  assert.equal(stored(s),155)
  assert.equal(incoming(s),0)
 })
+
+test('stock runs cross the shared doorway at every store size',()=>{
+ for(let size=6;size<=10;size++){
+  const s=fresh()
+  s.size=size
+  s.stock[8]=10
+  const entry=16*(size-2)
+  assert.equal(valid(s,-1,entry),false)
+  act(s,{type:'fill',i:1})
+  const k=s.player.path.indexOf(-1)
+  assert.deepEqual(s.player.path.slice(k-1,k+8),[entry,-1,-2,-3,-4,-3,-2,-1,entry])
+ }
+})

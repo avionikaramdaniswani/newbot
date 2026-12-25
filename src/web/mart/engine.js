@@ -175,11 +175,17 @@ function route(s,start,end,adjacent=true){
   }
  }
 }
+export function passage(s){
+ for(const j of [s.size-2,s.size-1,s.size-3,s.size-4]){
+  if(route(s,door(s),16*j,false))return 16*j
+ }
+ return door(s)
+}
 export function valid(s,index,p){
  if(s.task?.type==="fill"||s.worker?.task)return false
- if(!inside(s,p)||p===door(s)||[s.player,...s.people].some(a=>a.p===p)||s.items.some((a,j)=>j!==index&&a.p===p))return false
+ if(!inside(s,p)||p===door(s)||p===passage(s)||[s.player,...s.people].some(a=>a.p===p)||s.items.some((a,j)=>j!==index&&a.p===p))return false
  const copy={...s,items:s.items.filter((_,j)=>j!==index).concat({p})}
- return copy.items.every(a=>route(copy,door(s),a.p))&&[s.player,...s.people].every(a=>route(copy,a.p,door(s),false))
+ return route(copy,door(s),passage(s),false)!==undefined&&copy.items.every(a=>route(copy,door(s),a.p))&&[s.player,...s.people].every(a=>route(copy,a.p,door(s),false))
 }
 function check(ok,msg){if(!ok)throw Error(msg)}
 // Capacity and incremental prices for each grade of storage rack.
@@ -195,7 +201,7 @@ export function binLoads(s){
  let left=stored(s)
  return s.bins.map(b=>{const n=Math.min(left,binSize(b));left-=n;return n})
 }
-export const unloadAt=30,departAt=38
+export const arrivalAt=10,unloadAt=20,departAt=28
 export const stored=s=>s.stock.reduce((v,n)=>v+n,0)
 export const incoming=(s,id)=>s.shipments.reduce((v,b)=>v+(id===undefined?b.units:b.lines[id]?.n||0),0)
 export const space=s=>warehouseSize(s)-stored(s)-incoming(s)
@@ -217,7 +223,7 @@ function buy(s,i,n){
  check(s.cash>=total,'Uang toko belum cukup')
  check(space(s)>=n,'Kapasitas gudang tidak cukup')
  let batch=s.shipments.at(-1)
- if(!batch||batch.age>=10){
+ if(!batch||batch.age>=arrivalAt){
   batch={age:0,lines:{},units:0}
   s.shipments.push(batch)
  }
@@ -230,7 +236,7 @@ function deliver(s){
  const batch=s.shipments[0]
  if(!batch)return
  batch.age++
- if(batch.age===unloadAt){
+ if(batch.age>=unloadAt&&batch.units>0){
   for(const [id,line] of Object.entries(batch.lines)){
    const i=Number(id)
    const count=s.stock[i]+s.items.flatMap(a=>a.slots||[]).reduce((v,b)=>v+(b.i===i?b.n:0),0)
@@ -241,11 +247,11 @@ function deliver(s){
  }
  if(batch.age>=departAt)s.shipments.shift()
 }
-// Negative waypoints link the store entrance to the warehouse apron.
+// Negative waypoints link the store entrance to the warehouse doorway.
 const bridge=[-1,-2,-3,-4]
 function pickup(s,worker,i,slot){
- const path=route(s,worker.p,door(s),false)
- worker.path=[...path,...bridge,-3,-2,-1,door(s),...route(s,door(s),s.items[i].p)]
+ const entry=passage(s),path=route(s,worker.p,entry,false)
+ worker.path=[...path,...bridge,-3,-2,-1,entry,...route(s,entry,s.items[i].p)]
  return {type:'fill',i,slot,product:s.items[i].slots[slot].i}
 }
 function advance(s,actor,task){

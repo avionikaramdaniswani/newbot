@@ -1,5 +1,5 @@
 import {scene,productIcon} from './art.js'
-import {binSize,binTypes,binLoads,warehouseSize,space,stored,incoming,unloadAt,departAt,departments,department,feeFor,roman,licensed,tierOf,categories,products,rack,limit,total,capacity,upgradeCost,migrate,unlocked,act,tick,fresh,goods,cost,staff,fixtures,valid,inside,level,stage,rent,expandCost} from './engine.js'
+import {binSize,binTypes,binLoads,warehouseSize,space,stored,incoming,arrivalAt,unloadAt,departAt,departments,department,feeFor,roman,licensed,tierOf,categories,products,rack,limit,total,capacity,upgradeCost,migrate,unlocked,act,tick,fresh,goods,cost,staff,fixtures,valid,inside,level,stage,rent,expandCost} from './engine.js'
 const $=q=>document.querySelector(q),world=$('#world'),canvas=document.createElement('canvas'),dialog=$('dialog')
 const rp=n=>'Rp'+n.toLocaleString('id-ID')
 const btn=(title,id,primary=false)=>'<button data-id="'+id+'" class="'+(primary?'primary':'')+'">'+title+'</button>'
@@ -127,7 +127,7 @@ function deliveryStatus(){
  if(!batch)return 'Tidak ada pengiriman'
  const age=batch.age
  if(age>=unloadAt)return 'Truk berangkat'
- return (age<10?'Dalam perjalanan':age<16?'Parkir mundur':'Bongkar barang')+' · '+Math.ceil((unloadAt-age)/2)+' dtk'
+ return (age<arrivalAt?'Dalam perjalanan':'Bongkar barang')+' · '+Math.ceil((unloadAt-age)/2)+' dtk'
 }
 function stockInfo(){
  const max=warehouseSize(s)
@@ -326,7 +326,8 @@ world.onclick=e=>{
    const height=s.bins[i]?9+7*s.bins[i].grade:6
    if(Math.abs(x-u)<=12&&y>=v-height&&y<=v+5)target=i
   })
-  return target<0?navigate('storage'):navigate('binMenu',target)
+  if(target>=0)return navigate('binMenu',target)
+  if(y<=coords.wy+24-Math.abs(x-coords.wx)/2)return navigate('storage')
  }
  const u=(x-coords.ox)/28,v=(y-coords.oy)/14
  const p=Math.round(v+u)+16*Math.round(v-u)
