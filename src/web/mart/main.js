@@ -1,5 +1,5 @@
-import {scene} from './art.js'
-import {act,tick,fresh,goods,cost,staff,fixtures,valid,inside,level,stage,rent,expandCost} from './engine.js'
+import {scene,productIcon} from './art.js'
+import {categories,products,rack,limit,total,capacity,upgradeCost,migrate,unlocked,act,tick,fresh,goods,cost,staff,fixtures,valid,inside,level,stage,rent,expandCost} from './engine.js'
 const $=q=>document.querySelector(q),world=$('#world'),canvas=document.createElement('canvas'),dialog=$('dialog')
 const rp=n=>'Rp'+n.toLocaleString('id-ID')
 const btn=(title,id,primary=false)=>'<button data-id="'+id+'" class="'+(primary?'primary':'')+'">'+title+'</button>'
@@ -49,7 +49,7 @@ function hud(){
  $('#clock').className=(minutes>=1080?'night':'')+(s.day>=10?' long':'')
  $('#clock').textContent='Hari '+s.day+' · '+String(Math.floor(minutes/60)).padStart(2,'0')+'.'+String(minutes%60).padStart(2,'0')
  $('#mode').textContent=token?'':'Latihan'
- const c=s.people.find(a=>a.ready),empty=s.items.findIndex(a=>a.kind<3&&!a.n)
+ const c=s.people.find(a=>a.ready),empty=s.items.findIndex(a=>a.slots?.some(b=>b.i!==null&&!b.n))
  syncPhone(empty>=0)
  let content=''
  if(ghost){
@@ -78,15 +78,59 @@ function syncPhone(empty){
 }
 function back(){
  const page=stack.pop()
- if(page)open(...page)
+ if(page){slot=page[2];category=page[3];open(page[0],page[1]);$('#app').scrollTop=0}
  else dialog.close()
 }
-function navigate(name,i){
- if(dialog.open&&name!=='home')stack.push([view,index])
+function navigate(name,i,part=0){
+ if(dialog.open&&name!=='home')stack.push([view,index,slot,category])
  else stack.length=0
+ slot=part
  open(name,i)
  $('#app').scrollTop=0
 }
+let category=0,slot=0
+const typeNames=['Reguler','Minuman','Es krim','','','Roti','Sayur','Buah','Susu','Daging','Beku','Rumah']
+const parts=kind=>[2,9,10].includes(kind)?['Kiri','Tengah','Kanan']:['Atas','Tengah','Bawah']
+function catalog(storage){
+ const filter='<select aria-label="Kategori" id="category">'+categories.map(k=>'<option value="'+k+'" '+(category===k?'selected':'')+'>'+typeNames[k]+(unlocked(s,k)?'':' · Lv. '+fixtures[k][3])+'</option>').join('')+'</select>'
+ const [label,,,lv]=fixtures[category]
+ const available=unlocked(s,category)
+ const cards=products(category).map(j=>{
+  const [name,,normal]=goods[j],price=cost(s,j)
+  const racks=s.items.flatMap((a,i)=>a.slots?.flatMap((b,k)=>b.i===j?[btn('Rak '+i+' · '+parts(a.kind)[k]+' ('+b.n+')','rack:'+i+':'+k)]:[])||[]).join('')
+  const margin=s.prices[j]-price
+  const details=storage?'<small>'+s.stock[j]+' di gudang</small>':'<small>Modal '+rp(price)+' · Normal '+rp(normal)+'</small><small>Jual '+rp(s.prices[j])+' · '+(margin<0?'Rugi ':'Laba ')+rp(Math.abs(margin))+'</small>'
+  const controls=storage?(racks||'<small>Belum dipajang</small>'):available?'<small>Gudang '+s.stock[j]+'</small>'+btn('×5','buy:'+j+':5')+btn('×10','buy:'+j+':10',true):''
+  return '<article><div class="product">'+productIcon(j)+'<div>'+name+details+'</div></div><div class="orders">'+controls+'</div></article>'
+ }).join('')
+ return filter+'<small class="hint">'+label+(available?'':' · Terbuka di level '+lv)+'</small>'+cards+
+ (storage?btn('Buka pemasok','supply',true):s.cash<12000?btn('Minta bantuan stok','rescue'):'')
+}
+function rackMenu(a,i){
+ const move=btn('Pindah / putar','move:'+i)
+ if(!a.slots)return move
+ const tabs=a.slots.map((b,k)=>btn(parts(a.kind)[k]+'<small>'+(b.i===null?'Kosong':b.n+'/'+limit(a,k))+'</small>','slot:'+k,k===slot)).join('')
+ const b=a.slots[slot],j=b.i
+ const options=[null,...products(a.kind)].map(k=>'<option value="'+(k??'')+'" '+(j===k?'selected':'')+'>'+(k===null?'Kosongkan':goods[k][0]+' · '+s.stock[k]+' stok')+'</option>').join('')
+ const choose='<select id="choice" aria-label="Produk">'+options+'</select>'+btn('Terapkan','assign:'+i)
+ const detail=j===null?'':row(goods[j][0],productIcon(j),'Gudang '+s.stock[j])+
+ (b.n>=limit(a,slot)?'<small>Bagian ini penuh</small>':s.stock[j]?btn('Isi rak','fill:'+i,true):btn('Beli 5 · '+rp(cost(s,j)*5),'stock:'+j,true))+
+ row('Harga jual','<input type="number" aria-label="Harga jual" value="'+s.prices[j]+'">'+btn('Simpan','price:'+j),'Normal '+rp(goods[j][2]))
+ return '<div class="tabs">'+tabs+'</div>'+detail+'<div class="assign">'+choose+'</div><small>Barang yang diganti kembali ke gudang.</small>'+
+ row('Lv. '+a.grade+' · '+total(a)+'/'+capacity(a),a.grade<3?btn('Naikkan · '+rp(upgradeCost(a)),'upgrade:'+i):'Maks.',a.grade<3?'Kapasitas baru '+capacity({...a,grade:a.grade+1}):'')+move
+}
+function construction(){
+ return [...categories,3].map(k=>{
+  const [label,price,cap,lv,power]=fixtures[k]
+  return row(label,unlocked(s,k)?btn(rp(price),'new:'+k):'Lv. '+lv,(cap?'Kapasitas '+cap:'Menarik lebih banyak pembeli')+(power?' · '+rp(power)+'/hari':'')+(unlocked(s,k)?'':' · '+rp(price)))
+ }).join('')+(s.size<10?row('Perluas toko',btn(rp(expandCost(s)),'expand')):'')+btn('Ganti warna toko','theme')+btn('Pindah meja kasir','move:0')+
+ s.items.slice(1).map((a,j)=>row(fixtures[a.kind][0]+' '+(j+1),btn('Atur','rack:'+(j+1)),a.slots?'Lv. '+a.grade+' · '+total(a)+'/'+capacity(a):'')).join('')
+}
+document.addEventListener('change',e=>{
+ if(e.target.id==='category'){category=Number(e.target.value);open(view,index)}
+})
+
+
 function open(name,i){
  $('nav').hidden=name!=='home'
  $('#app').hidden=name==='home'
@@ -94,26 +138,12 @@ function open(name,i){
  const a=s.items[i]
  switch(name){
  case 'home':sheet('','');break
- case 'storage':sheet('Gudang',goods.map(([label],j)=>{
-  const racks=s.items.map((rack,k)=>rack.kind<3&&rack.i===j?btn('Rak '+k+' · '+rack.n,'rack:'+k):'').join('')
-  return row(label,racks||'—',s.stock[j]+' di gudang')
- }).join('')+btn('Buka pemasok','supply',true));break
+ case 'storage':sheet('Gudang',catalog(true));break
  case 'settings':sheet('Pengaturan',row('Notifikasi rak kosong',btn(localStorage.martAlerts==='off'?'Nonaktif':'Aktif','alerts'))+row('Animasi HP',btn(localStorage.martMotion==='off'?'Nonaktif':'Aktif','motion'))+btn('Cara bermain','help'));break
  case 'help':sheet('Cara bermain','Ketuk lantai untuk berjalan. Ketuk rak untuk memilih barang dan mengisi stok dari pemasok. Harga tinggi bisa membuat pembeli pergi.<br><br>Ketuk Terima saat pembeli tiba di kasir. Setiap 3 menit bermain, biaya toko dan gaji dipotong. Rekrut kasir setelah 4 transaksi.<br><br>'+(token?'Progres tersimpan di akun WhatsApp.':'Latihan tersimpan di browser. Kirim .mart untuk bermain dengan akun WhatsApp.'));break
- case 'build':sheet('Bangun · '+s.size+' × '+s.size,fixtures.map(([label,price,cap],j)=>row(label,btn(rp(price),'new:'+j),cap?'Kapasitas '+cap:'Menarik lebih banyak pembeli')).join('')+
- (s.size<10?row('Perluas toko',btn(rp(expandCost(s)),'expand')):'')+btn('Ganti warna toko','theme')+btn('Pindah meja kasir','move:0')+s.items.slice(1).map((a,j)=>row(fixtures[a.kind][0]+' '+(j+1),btn('Atur','rack:'+(j+1)),a.kind<3?goods[a.i][0]+' · '+a.n:'')).join(''));break
- case 'supply':sheet('Pemasok · '+rp(s.cash),goods.map(([label],j)=>row(label,btn('×5','buy:'+j+':5')+btn('×10','buy:'+j+':10',true),rp(cost(s,j))+' / unit · Gudang '+s.stock[j])).join('')+(s.cash<12000?btn('Minta bantuan stok','rescue'):''));break
- case 'rack':{
-  let html=btn('Pindah / putar','move:'+i)
-  if(a.kind<3){
-   const j=a.i
-   html=row(goods[j][0],'<b>'+a.n+' / '+fixtures[a.kind][2]+'</b>','Gudang '+s.stock[j])+
-    (s.stock[j]?btn('Isi rak','fill:'+i,true):btn('Beli 5 · '+rp(cost(s,j)*5),'stock:'+j,true))+
-    row('Harga jual','<input type="number" value="'+s.prices[j]+'">'+btn('Simpan','price:'+j),'Normal '+rp(goods[j][2]))+
-    '<select>'+goods.map(([label],k)=>'<option value="'+k+'" '+(j===k?'selected':'')+'>'+label+'</option>').join('')+'</select>'+btn('Ganti produk','assign:'+i)+html
-  }
-  sheet(fixtures[a.kind][0],html);break
- }
+ case 'build':sheet('Bangun · '+s.size+' × '+s.size,construction());break
+ case 'supply':sheet('Pemasok · '+rp(s.cash),catalog(false));break
+ case 'rack':sheet(fixtures[a.kind][0],rackMenu(a,i));break
  case 'team':sheet('Staf toko',staff.map(([label,lv,wage,desc],j)=>row(label,lv>level(s)?'Lv. '+lv:btn(s.staff[j]?'Lepas':'Rekrut','hire:'+j,!s.staff[j]),desc+' · '+rp(wage)+'/hari')).join(''));break
  case 'report':sheet('Laporan toko',row('Total transaksi',s.sales)+[s.report,s.yesterday].map((d,j)=>d?'<h3>'+(j?'Kemarin':'Hari ini')+'</h3>'+row('Terjual',d.sold+' produk',d.lost+' batal membeli')+row('Omzet',rp(d.income))+row('Modal terjual',rp(d.capital))+row(j?'Biaya':'Perkiraan biaya',rp(j?d.expense:rent(s)))+row(j?'Laba':'Proyeksi laba','<b>'+rp(d.income-d.capital-(j?d.expense:rent(s)))+'</b>'):'').join(''));break
  }
@@ -135,7 +165,7 @@ async function update(action){
    if(data.state){s=data.state;rev=data.rev}
    if(data.error||!res.ok)throw Error(data.error||'Koneksi terputus')
   }else{
-   if(!s)s=JSON.parse(localStorage.getItem(key))||fresh()
+   if(!s)s=migrate(JSON.parse(localStorage.getItem(key))||fresh())
    else if(action)act(s,action)
    else tick(s)
    localStorage.setItem(key,JSON.stringify(s))
@@ -150,7 +180,7 @@ async function update(action){
  }finally{finish();busy=false;if(s)hud()}
 }
 function place(i,kind){
- ghost={...(s.items[i]||{kind,n:0}),i,p:0}
+ ghost={...(s.items[i]||rack(kind,0)),i,p:0}
  ghost.p=Array.from({length:160},(_,j)=>j).find(p=>valid(s,i,p))??0
  dialog.close();hud();toast('Ketuk lantai untuk memilih posisi')
 }
@@ -158,7 +188,8 @@ document.addEventListener('click',async e=>{
  const id=e.target.closest('button')?.dataset.id
  if(!id||!s)return
  const [type,k,qty]=id.split(':'),i=Number(k)
- if(apps.some(([,id])=>id===type)||['rack','help'].includes(type))return navigate(type,i)
+ if(apps.some(([,id])=>id===type)||['rack','help'].includes(type))return navigate(type,i,Number(qty||0))
+ if(type==='slot'){slot=i;open(view,index);return}
  if(type==='alerts'||type==='motion'){
   const pref=type==='alerts'?'martAlerts':'martMotion'
   localStorage[pref]=localStorage[pref]==='off'?'on':'off'
@@ -169,13 +200,13 @@ document.addEventListener('click',async e=>{
  if(type==='cancel'){$('output').hidden=true;ghost=null;return hud()}
  if(type==='rotate'){ghost.turn=!ghost.turn;return}
  if(type==='place'&&!ghost.ok)return toast('Pilih petak kosong yang bisa dijangkau')
- const action={type}
+ const action={type,slot}
  if(Number.isInteger(i))action.i=i
  if(type==='place')Object.assign(action,{p:ghost.p,kind:ghost.kind,i:ghost.i,turn:ghost.turn})
  if(type==='buy')action.n=Number(qty)
  if(type==='stock')Object.assign(action,{type:'buy',n:5})
  if(type==='price')action.n=Number($('input').value)
- if(type==='assign')action.n=Number($('select').value)
+ if(type==='assign')action.n=$('#choice').value===''?null:Number($('#choice').value)
  if(!await update(action))return
  if(['place','fill','theme','expand'].includes(type)){if(type==='place')$('output').hidden=true;ghost=null;dialog.close();hud()}
  else if(dialog.open){open(view,index);toast(type==='buy'||type==='stock'?'Stok masuk gudang':'Tersimpan')}

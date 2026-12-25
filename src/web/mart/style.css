@@ -106,3 +106,18 @@ nav{display:block;background:#9ee1ff center bottom/cover;position:relative;paddi
  #app button{font-size:14px;padding-inline:3px}
 }
 @media(max-height:510px){dialog[open]{height:95dvh}nav{padding-top:6px}#today{margin-bottom:6px}#apps{gap:4px}#apps svg{width:34px;height:34px}}
+#category{margin:0}
+.hint{margin:6px 0;color:#764529;font-weight:700}
+article{padding:10px 0;border-bottom:2px dashed #ebcd9f}
+.product,.orders,.tabs,.assign{display:flex;align-items:center;gap:6px}
+.product{font-weight:750;line-height:1.25;font-size:14px}
+.product small{font-weight:500}
+.product img,.row img{image-rendering:pixelated;flex:none}
+.orders{flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
+.orders>small{margin:0 auto 0 0}
+.orders button{min-width:55px}
+.tabs button{flex:1;padding-inline:0}
+.tabs small{font-family:system-ui,sans-serif}
+.assign{margin-top:12px}
+.assign select{margin:0;min-width:0;font-size:14px}
+#app .row span{min-width:75px}

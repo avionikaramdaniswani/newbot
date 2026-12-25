@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import Fastify from 'fastify'
-import {fresh,act,tick,valid,level} from '../src/web/mart/engine.js'
+import {fresh,act,tick,valid,level,goods,products,categories,rack,fixtures,limit,capacity,total,migrate} from '../src/web/mart/engine.js'
 import {registerMart} from '../src/web/martRoutes.js'
 import {createShop} from '../src/core/shop.js'
 
@@ -16,8 +16,8 @@ test('stock, checkout, wages and automated sales',()=>{
  assert.equal(s.cash,483500)
  act(s,{type:'fill',i:1})
  for(let i=0;i<6;i++)tick(s)
- assert.equal(s.items[1].n,12)
- assert.equal(s.stock[0],6)
+ assert.equal(s.items[1].slots[0].n,10)
+ assert.equal(s.stock[0],8)
  assert.throws(()=>act(s,{type:'hire',i:0}))
  for(let i=0;i<100&&level(s)<2;i++){
   if(s.people.some(c=>c.ready)&&!s.task)act(s,{type:'pay'})
@@ -25,7 +25,7 @@ test('stock, checkout, wages and automated sales',()=>{
  }
  act(s,{type:'hire',i:0})
  while(s.day===1)tick(s)
- assert.equal(s.yesterday.expense,11500)
+ assert.equal(s.yesterday.expense,12300)
  assert.ok(s.sales>10)
 })
 test('placement protects access and prices are server controlled',()=>{
@@ -34,9 +34,11 @@ test('placement protects access and prices are server controlled',()=>{
  assert.equal(valid(s,-1,68),false)
  assert.throws(()=>act(s,{type:'price',i:0,n:10000000}))
  assert.throws(()=>act(s,{type:'buy',i:1,n:-5}))
+ assert.throws(()=>act(s,{type:'place',kind:2,p:0,i:-1}))
+ s.sales=576
  act(s,{type:'place',kind:2,p:0,i:-1})
- assert.equal(s.cash,320000)
- assert.equal(s.items.at(-1).i,7)
+ assert.equal(s.cash,250000)
+ assert.equal(s.items.at(-1).slots[0].i,7)
 })
 test('group command delivers personal WebView privately',async()=>{
  const sent=[]
@@ -82,4 +84,63 @@ test('Mart HTML refreshes and all relative assets share the versioned directory'
   assert.equal(asset.statusCode,200)
   assert.match(asset.headers['cache-control'],/immutable/)
  }
+})
+
+test('all products use their own fixture and exact capacity across three grades',()=>{
+ assert.equal(goods.length,60)
+ assert.equal(categories.length,10)
+ for(const kind of categories){
+  const ids=products(kind),s=fresh()
+  assert.equal(ids.length,6)
+  const min=4*(fixtures[kind][3]-1)**2
+  if(min){
+   s.sales=min-1
+   assert.throws(()=>act(s,{type:'buy',i:ids[0],n:5}))
+   assert.throws(()=>act(s,{type:'place',i:-1,p:0,kind}))
+  }
+  s.cash=10000000;s.sales=min
+  act(s,{type:'place',i:-1,p:0,kind})
+  const a=s.items[3]
+  for(let slot=0;slot<3;slot++){
+   act(s,{type:'assign',i:3,n:ids[slot],slot})
+   act(s,{type:'buy',i:ids[slot],n:10})
+  }
+  for(let grade=1;grade<=3;grade++){
+   if(grade>1)act(s,{type:'upgrade',i:3})
+   assert.equal(capacity(a),fixtures[kind][2]*(1+(grade-1)/2))
+   assert.equal(a.slots.reduce((sum,_,j)=>sum+limit(a,j),0),capacity(a))
+  }
+  assert.throws(()=>act(s,{type:'upgrade',i:3}))
+  assert.throws(()=>act(s,{type:'assign',i:3,n:kind===0?0:1}))
+  s.staff[1]=true;s.t=9;tick(s)
+  assert.ok(a.slots.every(b=>b.n>0))
+  const amount=total(a)
+  act(s,{type:'assign',i:3,n:null,slot:1})
+  assert.equal(s.stock[ids[1]],10)
+  assert.ok(total(a)<amount)
+ }
+})
+test('migration preserves inventory, old prices and positions without duplicating stock',()=>{
+ const s=fresh()
+ delete s.schema
+ s.items=[{kind:4,p:68},{kind:0,p:33,n:12,i:0,turn:true},{kind:2,p:19,n:28,i:7}]
+ s.stock=Array(8).fill(5);s.prices=[4000];s.average=[]
+ migrate(s)
+ assert.equal(s.stock.length,60)
+ assert.equal(s.prices[0],4000)
+ assert.deepEqual(s.items.map(total),[0,12,28])
+ assert.equal(s.items[1].turn,true)
+ assert.equal(s.items[1].kind,1)
+ assert.equal(s.items[2].grade,2)
+ const copy=structuredClone(s)
+ migrate(s)
+ assert.deepEqual(s,copy)
+})
+test('customer purchases the remaining product from the last section',()=>{
+ const s=fresh()
+ s.items[1]=rack(0,33)
+ s.items[1].slots[2]={i:9,n:3}
+ tick(s)
+ assert.equal(s.items[1].slots[2].n,2)
+ assert.equal(s.people[1].pay,s.prices[9])
 })

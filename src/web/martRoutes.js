@@ -1,6 +1,6 @@
 import {randomBytes,createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
-import {fresh,tick,act} from './mart/engine.js'
+import {fresh,tick,act,migrate} from './mart/engine.js'
 const hash=v=>createHash('sha256').update(v).digest('hex')
 export async function registerMart(app,db){
  // Version the entire module tree so relative imports also get fresh URLs in WebViews.
@@ -35,6 +35,8 @@ export async function registerMart(app,db){
    game=await games.findOne({_id})
   }
   const {rev,state}=game
+  const legacy=state.schema!==2
+  migrate(state)
   if(req.body?.action&&req.body.rev!==rev)return reply.code(409).send({state,rev,error:'Toko berubah. Coba lagi.'})
   const steps=Math.max(0,Math.floor((now-game.last)/500))
   for(let j=0;j<Math.min(steps,6);j++)tick(state)
@@ -42,7 +44,7 @@ export async function registerMart(app,db){
   if(req.body?.action){
    try{act(state,req.body.action)}catch(e){error=e.message}
   }
-  if(!steps&&!req.body?.action)return {state,rev}
+  if(!legacy&&!steps&&!req.body?.action)return {state,rev}
   const result=await games.updateOne({_id,rev},{$set:{state,last:game.last+steps*500},$inc:{rev:1}})
   if(!result.matchedCount)return reply.code(409).send({error:'Toko sedang dibuka di perangkat lain.'})
   return {state,rev:rev+1,error}
