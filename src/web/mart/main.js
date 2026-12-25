@@ -41,10 +41,13 @@ function frame(t){
 }
 function hud(){
  const lv=level(s),minutes=420+Math.floor(s.t*2.5)
+ $('#stage').className=stage(s).length>10?'long':''
  $('#stage').textContent=stage(s)+' · Lv. '+lv
- $('#xp').max=(2*lv-1)*4;$('#xp').value=s.sales-4*(lv-1)**2
+ $('#cash').className=String(s.cash).length>7?'compact':''
+ $('#xp').max=(2*lv-1)*4;$('#xp').value=lv===100?$('#xp').max:s.sales-4*(lv-1)**2
  $('#cash').textContent=rp(s.cash)
- $('#clock').textContent='Hari '+s.day+' · '+Math.floor(minutes/60)+'.'+String(minutes%60).padStart(2,'0')
+ $('#clock').className=minutes>=1080?'night':''
+ $('#clock').textContent='Hari '+s.day+' · '+String(Math.floor(minutes/60)).padStart(2,'0')+'.'+String(minutes%60).padStart(2,'0')
  $('#mode').textContent=token?'':'Latihan'
  const c=s.people.find(a=>a.ready),empty=s.items.findIndex(a=>a.kind<3&&!a.n)
  let content=''
@@ -52,7 +55,7 @@ function hud(){
   ghost.ok=valid(s,ghost.i,ghost.p)
   content=btn('Batal','cancel')+btn('Putar','rotate')+btn(ghost.ok?'Pasang':'Pilih petak','place',true)
  }else if(s.task)content=s.task.type==='fill'?'Mengisi rak…':'Berjalan…'
- else if(c&&!s.staff[0])content='Kasir · '+rp(c.pay)+btn('Terima','pay',true)
+ else if(c&&!s.staff[0])content=icon('register')+'<span>Kasir<b>'+rp(c.pay)+'</b></span>'+btn('Terima','pay',true)
  else if(empty!==-1)content=goods[s.items[empty].i][0]+' habis'+btn('Cek rak','rack:'+empty,true)
  else if(!s.sales)content='Ketuk rak untuk mengatur barang'
  if(previous!==content){$('#action').innerHTML=content;previous=content}
@@ -155,12 +158,42 @@ world.onclick=e=>{
 $('#close').onclick=()=>dialog.close()
 $('#help').onclick=()=>open('help')
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+// Hand-drawn 16 px sprites. Render as crisp SVG pixels at every device density.
+const palette={k:'#152333',w:'#fff9db',h:'#fff8ac',y:'#ffcf32',o:'#f58a27',r:'#b75425',b:'#347bc5',l:'#86dcff',a:'#adbcd5',d:'#58617e',m:'#61efb0',g:'#18977b',s:'#ffc38a',p:'#ec8460'}
+const sprites={
+ team:[
+ '......kkkkk','....kkmmmmmkk','...kmwwwwmmmgk','...kwwwwwwmmgk','..kkgggggggggkk',
+ '..kkkkmmmmmmmmmk','..kksskkkkkkkkk','..kksssssssssk','..kskskssssk sk'.replace(' ',''),
+ '...kpsksssskpk','....ksssssssk','.....kkpppkk','...kkwgwwwgwkk','..kskwgggggwksk','..kskgmmmwg gksk'.replace(' ',''),'...kkgggggggkk'],
+ coins:[
+ '............h','...........hyh','......rrrrr.h','.....rhwwhyr','.....ryyyyyr','.....rooooor',
+ '.....ryyyhyr','...rrrrrooor','..rhhwyyr yyr'.replace(' ',''),'.rhyyyyyoroor','.ryyhhyyoryyr','.ryyhhyyoroor',
+ '.royyyyooryyr','..roooorrrr','...rrrr'],
+ build:[
+ '.........kkkk','........kaawwk','...kkk.kawwakk','..kllbkawwak.dk','..klbbbkaddkkkdk',
+ '.kllwwbokkk..kk','.klbbbroobbk','.klwbrowwwbk','klbbroobbbbk','klwroobwbwbk','klroobwwwwbk',
+ 'kroobbbwbbbk','koobbbbwwwbk','kkkllllllllk','...kkkkkkkk'],
+ supply:[
+ '','', '..kkkkkkkk','..kooyyyok','..kowyywokkkk','..koowwookyyyk','..kooooookylwwk',
+ 'wwkooooookylllk','..krrrrrrkyyyyyk','.wkkkkkkkkyyywhk','..kaakkkaaakkkak','..kdkadkddk adkdk'.replace(' ',''),'...kkwwkkkkwwkk','....kkk....kkk'],
+ report:[
+ '......kkkk','.....kawwak','...kkkaddakkkk','..koyk aaaaky yok'.replaceAll(' ',''),'..koywwwwwwwyok','..koywddwwwgyok',
+ '..koywwwwwggyok','..koywwwggwgyok','..koywwgwwwwyok','..koywgwwwwbyok','..koywwwwmwbyok','..koywwowmwbyok',
+ '..koywwowmwbyok','..koyyyyyyyyyok','..krrrrrrrrrrrk','...kkkkkkkkkkk'],
+ register:[
+ '......kkkkk...y','......kwwwk.y.y','......kddwk..y','.....kkwwwkk..yy','....kaaaaaaak',
+ '....kdkmmmmkk','...kaakggggkk','...kwwwwwwaak','..kayywywywak','..kawyywywyak','.kawwwwwwwaaak',
+ '.kdddddddddddk','.kdkkkkkkkkadk','.kdaaaaaaaaddk','..kkkkkkkkkkk']
+}
+function icon(name){
+ const pixels=sprites[name].map((line,y)=>[...line].map((p,x)=>palette[p]?'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+palette[p]+'"/>':'').join('')).join('')
+ return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges">'+pixels+'</svg>'
+}
+$('#avatar').innerHTML=icon('team')
+$('#coins').innerHTML=icon('coins')
 $('nav').innerHTML=[
- ['Bangun','build','M2 12L12 3L22 12H19V21H14V14H10V21H5V12Z','#ff9160'],
- ['Pemasok','supply','M2 5H15V9H19L23 14V19H2ZM5 18V22H9V18ZM16 18V22H20V18Z','#ffce5d'],
- ['Staf','team','M8 3H16V11H8ZM4 21V15L9 13L12 17L15 13L20 15V21Z','#82ddb8'],
- ['Laporan','report','M3 21V12H7V21ZM10 21V4H14V21ZM17 21V8H21V21Z','#9aceff']
-].map(([label,id,path,color])=>btn('<svg viewBox="0 0 24 24"><path fill="'+color+'" d="'+path+'"/></svg>'+label,id)).join('')
+ ['Bangun','build'],['Pemasok','supply'],['Staf','team'],['Laporan','report']
+].map(([label,id])=>btn(icon(id)+label,id)).join('')
 if(await update()){
  $('#loading').hidden=true;world.append(canvas);resize();frame(50);initPixi()
  window.addEventListener('resize',resize)
