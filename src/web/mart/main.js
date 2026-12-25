@@ -1,5 +1,5 @@
 import {scene,productIcon} from './art.js'
-import {categories,products,rack,limit,total,capacity,upgradeCost,migrate,unlocked,act,tick,fresh,goods,cost,staff,fixtures,valid,inside,level,stage,rent,expandCost} from './engine.js'
+import {departments,department,feeFor,roman,licensed,tierOf,categories,products,rack,limit,total,capacity,upgradeCost,migrate,unlocked,act,tick,fresh,goods,cost,staff,fixtures,valid,inside,level,stage,rent,expandCost} from './engine.js'
 const $=q=>document.querySelector(q),world=$('#world'),canvas=document.createElement('canvas'),dialog=$('dialog')
 const rp=n=>'Rp'+n.toLocaleString('id-ID')
 const btn=(title,id,primary=false)=>'<button data-id="'+id+'" class="'+(primary?'primary':'')+'">'+title+'</button>'
@@ -62,11 +62,11 @@ function hud(){
 function sheet(title,html){
  $('output').hidden=true
  $('dialog p').textContent=''
- $('.title strong').innerHTML=(['build','supply','team','report'].includes(view)?icon(view):'')+title
+ $('.title strong').innerHTML=(['build','supply','team','report','licenses'].includes(view)?icon(view):'')+title
  $('section').innerHTML=html
  if(!dialog.open)dialog.showModal()
 }
-const apps=[['Pemasok','supply'],['Konstruksi','build'],['Karyawan','team'],['Keuangan','report'],['Gudang','storage'],['Pengaturan','settings']]
+const apps=[['Pemasok','supply'],['Konstruksi','build'],['Karyawan','team'],['Keuangan','report'],['Gudang','storage'],['Lisensi','licenses'],['Pengaturan','settings']]
 const stack=[]
 function syncPhone(empty){
  const alert=empty&&localStorage.martAlerts!=='off'
@@ -89,29 +89,54 @@ function navigate(name,i,part=0){
  $('#app').scrollTop=0
 }
 let category=0,slot=0
-const typeNames=['Reguler','Minuman','Es krim','','','Roti','Sayur','Buah','Susu','Daging','Beku','Rumah']
-const parts=kind=>[2,9,10].includes(kind)?['Kiri','Tengah','Kanan']:['Atas','Tengah','Bawah']
+const typeNames=Object.fromEntries(departments.map(([k,name])=>[k,name]))
+const parts=kind=>[2,9,10,12].includes(kind)?['Kiri','Tengah','Kanan']:['Atas','Tengah','Bawah']
+function directory(){
+ const count=categories.filter(k=>unlocked(s,k)).length
+ return '<div class="summary"><b>'+count+' / 15 departemen</b><small>'+rp(s.cash)+'</small></div>'+
+ departments.map(([k,name,lv,price])=>{
+  const owned=s.permits[k]
+  const status=owned?owned+'/6':level(s)<lv?'Lv. '+lv:rp(price)
+  return '<button class="department" data-id="department:'+k+'">'+productIcon(products(k)[0])+'<span>'+name+'</span><small>'+status+'</small>›</button>'
+ }).join('')
+}
+function permitPage(k){
+ const [,name,lv]=department(k),owned=s.permits[k]||0
+ const next=owned+1,blocked=!owned&&level(s)<lv
+ const button=owned===6?'Semua lisensi aktif':blocked?'Lv. '+lv+' · '+rp(feeFor(k,1))+' untuk membuka':
+  btn((owned?'Beli '+roman[owned]:'Buka departemen')+' · '+rp(feeFor(k,next)),'permit:'+k+':'+next,true)
+ return '<div class="summary"><b>'+owned+'/6 aktif</b><small>'+rp(s.cash)+'</small></div>'+
+ '<div class="purchase">'+button+'</div><small>'+fixtures[k][0]+' · Lisensi I termasuk saat dibuka</small>'+
+ roman.map((num,t)=>{
+  const list=products(k).filter(j=>tierOf(j)===t+1)
+  const status=t<owned?'Aktif':t===0?'Termasuk':rp(feeFor(k,t+1))
+  return '<article class="permit '+(t===owned?'next':'')+'"><b>'+name+' '+num+'</b><small>'+status+'</small><div>'+
+   list.map(j=>'<span>'+productIcon(j)+goods[j][0]+'</span>').join('')+'</div></article>'
+ }).join('')
+}
 function catalog(storage){
- const filter='<select aria-label="Kategori" id="category">'+categories.map(k=>'<option value="'+k+'" '+(category===k?'selected':'')+'>'+typeNames[k]+(unlocked(s,k)?'':' · Lv. '+fixtures[k][3])+'</option>').join('')+'</select>'
- const [label,,,lv]=fixtures[category]
+ const visible=categories.filter(k=>!storage||unlocked(s,k))
+ if(!visible.includes(category))category=0
+ const filter='<select aria-label="Kategori" id="category">'+visible.map(k=>'<option value="'+k+'" '+(category===k?'selected':'')+'>'+typeNames[k]+(unlocked(s,k)?'':' · Lisensi')+'</option>').join('')+'</select>'
+ const [label]=fixtures[category]
  const available=unlocked(s,category)
- const cards=products(category).map(j=>{
+ const cards=products(category).filter(j=>!storage||licensed(s,j)).map(j=>{
   const [name,,normal]=goods[j],price=cost(s,j)
   const racks=s.items.flatMap((a,i)=>a.slots?.flatMap((b,k)=>b.i===j?[btn('Rak '+i+' · '+parts(a.kind)[k]+' ('+b.n+')','rack:'+i+':'+k)]:[])||[]).join('')
   const margin=s.prices[j]-price
   const details=storage?'<small>'+s.stock[j]+' di gudang</small>':'<small>Modal '+rp(price)+' · Normal '+rp(normal)+'</small><small>Jual '+rp(s.prices[j])+' · '+(margin<0?'Rugi ':'Laba ')+rp(Math.abs(margin))+'</small>'
-  const controls=storage?(racks||'<small>Belum dipajang</small>'):available?'<small>Gudang '+s.stock[j]+'</small>'+btn('×5','buy:'+j+':5')+btn('×10','buy:'+j+':10',true):''
+  const controls=storage?(racks||'<small>Belum dipajang</small>'):licensed(s,j)?'<small>Gudang '+s.stock[j]+'</small>'+btn('×5','buy:'+j+':5')+btn('×10','buy:'+j+':10',true):btn('<i class="padlock"></i>'+typeNames[category]+' '+roman[tierOf(j)-1],'department:'+category)
   return '<article><div class="product">'+productIcon(j)+'<div>'+name+details+'</div></div><div class="orders">'+controls+'</div></article>'
  }).join('')
- return filter+'<small class="hint">'+label+(available?'':' · Terbuka di level '+lv)+'</small>'+cards+
- (storage?btn('Buka pemasok','supply',true):s.cash<12000?btn('Minta bantuan stok','rescue'):'')
+ return filter+'<small class="hint">'+label+(available?'':' · Belum dibuka')+'</small>'+cards+
+ (storage?btn('Buka pemasok','supply',true):s.cash<16000?btn('Minta bantuan stok','rescue'):'')
 }
 function rackMenu(a,i){
  const move=btn('Pindah / putar','move:'+i)
  if(!a.slots)return move
  const tabs=a.slots.map((b,k)=>btn(parts(a.kind)[k]+'<small>'+(b.i===null?'Kosong':b.n+'/'+limit(a,k))+'</small>','slot:'+k,k===slot)).join('')
  const b=a.slots[slot],j=b.i
- const options=[null,...products(a.kind)].map(k=>'<option value="'+(k??'')+'" '+(j===k?'selected':'')+'>'+(k===null?'Kosongkan':goods[k][0]+' · '+s.stock[k]+' stok')+'</option>').join('')
+ const options=[null,...products(a.kind).filter(id=>licensed(s,id)),...(a.legacySeafood?[44,45,46]:[])].map(k=>'<option value="'+(k??'')+'" '+(j===k?'selected':'')+'>'+(k===null?'Kosongkan':goods[k][0]+' · '+s.stock[k]+' stok')+'</option>').join('')
  const choose='<select id="choice" aria-label="Produk">'+options+'</select>'+btn('Terapkan','assign:'+i)
  const detail=j===null?'':row(goods[j][0],productIcon(j),'Gudang '+s.stock[j])+
  (b.n>=limit(a,slot)?'<small>Bagian ini penuh</small>':s.stock[j]?btn('Isi rak','fill:'+i,true):btn('Beli 5 · '+rp(cost(s,j)*5),'stock:'+j,true))+
@@ -122,7 +147,7 @@ function rackMenu(a,i){
 function construction(){
  return [...categories,3].map(k=>{
   const [label,price,cap,lv,power]=fixtures[k]
-  return row(label,unlocked(s,k)?btn(rp(price),'new:'+k):'Lv. '+lv,(cap?'Kapasitas '+cap:'Menarik lebih banyak pembeli')+(power?' · '+rp(power)+'/hari':'')+(unlocked(s,k)?'':' · '+rp(price)))
+  return row(label,unlocked(s,k)?btn(rp(price),'new:'+k):btn('Lisensi','department:'+k),(cap?'Kapasitas '+cap:'Menarik lebih banyak pembeli')+(power?' · '+rp(power)+'/hari':'')+(unlocked(s,k)?'':' · '+rp(price)))
  }).join('')+(s.size<10?row('Perluas toko',btn(rp(expandCost(s)),'expand')):'')+btn('Ganti warna toko','theme')+btn('Pindah meja kasir','move:0')+
  s.items.slice(1).map((a,j)=>row(fixtures[a.kind][0]+' '+(j+1),btn('Atur','rack:'+(j+1)),a.slots?'Lv. '+a.grade+' · '+total(a)+'/'+capacity(a):'')).join('')
 }
@@ -137,6 +162,8 @@ function open(name,i){
  view=name;index=i
  const a=s.items[i]
  switch(name){
+ case 'licenses':sheet('Lisensi',directory());break
+ case 'department':sheet(typeNames[i],permitPage(i));break
  case 'home':sheet('','');break
  case 'storage':sheet('Gudang',catalog(true));break
  case 'settings':sheet('Pengaturan',row('Notifikasi rak kosong',btn(localStorage.martAlerts==='off'?'Nonaktif':'Aktif','alerts'))+row('Animasi HP',btn(localStorage.martMotion==='off'?'Nonaktif':'Aktif','motion'))+btn('Cara bermain','help'));break
@@ -188,7 +215,7 @@ document.addEventListener('click',async e=>{
  const id=e.target.closest('button')?.dataset.id
  if(!id||!s)return
  const [type,k,qty]=id.split(':'),i=Number(k)
- if(apps.some(([,id])=>id===type)||['rack','help'].includes(type))return navigate(type,i,Number(qty||0))
+ if(apps.some(([,id])=>id===type)||['rack','help','department'].includes(type))return navigate(type,i,Number(qty||0))
  if(type==='slot'){slot=i;open(view,index);return}
  if(type==='alerts'||type==='motion'){
   const pref=type==='alerts'?'martAlerts':'martMotion'
@@ -203,13 +230,13 @@ document.addEventListener('click',async e=>{
  const action={type,slot}
  if(Number.isInteger(i))action.i=i
  if(type==='place')Object.assign(action,{p:ghost.p,kind:ghost.kind,i:ghost.i,turn:ghost.turn})
- if(type==='buy')action.n=Number(qty)
+ if(type==='buy'||type==='permit')action.n=Number(qty)
  if(type==='stock')Object.assign(action,{type:'buy',n:5})
  if(type==='price')action.n=Number($('input').value)
  if(type==='assign')action.n=$('#choice').value===''?null:Number($('#choice').value)
  if(!await update(action))return
  if(['place','fill','theme','expand'].includes(type)){if(type==='place')$('output').hidden=true;ghost=null;dialog.close();hud()}
- else if(dialog.open){open(view,index);toast(type==='buy'||type==='stock'?'Stok masuk gudang':'Tersimpan')}
+ else if(dialog.open){open(view,index);toast(type==='permit'?'Lisensi aktif':type==='buy'||type==='stock'?'Stok masuk gudang':'Tersimpan')}
 })
 world.onclick=e=>{
  if(!coords||dialog.open)return
@@ -234,6 +261,7 @@ dialog.onclick=e=>{
 // Hand-drawn 16 px sprites. Render as crisp SVG pixels at every device density.
 const palette={k:'#593720',w:'#fff9db',h:'#fff8ac',y:'#ffcf32',o:'#f58a27',r:'#b75425',b:'#347bc5',l:'#86dcff',a:'#adbcd5',d:'#58617e',m:'#61efb0',g:'#18977b',s:'#ffc38a',p:'#ec8460'}
 const sprites={
+ licenses:['..kkkkkkkkkkk','..kwwwwwwwwwk','..kwyyyyyyywk','..kwwwwwwwwwk','..kwddddddwwk','..kwwwwwwwwwk','..kwddddwwwwk','..kwwwwwrrrwk','..kwwwwryyyrk','..kwwwwryhyrk','..kwwwwryyyrk','..kkkkkkrrrkk','.......rpkpr','.......rr.rr'],
  phone:[
  '...kkkkkkkkkk','..kwwwwwwwwwwk','..kwaakkkkaawk','..kwkkkkkkkkwk',
  '..kwkllllllkwk','..kwklllwwlkwk','..kwkllllllkwk','..kwkgglllgkwk',

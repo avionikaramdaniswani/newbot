@@ -27,6 +27,19 @@ export function productIcon(id){
    for(let i=4;i<13;i+=3)rect(i,6,1,3,milk)
   }else if(kind===2){
    rect(7,9,2,7,brown);pack(3,3,10,10);rect(5,2,6,4,paint);rect(5,5,2,4,milk);rect(9,8,2,2,milk)
+  }else if(kind===12){
+   pack(1,5,11,7);rect(4,4,5,1,brown);rect(12,6,2,5,brown);rect(14,5,2,7,paint);rect(3,7,2,2,brown);rect(6,10,4,1,milk)
+  }else if(kind===13){
+   pack(2,3,12,10);rect(1,1,4,4,paint);rect(11,1,4,4,paint)
+   rect(4,6,2,2,brown);rect(10,6,2,2,brown);rect(6,9,4,2,milk)
+  }else if(kind===14){
+   pack(1,2,14,10);rect(3,4,10,6,'#79d7ea');rect(6,12,4,2,brown);rect(4,14,8,1,brown)
+  }else if(kind===15){
+   pack(3,6,10,9);rect(5,2,6,4,brown);rect(6,3,4,2,'#ffcd54');rect(6,9,4,3,milk)
+  }else if(kind===16){
+   pack(1,5,14,5);rect(4,3,8,3,paint)
+   for(let j=0;j<5;j++)rect(3+j,10+j,10-2*j,1,paint)
+   rect(5,5,2,4,milk)
   }else if(kind===9){
    rect(0,4,16,10,brown);rect(1,5,14,8,milk)
    for(let x=2;x<13;x+=4){rect(x,6,3,6,paint);rect(x+1,7,2,1,milk)}
@@ -199,9 +212,9 @@ export function scene(canvas){
    const kind=a.kind,grade=a.grade
    const chilled=kind===1||kind===8,produce=kind===6||kind===7
    const trim=grade===3?'#ffd149':grade===2?'#72ead2':cream
-   const accent=({0:'#476782',1:'#278ca6',2:'#e77998',5:'#ab5d34',6:'#44944e',7:'#cf813c',8:'#6773c6',9:'#ae4140',10:'#4285bd',11:'#8261a1'})[kind]
+   const accent=({0:'#476782',1:'#278ca6',2:'#e77998',5:'#ab5d34',6:'#44944e',7:'#cf813c',8:'#6773c6',9:'#ae4140',10:'#4285bd',11:'#8261a1',12:'#318ca8',13:'#c3473e',14:'#384868',15:'#ce7397',16:'#805728'})[kind]
    const count=(b,j,max)=>Math.ceil(max*b.n/limit(a,j))
-   if([2,9,10].includes(kind)){
+   if([2,9,10,12].includes(kind)){
     // Horizontal glass chest with three separate bins.
     const h=(kind===9?16:12)+grade
     box(0,0,14,h,'#eafffb',accent,'#325170')
@@ -216,6 +229,10 @@ export function scene(canvas){
     }
     for(let k=0;k<9;k++)r(k-10,-h+(k>>1),1,1,'#ffffffba')
     r(-10,-h+6,6,3,trim);r(-9,-h+7,3,1,accent)
+    if(kind===12){
+     r(-10,-3,8,2,'#a4f1ff');r(-8,-4,4,4,cream);r(-3,-5,1,5,cream)
+     for(let t=0;t<10;t++)dot(t,-h+3-(t>>1),'#eaffff')
+    }
     if(kind===9)r(9,-h+3,2,6,trim)
    }else if(produce){
     // Open stepped wooden bins with a different lip and backboard for each crop.
@@ -251,6 +268,12 @@ export function scene(canvas){
     if(kind===5){
      for(let k=0;k<14;k++)r(k-14,-h-3+(k>>1),1,5,k%6<3?'#ee7351':cream)
     }
+    if(kind===13){
+     for(let t=0;t<4;t++)box(t*4-6,-h-2+(t*2),2,3,['#ffd557',red,mint,cream][t],accent,'#db9131')
+    }
+    if(kind===14){r(2,-h+5,8,6,ink);r(3,-h+6,6,4,'#82dff7');r(5,-h+11,2,2,ink)}
+    if(kind===15){oval(0,-h-3,5,5,'#dd8757');oval(0,-h-3,4,4,'#d4f5fc');r(-2,-h-5,2,4,cream)}
+    if(kind===16){r(1,-h+4,1,h,trim);r(10,-h,1,h,trim);oval(6,-h+8,3,3,'#ffcb44');dot(5,-h+7,cream)}
     if(kind===11){r(3,-h+4,6,3,cream);r(4,-h+3,4,2,accent)}
     if(chilled){
      for(let k=0;k<12;k++)r(k-12,-h+6+(k>>1),1,h-6,k%5===1?'#ffffff70':'#69dcff26')
@@ -260,7 +283,7 @@ export function scene(canvas){
     r(3,-h+10,7,4,trim);r(4,-h+11,4,1,accent)
    }
    for(let k=1;k<grade;k++)r(k*3,-4,2,2,'#ffdb54')
-   if(!total(a))bubble(0,-([2,9,10,6,7,5].includes(kind)?27:42),'!',red)
+   if(!total(a))bubble(0,-([2,9,10,12,6,7,5].includes(kind)?27:42),'!',red)
 
   }
   c.restore()

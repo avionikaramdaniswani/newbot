@@ -35,7 +35,7 @@ export async function registerMart(app,db){
    game=await games.findOne({_id})
   }
   const {rev,state}=game
-  const legacy=state.schema!==2
+  const legacy=state.schema!==3
   migrate(state)
   if(req.body?.action&&req.body.rev!==rev)return reply.code(409).send({state,rev,error:'Toko berubah. Coba lagi.'})
   const steps=Math.max(0,Math.floor((now-game.last)/500))

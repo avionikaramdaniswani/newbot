@@ -31,15 +31,85 @@ export const fixtures=[
  ['Freezer es krim',250000,24,13,1200],['Tanaman',30000,0,1],null,
  ['Rak roti',95000,16,3],['Rak sayuran',120000,20,5],['Rak buah',120000,20,7],
  ['Kulkas susu',200000,24,10,800],['Freezer daging',300000,18,16,1200],
- ['Freezer frozen food',275000,24,20,1200],['Rak rumah tangga',100000,20,25]
+ ['Freezer frozen food',275000,24,20,1200],['Rak rumah tangga',100000,20,25],
+ ['Etalase seafood',390000,18,30,1400],['Rak mainan',550000,24,45],
+ ['Etalase elektronik',1250000,18,55,900],['Meja kosmetik',1650000,24,65],
+ ['Etalase mewah',3500000,12,80,1200]
 ]
-export const categories=[0,1,5,6,7,8,2,9,10,11]
-export const products=kind=>goods.flatMap((g,i)=>g[3]===kind?[i]:[])
+// Fixture IDs and product IDs persist across saves. Keep the first 60 product IDs.
+export const departments=[
+ // kind, name, account level, fee, base cost for new goods
+ [0,'Grocery',1,0,3200],[1,'Beverages',2,75000,5100],[5,'Bakery',5,250000,8500],
+ [6,'Vegetables',8,450000,6500],[7,'Fruits',12,750000,9200],[8,'Dairy',16,1200000,12500],
+ [2,'Ice Cream',20,2000000,11500],[9,'Meat',25,3500000,34000],[12,'Seafood',30,5000000,39000],
+ [10,'Frozen Food',35,7500000,24500],[11,'Household',40,12000000,22000],
+ [13,'Toys',45,18000000,35000],[14,'Electronics',55,30000000,115000],
+ [15,'Cosmetics',65,50000000,95000],[16,'Luxury',80,100000000,350000]
+]
+export const categories=departments.map(d=>d[0])
+export const department=kind=>departments.find(d=>d[0]===kind)
+export const roman=['I','II','III','IV','V','VI']
+// Each consecutive group of three is a permit. Numbers refer to existing goods.
+const lines={
+ 0:[1,8,9,4,10,11,'Gula pasir','Garam','Tepung','Beras','Minyak goreng','Kecap','Sereal','Selai kacang','Madu','Granola','Beras merah','Minyak zaitun'],
+ 1:[0,13,12,5,6,14,'Teh lemon','Air kelapa','Kopi susu','Sari apel','Cokelat dingin','Teh persik','Matcha latte','Kopi hitam','Smoothie','Kombucha','Jus delima','Cold brew'],
+ 5:[3,18,'Roti keju',15,16,'Muffin','Brownies',19,'Cupcake','Cheesecake','Tiramisu','Tart buah','Macaron','Éclair','Waffle','Premium cake','Wedding cake','Royal pastry'],
+ 6:[20,21,22,23,24,25,'Sawi','Bayam','Kangkung','Paprika','Jamur tiram','Selada','Asparagus','Kale','Jamur kancing','Artichoke','Shiitake','Matsutake'],
+ 7:[26,27,28,29,30,31,'Mangga','Pepaya','Semangka','Melon','Nanas','Buah naga','Kiwi','Blueberry','Alpukat','Ceri','Durian','Melon madu'],
+ 8:[2,32,33,34,35,36,'Susu oat','Krim susu','Kefir','Keju krim','Mozzarella','Susu kambing','Greek yoghurt','Gouda','Ricotta','Brie','Parmesan','Burrata'],
+ 2:[7,37,38,39,40,41,'Es loli melon','Es kacang','Es vanila','Es pelangi','Es kopi','Es durian','Gelato matcha','Es tiramisu','Es stroberi','Es pistachio','Es truffle','Kue es krim'],
+ 9:[42,43,47,'Sayap ayam','Paha ayam','Dada ayam','Bebek','Iga sapi','Daging giling','Brisket','Has dalam','Daging asap','Sirloin','Ribeye','Iga domba','Tomahawk','Wagyu','Wagyu A5'],
+ 12:[44,45,46,'Cumi','Kerang','Tongkol','Tuna','Kakap','Bandeng','Gurita','Kepiting','Kerapu','Tiram','Scallop','Belut laut','Lobster','King crab','Abalon'],
+ 10:[48,49,50,51,52,53,'Siomai','Otak-otak','Cireng','Kebab','Pizza mini','Karaage','Gyoza','Lasagna','Takoyaki','Pizza keluarga','Steak beku','Paket BBQ'],
+ 11:[54,55,56,57,58,59,'Spons','Sabun cuci','Kain lap','Sikat','Pewangi','Sarung tangan','Sapu','Pel','Ember','Set alat makan','Wajan','Panci'],
+ 13:['Gasing','Kelereng','Yoyo','Bola','Boneka','Mobil mini','Puzzle','Balok kayu','Kartu hewan','Robot','Kereta mini','Pesawat mini','Rumah boneka','Mobil RC','Kit sains','Robot RC','Arena balap','Kota mini'],
+ 14:['Kabel USB','Earphone','Charger','Mouse','Flashdisk','Speaker mini','Power bank','Keyboard','Webcam','Headset','Mikrofon','Jam pintar','Tablet','Kamera','Ponsel','Konsol','Laptop','TV pintar'],
+ 15:['Lip balm','Bedak','Toner','Maskara','Lipstik','Blush','Serum','Pelembap','Tabir surya','Palet mata','Foundation','Concealer','Parfum','Krim malam','Masker premium','Set rias','Serum emas','Parfum eksklusif'],
+ 16:['Dompet kulit','Syal sutra','Sabuk','Bros','Kacamata','Pena emas','Jam klasik','Tas kulit','Anting','Kalung','Cincin','Gelang','Mutiara','Liontin safir','Jam emas','Tas desainer','Cincin berlian','Mahkota']
+}
+const palette=['df6440','f4b83f','549dd1','92bf58','a870ae','e8829c']
+const lists=new Map(),tiers=[]
+for(const [kind,,,,base] of departments){
+ const ids=lines[kind].map((item,pos)=>{
+  const tier=1+Math.floor(pos/3)
+  const id=typeof item==='number'?item:goods.length
+  if(id===goods.length){
+   const price=Math.round(base*[1,1.4,2,3,4.5,7][tier-1]*(1+pos%3*.13)/100)*100
+   goods.push([item,price,Math.round(price*(1.36+tier*.035)/100)*100,kind,palette[pos%6]])
+  }
+  goods[id][3]=kind
+  tiers[id]=tier
+  return id
+ })
+ lists.set(kind,ids)
+}
+// Baguette retains its legacy ID as a fourth item in Bakery II.
+lists.get(5).splice(6,0,17)
+tiers[17]=2
+export const products=kind=>lists.get(kind)||[]
+export const tierOf=id=>tiers[id]
+export const licensed=(s,id)=>!!goods[id]&&s.permits[goods[id][3]]>=tiers[id]
+export const unlocked=(s,kind)=>kind===3||s.permits[kind]>0
+export const feeFor=(kind,tier)=>{
+ const fee=department(kind)[3]
+ if(tier===1)return fee
+ const scale=kind===0?0.15:fee/250000
+ return Math.round([0,0,75000,150000,300000,550000,1000000][tier]*scale/1000)*1000
+}
+function purchasePermit(s,kind,tier){
+ const d=department(kind)
+ check(d&&Number.isInteger(tier)&&tier>=1&&tier<=6,'Lisensi tidak tersedia')
+ check(tier===(s.permits[kind]||0)+1,'Beli lisensi secara berurutan')
+ check(tier>1||level(s)>=d[2],'Level toko belum cukup')
+ const price=feeFor(kind,tier)
+ check(s.cash>=price,'Uang toko belum cukup')
+ s.cash-=price
+ s.permits[kind]=tier
+}
 export const capacity=a=>fixtures[a.kind][2]*(a.grade+1)/2
 export const limit=(a,j)=>Math.floor((capacity(a)+2-j)/3)
 export const upgradeCost=a=>Math.round(fixtures[a.kind][1]*(a.grade===1 ? .75 : 1.25)/100)*100
 export const total=a=>a.slots?.reduce((sum,b)=>sum+b.n,0)||0
-export const unlocked=(s,kind)=>level(s)>=fixtures[kind][3]||s.items.some(a=>a.kind===kind)
 export function rack(kind,p,first=products(kind)[0],amount=0){
  if(kind===3)return {kind,p}
  const a={kind,p,grade:1,slots:[]}
@@ -52,17 +122,30 @@ export function rack(kind,p,first=products(kind)[0],amount=0){
  return a
 }
 export function migrate(s){
- if(s.schema===2)return s
+ if(s.schema===3)return s
  for(const [j,g] of goods.entries()){
   s.stock[j]??=0;s.prices[j]??=g[2];s.average[j]??=g[1]
  }
- s.items=s.items.map(a=>{
+ if(s.schema!==2)s.items=s.items.map(a=>{
   if(a.kind>=3)return a
   const kind=goods[a.i][3]
   if(!a.n&&a.kind!==0)return {...rack(a.kind,a.p),turn:!!a.turn}
   return {...rack(kind,a.p,a.i,a.n),turn:!!a.turn}
  })
- s.schema=2
+ // Preserve all previously accessible products including seafood from meat freezers.
+ s.permits={0:2,1:2}
+ for(const kind of [5,6,7,8,2,9,10,11]){
+  if(level(s)>=fixtures[kind][3]||s.items.some(a=>a.kind===kind))s.permits[kind]=2
+ }
+ if(s.permits[5])s.permits[5]=3
+ if(s.permits[9])s.permits[12]=1
+ for(const a of s.items){
+  if(a.kind===9&&a.slots.some(b=>goods[b.i]?.[3]===12))a.legacySeafood=true
+ }
+ for(let id=0;id<60;id++){
+  if(s.stock[id]||s.items.some(a=>a.slots?.some(b=>b.i===id)))s.permits[goods[id][3]]=Math.max(s.permits[goods[id][3]]||0,tierOf(id))
+ }
+ s.schema=3
  delete s.task
  s.player.path=[]
  return s
@@ -74,10 +157,10 @@ export const cost=(s,i)=>Math.round(goods[i][1]*(1+((s.day-1)*(i+3)%11-5)*(s.day
 export const rent=s=>2500+s.items.reduce((v,a)=>v+(fixtures[a.kind]?.[4]||0),0)+staff.reduce((v,a,i)=>v+((s.staff[i]||(s.wages&(1<<i)))?a[2]:0),0)
 const report=()=>({income:0,capital:0,lost:0,sold:0,expense:0})
 export function fresh(){
- return {schema:2,cash:500000,day:1,t:0,size:6,sales:0,report:report(),staff:[false,false,false],
+ return {schema:3,permits:{0:1},cash:500000,day:1,t:0,size:6,sales:0,report:report(),staff:[false,false,false],
   stock:goods.map(()=>0),prices:goods.map(g=>g[2]),average:goods.map(g=>g[1]),
-  items:[{p:68,kind:4},rack(1,33,0,9),rack(0,19,1,10)],
-  player:{p:67,path:[]},people:[{p:69,path:[],pay:3500,base:2000,id:1,arrival:0},{p:32,path:[],target:1,id:2},{p:81,path:[],target:2,id:3}],id:3,theme:0}
+  items:[{p:68,kind:4},rack(0,33,8,7),rack(0,19,1,10)],
+  player:{p:67,path:[]},people:[{p:69,path:[],pay:5000,base:3200,id:1,arrival:0},{p:32,path:[],target:1,id:2},{p:81,path:[],target:2,id:3}],id:3,theme:0}
 }
 export const inside=(s,p)=>Number.isInteger(p)&&p>=0&&p%16<s.size&&p<s.size*16
 const door=s=>16*(s.size-1)+1
@@ -125,8 +208,9 @@ export function act(s,{type,i,p,n,kind,turn,slot=0}){
  check(Number.isInteger(slot)&&slot>=0&&slot<3,'Bagian rak tidak tersedia')
  const b=a?.slots?.[slot]
  switch(type){
- case 'buy': check(goods[i]&&[5,10].includes(n),'Jumlah salah');check(unlocked(s,goods[i][3]),'Produk masih terkunci');buy(s,i,n);break
- case 'price':check(goods[i]&&Number.isInteger(n)&&n>=goods[i][1]&&n<=2*goods[i][2],'Harga di luar batas');s.prices[i]=n;break
+ case 'permit':purchasePermit(s,i,n);break
+ case 'buy': check(goods[i]&&[5,10].includes(n),'Jumlah salah');check(licensed(s,i),'Lisensi produk belum aktif');buy(s,i,n);break
+ case 'price':check(licensed(s,i)&&Number.isInteger(n)&&n>=goods[i][1]&&n<=2*goods[i][2],'Harga di luar batas');s.prices[i]=n;break
  case 'hire':check(staff[i]&&level(s)>=staff[i][1],'Level belum cukup');s.staff[i]=!s.staff[i];if(s.staff[i])s.wages=(s.wages||0)|(1<<i);break
  case 'expand':check(s.size<10&&s.cash>=expandCost(s),'Uang belum cukup atau toko sudah maksimal');s.cash-=expandCost(s);s.size++;break
  case 'theme':s.theme=(s.theme+1)%3;break
@@ -135,7 +219,7 @@ export function act(s,{type,i,p,n,kind,turn,slot=0}){
   check(valid(s,i,p),'Petak terisi atau jalan tertutup')
   if(a){a.p=p;a.turn=!!turn}
   else{
-   check(unlocked(s,kind),'Level toko belum cukup');check(s.cash>=fixtures[kind][1],'Uang toko belum cukup')
+   check(unlocked(s,kind),'Buka departemen di Lisensi');check(s.cash>=fixtures[kind][1],'Uang toko belum cukup')
    s.cash-=fixtures[kind][1];s.items.push({...rack(kind,p),turn:!!turn})
   }
   s.player.path=[];delete s.task
@@ -149,7 +233,7 @@ export function act(s,{type,i,p,n,kind,turn,slot=0}){
   s.cash-=price;a.grade++;break
  }
  case 'assign':
-  check(b&&(n===null||(Number.isInteger(n)&&goods[n]?.[3]===a.kind)),'Produk tidak cocok dengan rak')
+  check(b&&(n===null||(Number.isInteger(n)&&licensed(s,n)&&(goods[n][3]===a.kind||(a.legacySeafood&&[44,45,46].includes(n))))),'Produk tidak cocok dengan rak')
   if(b.i!==n){
    if(b.n)s.stock[b.i]+=b.n
    b.n=0;b.i=n
@@ -162,7 +246,7 @@ export function act(s,{type,i,p,n,kind,turn,slot=0}){
   const path=type==='walk'?route(s,s.player.p,p,false):route(s,s.player.p,type==='pay'?s.items[0].p:a.p)
   check(path,'Jalur tertutup');s.player.path=path;s.task={type,i,slot};break
  }
- case 'rescue':check(s.cash<12000&&!s.items.some(a=>total(a)||goods.some((g,k)=>g[3]===a.kind&&s.stock[k]))&&!s.people.some(a=>a.pay&&!a.exit),'Masih ada persediaan');s.stock[products(s.items.find(a=>a.slots).kind)[0]]=5;break
+ case 'rescue':check(s.cash<16000&&!s.items.some(a=>total(a)||goods.some((g,k)=>g[3]===a.kind&&s.stock[k]))&&!s.people.some(a=>a.pay&&!a.exit),'Masih ada persediaan');s.stock[products(s.items.find(a=>a.slots).kind)[0]]=5;break
  default:throw Error('Aksi tidak dikenal')
  }
 }
@@ -180,7 +264,7 @@ export function tick(s){
  if(s.t%10===0)for(const a of s.items){
   a.slots?.forEach((b,j)=>{
    if(b.i===null)return
-   if(s.staff[2]&&b.n<=2&&!s.stock[b.i]&&s.cash>=cost(s,b.i)*5)buy(s,b.i,5)
+   if(s.staff[2]&&licensed(s,b.i)&&b.n<=2&&!s.stock[b.i]&&s.cash>=cost(s,b.i)*5)buy(s,b.i,5)
    if(s.staff[1])fill(s,a,j)
   })
  }
@@ -208,7 +292,9 @@ export function tick(s){
   }
  }
  s.people=s.people.filter(c=>!c.done)
- if(s.t%Math.max(6,12-s.items.filter(a=>a.kind===3).length)===0&&s.people.length<6){
+ const variety=new Set(s.items.flatMap(a=>a.slots?.filter(b=>b.n>0).map(b=>b.i)||[])).size
+ const interval=Math.max(6,12-s.items.filter(a=>a.kind===3).length-Math.floor(variety/4))
+ if(s.t%interval===0&&s.people.length<6){
   const racks=s.items.map((a,j)=>total(a)?j:0).filter(Boolean)
   if(racks.length)s.people.push({p:door(s),target:racks[Math.floor(Math.random()*racks.length)],id:++s.id,path:[]})
  }
