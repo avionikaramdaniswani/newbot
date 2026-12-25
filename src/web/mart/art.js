@@ -78,6 +78,71 @@ export function scene(canvas){
   }
   return lights
  }
+ // Truck coordinates follow the two axes of the isometric street.
+ let truckX=-38,lastFrame=0
+ function deliveryTruck(x,y,rolling,night){
+  c.save()
+  c.translate(Math.round(x),Math.round(y))
+  const outline='#402f3a',glass='#34516a',white='#fff9e4'
+  function side(u,v,z,w,h,color,front=false){
+   for(let j=0;j<w;j++){
+    const px=u-v+(front?-j:j),py=Math.floor((u+v+j)/2)-z
+    r(px,py,1,h,color)
+   }
+  }
+  const face=(...args)=>side(...args,true)
+  function roof(u,v,z,w,d,color){
+   for(let j=0;j<w;j++)face(u+j,v,z,d,1,color)
+  }
+  function body(u,v,z,w,d,h,top,left,right){
+   side(u,v+d-1,z,w,h,left)
+   face(u+w-1,v,z,d,h,right)
+   roof(u,v,z,w,d,top)
+  }
+  roof(-25,-11,0,52,24,'#363248')
+  oval(25,0,4,5,'#242232')
+  body(-24,-10,7,48,21,4,outline,'#423b48','#403344')
+  // Cream refrigerated box with a mint stripe and a tiny sprout emblem.
+  body(-24,-11,29,30,23,24,outline,outline,outline)
+  side(-23,11,27,28,21,'#ffecbb')
+  face(5,-10,27,21,21,'#c48c5c')
+  roof(-23,-10,29,28,21,white)
+  side(-23,11,27,28,2,white)
+  side(-23,11,12,28,4,'#2ba58a')
+  side(-23,11,8,28,2,'#186e65')
+  for(const u of [-23,3])side(u,11,25,2,13,'#dfb783')
+  for(const [j,line] of ['ggg....mmm','mggg..mmgg','.mgg..ggg.','...gggg...','....gg....','....gg....'].entries()){
+   for(let k=0;k<10;k++)if(line[k]!=='.')side(k-14,11,23-j,1,1,line[k]==='g'?'#127866':'#55c56e')
+  }
+  // Cab, windshield, mirrors, bumper and lights.
+  body(6,-10,23,19,21,18,outline,outline,outline)
+  roof(7,-9,23,17,19,'#ffdd70')
+  side(7,10,21,17,15,'#f9a338')
+  face(24,-9,21,19,15,'#ee7931')
+  side(9,10,20,13,9,glass)
+  side(10,10,19,10,6,'#6dbed1')
+  side(11,10,19,3,6,'#c5f3e5')
+  face(24,-8,20,17,9,glass)
+  face(24,-7,19,15,6,'#66b3c9')
+  for(let j=0;j<6;j++)face(24,j-5,14+j,3,1,'#b5ebeb')
+  side(9,10,10,4,1,outline)
+  side(22,11,15,3,4,outline)
+  face(24,-1,10,5,4,outline)
+  for(const v of [-8,5]){
+   face(24,v,10,4,3,night?'#ffff9c':white)
+   face(24,v,7,4,1,'#ffb640')
+  }
+  face(25,-10,6,21,3,'#655563')
+  face(25,-9,6,19,1,'#d9dad0')
+  face(25,-2,5,5,2,cream)
+  for(const [u,v] of [[-16,11],[17,11]]){
+   const a=u-v,b=Math.floor((u+v)/2)-4
+   oval(a,b,4,5,'#242232');oval(a-1,b,3,4,'#414050')
+   oval(a-1,b,2,2,'#c3c6c6');r(a-2,b-1,2,2,'#636275')
+   dot(a-1+rolling,b-2,white)
+  }
+  c.restore()
+ }
  function shelf(x,y,a){
   c.save();c.translate(x,y);if(a.turn)c.scale(-1,1)
   if(a.kind===3){
@@ -194,9 +259,13 @@ export function scene(canvas){
   }
   for(const key of positions.keys())if(key&&key<s.id-10)positions.delete(key)
   if(ghost){c.globalAlpha=.72;shelf(...pos(ghost.p),ghost);c.globalAlpha=1}
-  const vx=s.delivery?ox-35:W+40-Math.floor(t/70)%(W+100),vy=oy+14*(s.size+3)+vx/2-ox/2
-  box(vx,vy,16,20,cream,'#db6645','#a74337');box(vx-16,vy-8,10,12,'#ffc653','#df7336','#965139')
-  r(vx-24,vy-18,9,6,'#35617a');for(const k of [-20,-5,9])oval(vx+k,vy+3-Math.abs(k)/2,4,4,ink)
+  const dt=Math.min(80,t-lastFrame)
+  lastFrame=t
+  const stop=ox-36
+  const arriving=s.delivery&&truckX<=stop
+  truckX=Math.min(arriving?stop:W+40,truckX+dt*(arriving ? .09 : .021))
+  if(truckX>=W+40)truckX=-38
+  deliveryTruck(truckX,oy+14*(s.size+3.2)+(truckX-ox)/2,Math.floor(truckX/3)%2,s.t>260)
   for(let i=-8;i<16;i+=2)if(i!==2)tree(...xy(i,s.size+9),i%4===0)
   const dark=Math.max(0,(s.t-233)/127)
   r(0,0,W,H,'rgba(30,30,83,'+dark*.49+')')
