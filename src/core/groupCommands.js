@@ -70,6 +70,7 @@ export async function handleGroupCommand({ socket, message, command, active, own
       '╰───────────────',
       '',
       '╭─ *Game*',
+      '│ ▸ .mart → Mution Mart',
       '│ ▸ .rpg → Mution Chronicles',
       '│ ▸ .aity → AI Tycoon',
       '│ ▸ .tebakbom → game 9 kotak',

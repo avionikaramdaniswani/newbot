@@ -1,3 +1,4 @@
+import { registerMart } from './web/martRoutes.js'
 import { registerRpg } from './web/rpgRoutes.js'
 import {registerCinema} from './web/cinemaRoutes.js'
 import {registerWatchAccounts} from './web/watchAccounts.js'
@@ -72,6 +73,7 @@ let stopping = false
 let writes = Promise.resolve()
 
 const catalog = db.collection('shop_catalog')
+const issueMart = await registerMart(app, db)
 const issueRpg = await registerRpg(app, db)
 const issueTycoon = await registerTycoon(app, db)
 const watchAccounts = await registerWatchAccounts(app,db,mongo,()=>status==='Terhubung'?socket:null)
@@ -80,7 +82,7 @@ await purgeDramaBox(db)
 const issueDrama = await registerAnimeSocial(app, db, 'drama',watchAccounts)
 const issueCinema = await registerAnimeSocial(app,db,'cinema',watchAccounts)
 const issueDrakor = await registerAnimeSocial(app,db,'drakor',watchAccounts)
-const shop = createShop({ issueRpg, issueDrakor, issueCinema, issueAnime, issueDrama, issueTycoon, getPublicUrl: () => publicUrl })
+const shop = createShop({ issueMart, issueRpg, issueDrakor, issueCinema, issueAnime, issueDrama, issueTycoon, getPublicUrl: () => publicUrl })
 const shopAccess = createShopAccess(db, () => status === 'Terhubung' ? socket : null)
 await shopAccess.init()
 const banners = shopBanners(settings)

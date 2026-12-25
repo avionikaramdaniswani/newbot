@@ -7,7 +7,7 @@ export const shopItems = {
   malam: { kind: 'quote', name: 'Midnight', price: 60, bubble: '#27273d', ink: '#fff7ef', accent: '#ffc18f' }
 }
 
-export function createShop({ getPublicUrl, issueRpg, issueTycoon, issueAnime, issueDrama, issueCinema, issueDrakor }) {
+export function createShop({ getPublicUrl, issueMart, issueRpg, issueTycoon, issueAnime, issueDrama, issueCinema, issueDrakor }) {
   return {
     async openAnime(socket, message, active, scope='anime') {
       if (!active()) return
@@ -38,21 +38,21 @@ export function createShop({ getPublicUrl, issueRpg, issueTycoon, issueAnime, is
         if (active()) await send({text:caption+'\n'+url})
       }
     },
-    async open(socket, message, active, blindBox = false, tycoon = false, rpg = false) {
+    async open(socket, message, active, blindBox = false, tycoon = false, rpg = false, mart = false) {
       const chat = message.key.remoteJid
       const reply = text => active() && socket.sendMessage(chat, { text }, { quoted: message })
       const base = URL.canParse(getPublicUrl()) ? new URL(getPublicUrl()) : null
       if (base?.protocol !== 'https:') return reply('Alamat web SeaBot belum diatur oleh admin SeaBot.')
-      if (tycoon || rpg) {
-        const name = rpg ? 'Mution Chronicles' : 'AI Tycoon'
-        const command = rpg ? '.rpg' : '.aity'
+      if (tycoon || rpg || mart) {
+        const name = mart ? 'Mution Mart' : rpg ? 'Mution Chronicles' : 'AI Tycoon'
+        const command = mart ? '.mart' : rpg ? '.rpg' : '.aity'
         const group = chat.endsWith('@g.us')
         const primary = group ? message.key.participant : chat
         const alternate = group ? message.key.participantAlt : message.key.remoteJidAlt
         const recipient = alternate?.endsWith('@s.whatsapp.net') ? alternate : primary
         if (!recipient || !/@(lid|s\.whatsapp\.net)$/.test(recipient)) return reply('Kirim '+command+' lewat chat pribadi.')
-        const link = new URL(rpg ? '/rpg' : '/aitycoon', base)
-        link.hash = await (rpg ? issueRpg : issueTycoon)(recipient)
+        const link = new URL(mart ? '/mart' : rpg ? '/rpg' : '/aitycoon', base)
+        link.hash = await (mart ? issueMart : rpg ? issueRpg : issueTycoon)(recipient)
         if (!active()) return
         const text = '*'+name+'* · Tautan pribadi berlaku 24 jam.'
         try {

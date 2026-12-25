@@ -100,9 +100,9 @@ export function attachBotHandlers({
           }
           continue
         }
-        if (['.rpg','.shop','.blindbox','.aity','.aitycoon'].includes(text?.trim().toLowerCase())) {
+        if (['.mart','.supermarket','.rpg','.shop','.blindbox','.aity','.aitycoon'].includes(text?.trim().toLowerCase())) {
           if (markSeen('shop:' + JSON.stringify([key.remoteJid, key.id]))) {
-            shop.open(sock, message, active, text.trim().toLowerCase() === '.blindbox', ['.aity','.aitycoon'].includes(text.trim().toLowerCase()), text.trim().toLowerCase() === '.rpg').catch(() => log.warn('Gagal membuka Shop'))
+            shop.open(sock, message, active, text.trim().toLowerCase() === '.blindbox', ['.aity','.aitycoon'].includes(text.trim().toLowerCase()), text.trim().toLowerCase() === '.rpg', ['.mart','.supermarket'].includes(text.trim().toLowerCase())).catch(() => log.warn('Gagal membuka Shop'))
           }
           continue
         }
