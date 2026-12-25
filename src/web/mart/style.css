@@ -75,7 +75,7 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:6px;pad
 #action b{font-size:17px}
 #action button{font-size:15px;padding-inline:5px}
 #action [data-id=pay]{font-size:18px;padding-inline:12px}
-#mobile:not(nav button){background:none;border:none;position:relative;pointer-events:auto;padding:0;width:64px;height:72px;flex:none}
+#mobile:not(nav button){background:none;border:none;position:relative;pointer-events:auto;padding:0;width:72px;height:72px;flex:none}
 #mobile svg{filter:drop-shadow(2px 0 #ffefc4) drop-shadow(-2px 0 #ffefc4) drop-shadow(0 2px #ffefc4) drop-shadow(0 -2px #ffefc4) drop-shadow(0 3px #845434)}
 .alert:after{content:"";position:absolute;top:0;right:4px;background:#f24833;border:2px solid #fff1cb;width:12px;height:12px;border-radius:50%;box-shadow:0 1px #9a3a26}
 dialog[open]{margin:auto auto max(12px,env(safe-area-inset-bottom));width:min(94%,376px);height:min(88dvh,620px);max-height:none;display:grid;grid-template-rows:34px minmax(0,1fr) 50px;padding:0 5px;overflow:hidden;border-image-width:14px;border-width:14px}
@@ -100,7 +100,7 @@ nav{display:block;background:#9ee1ff center bottom/cover;position:relative;paddi
 #apps .alert:after{right:17%}
 @media(max-width:365px){
  #action svg{display:none}#action span{border:0;padding-left:1px}#action [data-id=pay]{padding-inline:6px}
- #mobile:not(nav button){width:52px}
+ #mobile:not(nav button){width:64px}
  dialog[open]{padding:0;width:98%}
  #app section{padding:8px}
  #app button{font-size:14px;padding-inline:3px}

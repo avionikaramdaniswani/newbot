@@ -203,7 +203,11 @@ dialog.onclick=e=>{
 // Hand-drawn 16 px sprites. Render as crisp SVG pixels at every device density.
 const palette={k:'#593720',w:'#fff9db',h:'#fff8ac',y:'#ffcf32',o:'#f58a27',r:'#b75425',b:'#347bc5',l:'#86dcff',a:'#adbcd5',d:'#58617e',m:'#61efb0',g:'#18977b',s:'#ffc38a',p:'#ec8460'}
 const sprites={
- phone:['....kkkkkkkk','...kwwwwwwwwk','...kwaakaaawk','...kwkkkkkkwk','...kwkllllkwk','...kwkllwwkwk','...kwkllllkwk','...kwkgllgkwk','...kwkmggmkwk','...kwkmmmmkwk','...kwkyyyokwk','...kwkkkkkkwk','...kwwwkkwwwk','...kwwwwwwwwk','...kssssssssk','....kkkkkkkk'],
+ phone:[
+ '...kkkkkkkkkk','..kwwwwwwwwwwk','..kwaakkkkaawk','..kwkkkkkkkkwk',
+ '..kwkllllllkwk','..kwklllwwlkwk','..kwkllllllkwk','..kwkgglllgkwk',
+ '..kwkmmgggmkwk','..kwkmmmmmmkwk','..kwkyyyyyokwk','..kwkkkkkkkkwk',
+ '..kwwwwkkwwwwk','..kwwwwwwwwwwk','..kssssssssssk','...kkkkkkkkkk'],
  storage:['','.......kk','.....kkyykk','...kkyooyyykk','.kkyoohhyooyykk','.koyyyoooyyyyrk','.koookyyooyyrrrk','.koooookkrrrrrrk','.koohhookrrwwrrk','.koohhookrrwwrrk','.koooookkrrrrrrk','..kkoookkrrrrkk','....kkokkrrkk','......kkkkk'],
  settings:['......kkkk','..kk..kaak..kk','.kaakkkaakkkaak','.kaawwwwwwwwaak','..kawaaaaaaawk','..kawaak kaawak'.replace(' ',''),'kkawaakwwkaawakk','kawaakwwwwkaawak','kadaakwwwwkaadak','kkadaakwwkaadakk','..kadaakkaadak','..kadaaaaaadak','.kaaddddddddaak','.kaakkkddkkkaak','..kk..kddk..kk','......kkkk'],
  team:[
