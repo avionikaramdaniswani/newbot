@@ -122,7 +122,8 @@ export function rack(kind,p,first=products(kind)[0],amount=0){
  return a
 }
 export function migrate(s){
- if(s.schema===3)return s
+ if(s.schema===4)return s
+ if(s.schema===3)return warehouseSave(s)
  for(const [j,g] of goods.entries()){
   s.stock[j]??=0;s.prices[j]??=g[2];s.average[j]??=g[1]
  }
@@ -148,7 +149,7 @@ export function migrate(s){
  s.schema=3
  delete s.task
  s.player.path=[]
- return s
+ return warehouseSave(s)
 }
 export const staff=[['Kasir',2,9000,'Melayani antrean'],['Pramuniaga',3,7000,'Mengisi rak dari gudang'],['Pembelian',6,12000,'Membeli stok saat hampir habis']]
 export const level=s=>Math.min(100,1+Math.floor(Math.sqrt(s.sales/4)))
@@ -157,7 +158,7 @@ export const cost=(s,i)=>Math.round(goods[i][1]*(1+((s.day-1)*(i+3)%11-5)*(s.day
 export const rent=s=>2500+s.items.reduce((v,a)=>v+(fixtures[a.kind]?.[4]||0),0)+staff.reduce((v,a,i)=>v+((s.staff[i]||(s.wages&(1<<i)))?a[2]:0),0)
 const report=()=>({income:0,capital:0,lost:0,sold:0,expense:0})
 export function fresh(){
- return {schema:3,permits:{0:1},cash:500000,day:1,t:0,size:6,sales:0,report:report(),staff:[false,false,false],
+ return {schema:4,bins:[{kind:0,grade:1},null,null,null],shipments:[],permits:{0:1},cash:500000,day:1,t:0,size:6,sales:0,report:report(),staff:[false,false,false],
   stock:goods.map(()=>0),prices:goods.map(g=>g[2]),average:goods.map(g=>g[1]),
   items:[{p:68,kind:4},rack(0,33,8,7),rack(0,19,1,10)],
   player:{p:67,path:[]},people:[{p:69,path:[],pay:5000,base:3200,id:1,arrival:0},{p:32,path:[],target:1,id:2},{p:81,path:[],target:2,id:3}],id:3,theme:0}
@@ -175,19 +176,87 @@ function route(s,start,end,adjacent=true){
  }
 }
 export function valid(s,index,p){
+ if(s.task?.type==="fill"||s.worker?.task)return false
  if(!inside(s,p)||p===door(s)||[s.player,...s.people].some(a=>a.p===p)||s.items.some((a,j)=>j!==index&&a.p===p))return false
  const copy={...s,items:s.items.filter((_,j)=>j!==index).concat({p})}
  return copy.items.every(a=>route(copy,door(s),a.p))&&[s.player,...s.people].every(a=>route(copy,a.p,door(s),false))
 }
 function check(ok,msg){if(!ok)throw Error(msg)}
+// Capacity and incremental prices for each grade of storage rack.
+export const binTypes=[
+ ['Rak kayu',[100,250,400],[95000,150000,290000]],
+ ['Rak baja',[300,500,750],[380000,350000,680000]],
+ ['Rak palet',[600,1000,1500],[1300000,1700000,3400000]],
+ ['Rak industri',[1200,1800,2500],[4800000,7100000,12500000]]
+]
+export const binSize=b=>b?binTypes[b.kind][1][b.grade-1]:0
+export const warehouseSize=s=>s.bins.reduce((v,b)=>v+binSize(b),0)
+export function binLoads(s){
+ let left=stored(s)
+ return s.bins.map(b=>{const n=Math.min(left,binSize(b));left-=n;return n})
+}
+export const unloadAt=30,departAt=38
+export const stored=s=>s.stock.reduce((v,n)=>v+n,0)
+export const incoming=(s,id)=>s.shipments.reduce((v,b)=>v+(id===undefined?b.units:b.lines[id]?.n||0),0)
+export const space=s=>warehouseSize(s)-stored(s)-incoming(s)
+function warehouseSave(s){
+ s.bins=[{kind:0,grade:1},null,null,null]
+ // Grandfather existing stock into the smallest sufficient racks.
+ for(let i=0;i<4&&warehouseSize(s)<stored(s);i++){
+  const need=stored(s)-warehouseSize(s)+binSize(s.bins[i])
+  const choices=binTypes.flatMap(([,sizes],kind)=>sizes.map((_,j)=>({kind,grade:j+1})))
+  s.bins[i]=choices.sort((a,b)=>binSize(a)-binSize(b)).find(b=>binSize(b)>=need)||choices.at(-1)
+ }
+ s.shipments=[]
+ s.schema=4
+ delete s.delivery
+ return s
+}
 function buy(s,i,n){
  const price=cost(s,i),total=price*n
  check(s.cash>=total,'Uang toko belum cukup')
- check(s.stock[i]+n<=100,'Gudang penuh untuk produk ini')
- const count=s.stock[i]+s.items.flatMap(a=>a.slots||[]).reduce((v,b)=>v+(b.i===i?b.n:0),0)
- s.average[i]=Math.round((s.average[i]*count+total)/(count+n))
- s.stock[i]+=n;s.cash-=total;s.delivery=8
+ check(space(s)>=n,'Kapasitas gudang tidak cukup')
+ let batch=s.shipments.at(-1)
+ if(!batch||batch.age>=10){
+  batch={age:0,lines:{},units:0}
+  s.shipments.push(batch)
+ }
+ const line=batch.lines[i]??={n:0,cost:0}
+ line.n+=n;line.cost+=total
+ batch.units+=n
+ s.cash-=total
 }
+function deliver(s){
+ const batch=s.shipments[0]
+ if(!batch)return
+ batch.age++
+ if(batch.age===unloadAt){
+  for(const [id,line] of Object.entries(batch.lines)){
+   const i=Number(id)
+   const count=s.stock[i]+s.items.flatMap(a=>a.slots||[]).reduce((v,b)=>v+(b.i===i?b.n:0),0)
+   s.average[i]=Math.round((s.average[i]*count+line.cost)/(count+line.n))
+   s.stock[i]+=line.n
+  }
+  batch.units=0;batch.lines={}
+ }
+ if(batch.age>=departAt)s.shipments.shift()
+}
+// Negative waypoints link the store entrance to the warehouse apron.
+const bridge=[-1,-2,-3,-4]
+function pickup(s,worker,i,slot){
+ const path=route(s,worker.p,door(s),false)
+ worker.path=[...path,...bridge,-3,-2,-1,door(s),...route(s,door(s),s.items[i].p)]
+ return {type:'fill',i,slot,product:s.items[i].slots[slot].i}
+}
+function advance(s,actor,task){
+ if(actor.path.length)actor.p=actor.path.shift()
+ if(!task)return
+ if(actor.p===-4)task.carry=true
+ if(actor.path.length)return task
+ if(task.type==='pay')pay(s)
+ if(task.type==='fill'&&s.items[task.i].slots[task.slot].i===task.product)fill(s,s.items[task.i],task.slot)
+}
+
 function fill(s,a,j){
  const b=a.slots[j]
  if(b.i===null)return
@@ -208,14 +277,25 @@ export function act(s,{type,i,p,n,kind,turn,slot=0}){
  check(Number.isInteger(slot)&&slot>=0&&slot<3,'Bagian rak tidak tersedia')
  const b=a?.slots?.[slot]
  switch(type){
+ case 'bin':{
+  check(Number.isInteger(i)&&i>=0&&i<4&&Number.isInteger(kind)&&binTypes[kind],'Rak tidak tersedia')
+  const old=s.bins[i],grade=old?.kind===kind?old.grade+1:1
+  check(n===grade&&grade<=3,'Cek level rak')
+  const next={kind,grade}
+  check(binSize(next)>binSize(old),'Pilih kapasitas lebih besar')
+  const price=binTypes[kind][2][grade-1]
+  check(s.cash>=price,'Uang toko belum cukup')
+  s.cash-=price;s.bins[i]=next;break
+ }
  case 'permit':purchasePermit(s,i,n);break
  case 'buy': check(goods[i]&&[5,10].includes(n),'Jumlah salah');check(licensed(s,i),'Lisensi produk belum aktif');buy(s,i,n);break
  case 'price':check(licensed(s,i)&&Number.isInteger(n)&&n>=goods[i][1]&&n<=2*goods[i][2],'Harga di luar batas');s.prices[i]=n;break
  case 'hire':check(staff[i]&&level(s)>=staff[i][1],'Level belum cukup');s.staff[i]=!s.staff[i];if(s.staff[i])s.wages=(s.wages||0)|(1<<i);break
- case 'expand':check(s.size<10&&s.cash>=expandCost(s),'Uang belum cukup atau toko sudah maksimal');s.cash-=expandCost(s);s.size++;break
+ case 'expand':check(!s.worker?.task&&s.task?.type!=='fill'&&!s.shipments.length,'Tunggu pengiriman selesai');check(s.size<10&&s.cash>=expandCost(s),'Uang belum cukup atau toko sudah maksimal');s.cash-=expandCost(s);s.size++;break
  case 'theme':s.theme=(s.theme+1)%3;break
  case 'place':{
   check((i===-1&&Number.isInteger(kind)&&fixtures[kind])||a,'Pilih perabot')
+  check(!s.worker?.task&&s.task?.type!=='fill','Tunggu pengisian rak selesai')
   check(valid(s,i,p),'Petak terisi atau jalan tertutup')
   if(a){a.p=p;a.turn=!!turn}
   else{
@@ -235,37 +315,44 @@ export function act(s,{type,i,p,n,kind,turn,slot=0}){
  case 'assign':
   check(b&&(n===null||(Number.isInteger(n)&&licensed(s,n)&&(goods[n][3]===a.kind||(a.legacySeafood&&[44,45,46].includes(n))))),'Produk tidak cocok dengan rak')
   if(b.i!==n){
+   check(!b.n||space(s)>=b.n,'Gudang penuh, kosongkan ruang dulu')
    if(b.n)s.stock[b.i]+=b.n
    b.n=0;b.i=n
   }
   break
  case 'walk':case 'fill':case 'pay':{
-  if(type!=='walk')check(!s.task||s.task.type==='walk','Tunggu tugas selesai')
+  check(!s.task||s.task.type==='walk','Tunggu tugas selesai')
   if(type==='fill')check(b&&b.i!==null&&s.stock[b.i]&&b.n<limit(a,slot),'Cek stok gudang dan kapasitas rak')
   if(type==='pay')check(waiting(s),'Belum ada pembeli di kasir')
+  if(type==='fill'){
+   check(!s.worker?.task||s.worker.task.i!==i||s.worker.task.slot!==slot,'Sedang diisi staf')
+   s.task=pickup(s,s.player,i,slot);break
+  }
   const path=type==='walk'?route(s,s.player.p,p,false):route(s,s.player.p,type==='pay'?s.items[0].p:a.p)
   check(path,'Jalur tertutup');s.player.path=path;s.task={type,i,slot};break
  }
- case 'rescue':check(s.cash<16000&&!s.items.some(a=>total(a)||goods.some((g,k)=>g[3]===a.kind&&s.stock[k]))&&!s.people.some(a=>a.pay&&!a.exit),'Masih ada persediaan');s.stock[products(s.items.find(a=>a.slots).kind)[0]]=5;break
+ case 'rescue':check(!incoming(s)&&space(s)>=5&&s.cash<16000&&!s.items.some(a=>total(a)||goods.some((g,k)=>g[3]===a.kind&&s.stock[k]))&&!s.people.some(a=>a.pay&&!a.exit),'Masih ada persediaan');s.stock[products(s.items.find(a=>a.slots).kind)[0]]=5;break
  default:throw Error('Aksi tidak dikenal')
  }
 }
 export function tick(s){
  for(let i=0;i<3;i++)if(s.staff[i])s.wages=(s.wages||0)|(1<<i)
  s.t++
- if(s.delivery)s.delivery--
- if(s.player.path.length)s.player.p=s.player.path.shift()
- if(s.task&&!s.player.path.length){
-  if(s.task.type==='pay')pay(s)
-  if(s.task.type==='fill')fill(s,s.items[s.task.i],s.task.slot)
-  delete s.task
+ deliver(s)
+ s.task=advance(s,s.player,s.task)
+ if(s.worker){
+  s.worker.task=advance(s,s.worker,s.worker.task)
+  if(!s.worker.task)delete s.worker
  }
  if(s.staff[0]&&s.t%4===0)pay(s)
  if(s.t%10===0)for(const a of s.items){
   a.slots?.forEach((b,j)=>{
    if(b.i===null)return
-   if(s.staff[2]&&licensed(s,b.i)&&b.n<=2&&!s.stock[b.i]&&s.cash>=cost(s,b.i)*5)buy(s,b.i,5)
-   if(s.staff[1])fill(s,a,j)
+   if(s.staff[2]&&space(s)>=5&&!incoming(s,b.i)&&licensed(s,b.i)&&b.n<=2&&!s.stock[b.i]&&s.cash>=cost(s,b.i)*5)buy(s,b.i,5)
+   if(s.staff[1]&&!s.worker&&s.stock[b.i]&&b.n<limit(a,j)&&s.task?.product!==b.i){
+    s.worker={p:door(s),path:[]}
+    s.worker.task=pickup(s,s.worker,s.items.indexOf(a),j)
+   }
   })
  }
  for(const c of s.people){

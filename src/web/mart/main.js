@@ -1,5 +1,5 @@
 import {scene,productIcon} from './art.js'
-import {departments,department,feeFor,roman,licensed,tierOf,categories,products,rack,limit,total,capacity,upgradeCost,migrate,unlocked,act,tick,fresh,goods,cost,staff,fixtures,valid,inside,level,stage,rent,expandCost} from './engine.js'
+import {binSize,binTypes,binLoads,warehouseSize,space,stored,incoming,unloadAt,departAt,departments,department,feeFor,roman,licensed,tierOf,categories,products,rack,limit,total,capacity,upgradeCost,migrate,unlocked,act,tick,fresh,goods,cost,staff,fixtures,valid,inside,level,stage,rent,expandCost} from './engine.js'
 const $=q=>document.querySelector(q),world=$('#world'),canvas=document.createElement('canvas'),dialog=$('dialog')
 const rp=n=>'Rp'+n.toLocaleString('id-ID')
 const btn=(title,id,primary=false)=>'<button data-id="'+id+'" class="'+(primary?'primary':'')+'">'+title+'</button>'
@@ -16,7 +16,7 @@ function toast(msg){
  timer=setTimeout(()=>{el.textContent='';$('output').hidden=true},2400)
 }
 function resize(){
- canvas.width=Math.max(200,s.size*30+20,Math.round(world.clientWidth*300/world.clientHeight))
+ canvas.width=Math.max(310,s.size*28+142,Math.round(world.clientWidth*300/world.clientHeight))
  canvas.height=Math.round(canvas.width*world.clientHeight/world.clientWidth)
  draw=scene(canvas)
  if(pixi){pixi.renderer.resize(canvas.width,canvas.height);texture.source.resize(canvas.width,canvas.height)}
@@ -55,7 +55,7 @@ function hud(){
  if(ghost){
   ghost.ok=valid(s,ghost.i,ghost.p)
   content=btn('Batal','cancel')+btn('Putar','rotate')+btn(ghost.ok?'Pasang':'Pilih petak','place',true)
- }else if(s.task)content=s.task.type==='fill'?'Mengisi rak…':'Berjalan…'
+ }else if(s.task)content=s.task.type==='fill'?(s.task.carry?'Membawa kardus…':'Menuju gudang…'):'Berjalan…'
  else if(c&&!s.staff[0])content=icon('register')+'<span>Kasir<b>'+rp(c.pay)+'</b></span>'+btn('Terima','pay',true)
  if(previous!==content){$('#action').innerHTML=content;previous=content}
 }
@@ -66,9 +66,17 @@ function sheet(title,html){
  $('section').innerHTML=html
  if(!dialog.open)dialog.showModal()
 }
-const apps=[['Pemasok','supply'],['Konstruksi','build'],['Karyawan','team'],['Keuangan','report'],['Gudang','storage'],['Lisensi','licenses'],['Pengaturan','settings']]
+const apps=[['Pemasok','supply'],['Konstruksi','build'],['Karyawan','team'],['Keuangan','report'],['Gudang','storage'],['Lisensi','licenses'],['Logistik','logistics'],['Pengaturan','settings']]
 const stack=[]
+let lastLog=''
 function syncPhone(empty){
+ $('#eta').hidden=!s.shipments.length
+ $('#eta').textContent=deliveryStatus()
+ if(dialog.open&&view==='logistics'&&!busy){
+  const scroll=$('#app').scrollTop
+  const html=logistics()
+  if(html!==lastLog){$('section').innerHTML=html;lastLog=html;$('#app').scrollTop=scroll}
+ }
  const alert=empty&&localStorage.martAlerts!=='off'
  $('#mobile').classList.toggle('alert',alert)
  $('#mobile').hidden=!!ghost
@@ -114,6 +122,68 @@ function permitPage(k){
    list.map(j=>'<span>'+productIcon(j)+goods[j][0]+'</span>').join('')+'</div></article>'
  }).join('')
 }
+function deliveryStatus(){
+ const batch=s.shipments[0]
+ if(!batch)return 'Tidak ada pengiriman'
+ const age=batch.age
+ if(age>=unloadAt)return 'Truk berangkat'
+ return (age<10?'Dalam perjalanan':age<16?'Parkir mundur':'Bongkar barang')+' · '+Math.ceil((unloadAt-age)/2)+' dtk'
+}
+function stockInfo(){
+ const max=warehouseSize(s)
+ return '<div class="summary"><b>Gudang</b>'+stored(s)+' / '+max+'</div><progress class="capacity" max="'+max+'" value="'+(max-space(s))+'"></progress><small>'+incoming(s)+' dalam perjalanan · '+Math.max(0,space(s))+' ruang kosong</small>'
+}
+function logistics(){
+ return stockInfo()+btn('Kelola rak kardus','bins')+
+ '<h3>'+deliveryStatus()+'</h3>'+s.shipments.map((batch,k)=>
+ (k?'<b>Antrean · '+Math.ceil((departAt-s.shipments[0].age+unloadAt)/2)+' dtk</b>':'')+
+ Object.entries(batch.lines).map(([id,line])=>row(goods[id][0]+' × '+line.n,rp(line.cost))).join('')).join('')+btn('Lihat persediaan','storage')
+}
+function binMenu(i){
+ const b=s.bins[i]
+ const load=binLoads(s)[i]
+ const heading=b?row(binTypes[b.kind][0],load+' / '+binSize(b),'Level '+b.grade):'Pilih rak kardus'
+ const options=binTypes.map(([name,sizes,prices],kind)=>{
+  const same=b?.kind===kind,grade=same?b.grade+1:1
+  if(grade>3||sizes[grade-1]<=binSize(b))return ''
+  return row((same?'Upgrade Lv. '+grade:name),btn(rp(prices[grade-1]),'bin:'+i+':'+kind,same),sizes[grade-1]+' unit')
+ }).join('')
+ return stockInfo()+heading+(options||'<small>Kapasitas maksimal</small>')+(options&&b?'<small>Penggantian rak mempertahankan stok. Rak lama tidak dijual kembali.</small>':'')
+}
+function binList(){
+ const loads=binLoads(s)
+ return stockInfo()+s.bins.map((b,i)=>row('Rak '+(i+1),btn(b?'Atur':'Pasang','binMenu:'+i),b?binTypes[b.kind][0]+' · Lv. '+b.grade+' · '+loads[i]+'/'+binSize(b):'Kosong')).join('')
+}
+let zoom=1,dx=0,dy=0,moved=false
+const fingers=new Map()
+function camera(){
+ dx=Math.max(-world.clientWidth*(zoom-1)/2,Math.min(dx,world.clientWidth*(zoom-1)/2))
+ dy=Math.max(-world.clientHeight*(zoom-1)/2,Math.min(dy,world.clientHeight*(zoom-1)/2))
+ world.style.transform='translate('+dx+'px,'+dy+'px) scale('+zoom+')'
+ $('#reset').hidden=zoom===1
+}
+function distance(){
+ const [a,b]=fingers.values()
+ return Math.hypot(a.x-b.x,a.y-b.y)
+}
+world.onpointerdown=e=>{
+ if(!fingers.size)moved=false
+ world.setPointerCapture(e.pointerId)
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+}
+world.onpointermove=e=>{
+ const prev=fingers.get(e.pointerId)
+ if(!prev)return
+ const x=e.clientX,y=e.clientY,old=fingers.size===2?distance():0
+ if(!old&&Math.hypot(x-prev.x,y-prev.y)<4&&!moved)return
+ moved=true;fingers.set(e.pointerId,{x,y})
+ if(old)zoom=Math.max(1,Math.min(3,zoom*distance()/old))
+ else{dx+=x-prev.x;dy+=y-prev.y}
+ camera()
+}
+world.onpointercancel=world.onpointerup=e=>fingers.delete(e.pointerId)
+$('#reset').onclick=()=>{zoom=1;camera()}
+$('#zoom').onclick=()=>{zoom=Math.min(3,zoom+.5);camera()}
 function catalog(storage){
  const visible=categories.filter(k=>!storage||unlocked(s,k))
  if(!visible.includes(category))category=0
@@ -128,7 +198,7 @@ function catalog(storage){
   const controls=storage?(racks||'<small>Belum dipajang</small>'):licensed(s,j)?'<small>Gudang '+s.stock[j]+'</small>'+btn('×5','buy:'+j+':5')+btn('×10','buy:'+j+':10',true):btn('<i class="padlock"></i>'+typeNames[category]+' '+roman[tierOf(j)-1],'department:'+category)
   return '<article><div class="product">'+productIcon(j)+'<div>'+name+details+'</div></div><div class="orders">'+controls+'</div></article>'
  }).join('')
- return filter+'<small class="hint">'+label+(available?'':' · Belum dibuka')+'</small>'+cards+
+ return stockInfo()+btn(deliveryStatus(),'logistics')+filter+'<small class="hint">'+label+(available?'':' · Belum dibuka')+'</small>'+cards+
  (storage?btn('Buka pemasok','supply',true):s.cash<16000?btn('Minta bantuan stok','rescue'):'')
 }
 function rackMenu(a,i){
@@ -162,12 +232,15 @@ function open(name,i){
  view=name;index=i
  const a=s.items[i]
  switch(name){
+ case 'logistics':sheet('Logistik',logistics());break
  case 'licenses':sheet('Lisensi',directory());break
  case 'department':sheet(typeNames[i],permitPage(i));break
  case 'home':sheet('','');break
- case 'storage':sheet('Gudang',catalog(true));break
+ case 'bins':sheet('Rak kardus',binList());break
+ case 'binMenu':sheet('Rak kardus '+(i+1),binMenu(i));break
+ case 'storage':sheet('Gudang',btn('Kelola rak kardus','bins')+catalog(true));break
  case 'settings':sheet('Pengaturan',row('Notifikasi rak kosong',btn(localStorage.martAlerts==='off'?'Nonaktif':'Aktif','alerts'))+row('Animasi HP',btn(localStorage.martMotion==='off'?'Nonaktif':'Aktif','motion'))+btn('Cara bermain','help'));break
- case 'help':sheet('Cara bermain','Ketuk lantai untuk berjalan. Ketuk rak untuk memilih barang dan mengisi stok dari pemasok. Harga tinggi bisa membuat pembeli pergi.<br><br>Ketuk Terima saat pembeli tiba di kasir. Setiap 3 menit bermain, biaya toko dan gaji dipotong. Rekrut kasir setelah 4 transaksi.<br><br>'+(token?'Progres tersimpan di akun WhatsApp.':'Latihan tersimpan di browser. Kirim .mart untuk bermain dengan akun WhatsApp.'));break
+ case 'help':sheet('Cara bermain','Ketuk gudang di kiri toko untuk melihat stok. Pesanan tiba dalam 15 detik bermain. Buka Logistik untuk memantau kurir dan meningkatkan kapasitas. Cubit layar untuk zoom, lalu geser untuk melihat sekitar.<br><br>Ketuk lantai untuk berjalan. Ketuk rak untuk memilih barang dan mengisi stok dari pemasok. Harga tinggi bisa membuat pembeli pergi.<br><br>Ketuk Terima saat pembeli tiba di kasir. Setiap 3 menit bermain, biaya toko dan gaji dipotong. Rekrut kasir setelah 4 transaksi.<br><br>'+(token?'Progres tersimpan di akun WhatsApp.':'Latihan tersimpan di browser. Kirim .mart untuk bermain dengan akun WhatsApp.'));break
  case 'build':sheet('Bangun · '+s.size+' × '+s.size,construction());break
  case 'supply':sheet('Pemasok · '+rp(s.cash),catalog(false));break
  case 'rack':sheet(fixtures[a.kind][0],rackMenu(a,i));break
@@ -184,7 +257,7 @@ async function update(action){
  let finish
  busy=new Promise(resolve=>{finish=resolve})
  try{
-  const count=s?.sales,size=s?.size
+  const count=s?.sales,size=s?.size,pending=s?incoming(s):0
   if(token){
    const res=await fetch('/mart/state',{method:'POST',headers:{authorization:token,'content-type':'application/json'},body:JSON.stringify({action,rev}),signal:AbortSignal.timeout(9000)})
    const data=await res.json()
@@ -198,7 +271,11 @@ async function update(action){
    localStorage.setItem(key,JSON.stringify(s))
   }
   if(size&&size!==s.size)resize()
-  if(s.sales>count)toast('+'+rp(s.lastSale))
+  if(pending>incoming(s)){
+   if(dialog.open&&['storage','supply'].includes(view))open(view,index)
+   toast('Barang tiba · '+(pending-incoming(s))+' unit')
+  }
+  else if(s.sales>count)toast('+'+rp(s.lastSale))
   return true
  }catch(e){
   if(!s)$('#loading').textContent=e.message
@@ -215,7 +292,7 @@ document.addEventListener('click',async e=>{
  const id=e.target.closest('button')?.dataset.id
  if(!id||!s)return
  const [type,k,qty]=id.split(':'),i=Number(k)
- if(apps.some(([,id])=>id===type)||['rack','help','department'].includes(type))return navigate(type,i,Number(qty||0))
+ if(apps.some(([,id])=>id===type)||['rack','help','department','bins','binMenu'].includes(type))return navigate(type,i,Number(qty||0))
  if(type==='slot'){slot=i;open(view,index);return}
  if(type==='alerts'||type==='motion'){
   const pref=type==='alerts'?'martAlerts':'martMotion'
@@ -223,6 +300,7 @@ document.addEventListener('click',async e=>{
   dialog.classList.toggle('still',localStorage.martMotion==='off')
   hud();open('settings');return
  }
+ if((type==='move'||type==='new')&&(s.worker||s.task?.type==='fill'))return toast('Tunggu pengisian rak selesai')
  if(type==='move'||type==='new')return place(type==='move'?i:-1,i)
  if(type==='cancel'){$('output').hidden=true;ghost=null;return hud()}
  if(type==='rotate'){ghost.turn=!ghost.turn;return}
@@ -230,17 +308,26 @@ document.addEventListener('click',async e=>{
  const action={type,slot}
  if(Number.isInteger(i))action.i=i
  if(type==='place')Object.assign(action,{p:ghost.p,kind:ghost.kind,i:ghost.i,turn:ghost.turn})
+ if(type==='bin'){action.kind=Number(qty);const old=s.bins[i];action.n=old?.kind===action.kind?old.grade+1:1}
  if(type==='buy'||type==='permit')action.n=Number(qty)
  if(type==='stock')Object.assign(action,{type:'buy',n:5})
  if(type==='price')action.n=Number($('input').value)
  if(type==='assign')action.n=$('#choice').value===''?null:Number($('#choice').value)
  if(!await update(action))return
  if(['place','fill','theme','expand'].includes(type)){if(type==='place')$('output').hidden=true;ghost=null;dialog.close();hud()}
- else if(dialog.open){open(view,index);toast(type==='permit'?'Lisensi aktif':type==='buy'||type==='stock'?'Stok masuk gudang':'Tersimpan')}
+ else if(dialog.open){open(view,index);toast(type==='permit'?'Lisensi aktif':type==='buy'||type==='stock'?'Dipesan · '+deliveryStatus():'Tersimpan')}
 })
 world.onclick=e=>{
- if(!coords||dialog.open)return
+ if(!coords||dialog.open||moved)return
  const box=world.getBoundingClientRect(),x=(e.clientX-box.left)*canvas.width/box.width,y=(e.clientY-box.top)*canvas.height/box.height
+ if(!ghost&&Math.abs(x-coords.wx)<=56&&y>=coords.wy-80&&y<=coords.wy+30){
+  let target=-1
+  coords.bins.forEach(([u,v],i)=>{
+   const height=s.bins[i]?9+7*s.bins[i].grade:6
+   if(Math.abs(x-u)<=12&&y>=v-height&&y<=v+5)target=i
+  })
+  return target<0?navigate('storage'):navigate('binMenu',target)
+ }
  const u=(x-coords.ox)/28,v=(y-coords.oy)/14
  const p=Math.round(v+u)+16*Math.round(v-u)
  if(ghost){if(inside(s,p))ghost.p=p;return hud()}
@@ -261,6 +348,7 @@ dialog.onclick=e=>{
 // Hand-drawn 16 px sprites. Render as crisp SVG pixels at every device density.
 const palette={k:'#593720',w:'#fff9db',h:'#fff8ac',y:'#ffcf32',o:'#f58a27',r:'#b75425',b:'#347bc5',l:'#86dcff',a:'#adbcd5',d:'#58617e',m:'#61efb0',g:'#18977b',s:'#ffc38a',p:'#ec8460'}
 const sprites={
+ logistics:['....kkkkk','...kyyyyyk','..koowwwook','..koyyyyyok','..koorrrook','..kkkkkkkkk','...........kk','..kkkkkkkkklwk','..kgmmggggkllwk','..kgmmggggkyyyyk','..kgggggggkyywhk','..kkkkkkkkkkkkkk','...kawk...kawk','....kk.....kk'],
  licenses:['..kkkkkkkkkkk','..kwwwwwwwwwk','..kwyyyyyyywk','..kwwwwwwwwwk','..kwddddddwwk','..kwwwwwwwwwk','..kwddddwwwwk','..kwwwwwrrrwk','..kwwwwryyyrk','..kwwwwryhyrk','..kwwwwryyyrk','..kkkkkkrrrkk','.......rpkpr','.......rr.rr'],
  phone:[
  '...kkkkkkkkkk','..kwwwwwwwwwwk','..kwaakkkkaawk','..kwkkkkkkkkwk',

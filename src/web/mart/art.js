@@ -1,4 +1,4 @@
-import {goods,limit,total} from './engine.js'
+import {goods,limit,total,binLoads,binSize} from './engine.js'
 const icons=new Map()
 export function productIcon(id){
  if(!icons.has(id)){
@@ -56,7 +56,7 @@ const ink='#342e40',cream='#fff0be',mint='#3fb899',red='#ef6041'
 const shades=['#43b1de','#ec5942','#f7f5df','#ffa348','#ffce4b','#9b583f','#92ca4c','#fbaac9']
 export function scene(canvas){
  const c=canvas.getContext('2d'),W=canvas.width,H=canvas.height
- let ox=W/2,oy=H/2-36,seed=1
+ let ox=Math.round(W/2)+61,oy=H/2-36,seed=1
  const rand=n=>{seed=seed*16807%2147483647;return Math.floor(seed/2147483647*n)}
  const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)}
  const dot=(x,y,color)=>r(x,y,1,1,color)
@@ -133,7 +133,7 @@ export function scene(canvas){
   return lights
  }
  // Truck coordinates follow the two axes of the isometric street.
- let truckX=-38,lastFrame=0
+
  function deliveryTruck(x,y,rolling,night){
   c.save()
   c.translate(Math.round(x),Math.round(y))
@@ -302,16 +302,109 @@ export function scene(canvas){
   oval(x,y,7,2,'#52374366')
   r(x-4,y-4,3,5-phase*moving,ink);r(x+1,y-4,3,5-(1-phase)*moving,ink)
   y-=moving?phase:Math.floor(t/850+(a.id||0))%2
-  const hair=[ink,'#833c37','#583b34','#424061','#b66b3c'][(a.id||0)%5]
+  const hair=[ink,'#833c37','#583b34','#424061','#b66b3c'][Math.abs(a.id||0)%5]
   r(x-5,y-12,10,9,ink);r(x-4,y-11,8,7,player?mint:shades[a.id%8])
   for(const k of [-6,4])r(x+k,y-9,2,4,'#ffba87')
   r(x-6,y-21,12,11,hair);r(x-7,y-19,14,7,hair);r(x-4,y-23,8,4,hair)
   r(x-5,y-17,10,6,'#ffcc99');r(x-4,y-11,8,1,'#e59372')
   for(const k of [-3,2]){r(x+k,y-16,1,3,ink);r(x+k,y-13,2,1,'#f28770')}
   r(x-5,y-18,5,2,hair);r(x-3,y-21,5,1,'#ffffff44')
-  if(player){r(x-6,y-23,12,5,'#18554e');r(x-5,y-23,10,4,mint);r(x-7,y-20,15,2,cream);r(x-1,y-22,3,2,cream);r(x,y-9,3,2,cream)}
+  if(player){r(x-6,y-23,12,5,'#18554e');r(x-5,y-23,10,4,a.id===-2?'#ffac42':mint);r(x-7,y-20,15,2,cream);r(x-1,y-22,3,2,cream);r(x,y-9,3,2,cream)}
   if(player&&a.carry)box(x,y-4,7,8,'#ffde94','#cb8045','#995332')
   if(a.ready)bubble(x,y-34+phase,'$')
+ }
+function depot(x,y,s){
+  const base=y-25
+  c.save()
+  c.translate(x-ox,base-oy)
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+   const u=ox+(i-j)*14,v=oy+(i+j)*7
+   box(u,v+4,14,4,'#dab883','#ae7246','#794237')
+   tile(u,v,(i+j)%2?'#f8daa7':'#ffe7bc')
+  }
+  walls(4,s.theme)
+  for(const side of [-1,1]){
+   r(ox+side*35,oy-27,1,10,ink)
+   oval(ox+side*35,oy-16,3,4,'#f1912c')
+   r(ox+side*35-1,oy-18,2,4,'#fffac2')
+  }
+  r(ox-25,oy-56,50,17,ink);r(ox-24,oy-55,48,15,'#277b70')
+  // Small pixel sign above the corner.
+  const letters=['1111/1000/1011/1001/1111','1001/1001/1001/1001/1111','1110/1001/1001/1001/1110','0110/1001/1111/1001/1001','1001/1101/1011/1001/1001']
+  ;[0,1,2,3,4,0].forEach((n,i)=>letters[n].split('/').forEach((row,j)=>[...row].forEach((v,k)=>{
+   if(v==='1')r(ox-17+6*i+k,oy-52+j*2,1,2,cream)
+  })))
+  c.restore()
+  const bins=[[x,base+6],[x-27,base+16],[x+27,base+16],[x,base+31]]
+  const loads=binLoads(s)
+  bins.forEach(([u,v],i)=>{
+   const b=s.bins[i]
+   if(!b){
+    tile(u,v,'#d9b681');tile(u,v-1,'#f1d39c')
+    r(u-3,v-2,7,2,cream);r(u,v-4,1,6,cream)
+    return
+   }
+   const [light,edge]=[['#edab60','#91542b'],['#c0dce1','#547184'],['#ffad47','#35618b'],['#ffd345','#3c454f']][b.kind]
+   const rows=b.grade+1,h=rows*7+2
+   oval(u,v,12,5,'#77433044')
+   box(u,v,11,h,light,'#563937',edge)
+   const amount=Math.ceil(loads[i]*rows*3/binSize(b))
+   for(let j=0;j<rows;j++){
+    for(let k=0;k<11;k++)r(u-11+k,v-2-7*j+(k>>1),1,2,light)
+    for(let k=0;k<3&&j*3+k<amount;k++){
+     const a=u-10+k*3,z=v-8-7*j+(k*3>>1)
+     r(a,z,3,6,'#dd8642');r(a,z,3,2,'#ffd795');r(a+1,z,1,4,cream)
+    }
+   }
+   r(u-11,v-h,1,h,edge);r(u-1,v-h+5,2,h,edge)
+   for(let j=0;j<b.grade;j++)r(u+2+j*3,v-h+7-j,2,2,cream)
+   if(b.kind===0)r(u+7,v-h+3,1,h,'#bb743d')
+   if(b.kind===1)for(let k=0;k<9;k++){
+    r(u+1+k,v-h+8+k,1,2,light)
+    r(u+1+k,v-h+16-k*2,1,2,light)
+   }
+   if(b.kind>=2)r(u+8,v-h+2,2,h,light)
+   if(b.kind===2)for(let j=0;j<rows;j++)r(u+2,v-7*j,6,2,'#cd8646')
+   if(b.kind===3)for(let k=0;k<10;k++)r(u+k,v+1-(k>>1),1,4,k%4<2?light:'#282438')
+  })
+  return bins
+ }
+ let stageTime=0,stamp=-1
+ function shipment(s,t,x,y){
+  const batch=s.shipments[0]
+  if(!batch){stageTime=0;stamp=-1;return}
+  if(batch.age!==stamp){stamp=batch.age;stageTime=t}
+  const z=stamp+Math.min(1.95,(t-stageTime)/500)
+  const ease=v=>v*v*(3-2*v)
+  const road=u=>oy+14*(s.size+3.2)+(u-ox)/2
+  const stop=x+32,park=y+53,turn=stop+38
+  let u,v,angle=0
+  if(z<10){
+   u=-40+(turn+40)*ease(z/10);v=road(u)
+  }else if(z<16){
+   const k=ease((z-10)/6)
+   u=turn-38*k;v=road(turn)*(1-k)+park*k;angle=.33*Math.sin(k*Math.PI)
+  }else if(z<31){u=stop;v=park}
+  else{
+   const k=ease(Math.min(1,(z-31)/7))
+   u=stop+(W+48-stop)*k;v=road(u)+(park-road(stop))*Math.max(0,1-4*k)
+   angle=.22*Math.sin(Math.min(1,4*k)*Math.PI)
+  }
+  c.save();c.translate(Math.round(u),Math.round(v));c.rotate(angle)
+  deliveryTruck(0,0,Math.floor(u/3)%2,s.t>260)
+  if(z>=16&&z<31){
+   const lift=Math.min(1,z-16,31-z)
+   r(-35,-34,3,Math.round(20*lift),'#52382d')
+   r(-35-Math.round(10*lift),-35,Math.ceil(10*lift),3,cream)
+  }
+  c.restore()
+  if(z>=17&&z<31){
+   const points=[[17,6,11],[21,-35,-7],[26,-46,-37],[30,6,11],[31,6,11]]
+   const i=points.findIndex(a=>a[0]>z)
+   const [start,ax,ay]=points[i-1],[end,bx,by]=points[i]
+   const k=(z-start)/(end-start)
+   person(Math.round(u+ax+(bx-ax)*k),Math.round(v+ay+(by-ay)*k),{id:-2,carry:z>=21&&z<26},t,true)
+  }else positions.delete(-2)
  }
  const backdrop=document.createElement("canvas")
  backdrop.width=W;backdrop.height=H
@@ -320,13 +413,15 @@ export function scene(canvas){
   seed=51
   oy=Math.round(H*.51-s.size*7+10)
   const xy=(i,j)=>[Math.round(ox+(i-j)*14),oy+(i+j)*7]
-  const pos=p=>xy(p%16,Math.floor(p/16))
+  const wx=ox-s.size*14-64,wy=oy+s.size*7-8
+  const entrance=xy(1,s.size)
+  const pos=p=>p<0?[Math.round(entrance[0]+(wx+14-entrance[0])*(-p/4)),Math.round(entrance[1]+(wy+10-entrance[1])*(-p/4))]:xy(p%16,Math.floor(p/16))
   const key=s.size*10+s.theme
   if(cached===key){c.drawImage(backdrop,0,0);seed=afterSeed}else{
   r(0,0,W,H,'#91c86d')
   for(let i=-20;i<25;i++)for(let j=-20;j<25;j++){
    const [x,y]=xy(i,j)
-   if(i===-5||i===-4)tile(x,y,'#62bcbd')
+   if((i===-5||i===-4)&&j<s.size-4)tile(x,y,'#62bcbd')
    else if(j>s.size+1&&j<s.size+7){
     tile(x,y,j===s.size+2?'#535970':'#6a7084')
     if(j===s.size+4&&i%2===0)for(let k=0;k<14;k++)r(x+k,y+(k>>1),1,2,cream)
@@ -339,6 +434,11 @@ export function scene(canvas){
    if(i%3===0)tree(...xy(-7,i),true)
    if(i%2===0)tree(...xy(i,-3),i%4===0)
    if(i%2===0)tree(...xy(-3,i),i%4!==0)
+  }
+  for(let i=-4;i<1;i++)for(let j=s.size-2;j<=s.size+1;j++){
+   const [x,y]=xy(i,j)
+   tile(x,y,'#ad9986');tile(x,y-1,'#decbb2')
+   if(j===s.size+1)for(let k=-8;k<8;k++)r(x+k,y+(k>>1),1,2,cream)
   }
   // A single foundation meets both end posts without gaps at the corners.
   const half=s.size*14
@@ -364,23 +464,23 @@ export function scene(canvas){
   for(let k=-5;k<6;k++)r(entr[0]+k,entr[1]+(k>>1),1,2,cream)
   backdrop.getContext("2d").drawImage(canvas,0,0);cached=key;afterSeed=seed
   }
+  for(let j=0;j<40;j++){
+   for(const d of [-1,1])r(wx+j-8+d*14,wy+19+(j>>1)-d*7,1,2,(j>>2)%2?'#ffdc63':'#59433e')
+  }
+  const bins=depot(wx,wy,s)
   if(ghost)tile(...pos(ghost.p),ghost.ok?'#66cd77':'#ff6551')
-  const objects=[...s.items,...s.people,{...s.player,player:true,carry:s.task?.type==='fill'}]
+  const objects=[...s.items,...s.people,{...s.player,player:true,carry:s.task?.carry}]
+  if(s.worker)objects.push({...s.worker,id:-1,player:true,carry:s.worker.task.carry})
+  else positions.delete(-1)
   if(s.staff[0])objects.push({p:s.items[0].p,id:0,player:true})
   for(const obj of objects.sort((a,b)=>pos(a.p)[1]-pos(b.p)[1])){
    const [x,y]=pos(obj.p)
    if(obj.kind!=null){oval(x,y+2,13,5,'#82412444');shelf(x,y,obj)}
    else person(x,y-(obj.id===0?12:0),obj,t,obj.player)
   }
-  for(const key of positions.keys())if(key&&key<s.id-10)positions.delete(key)
+  for(const key of positions.keys())if(key>0&&key<s.id-10)positions.delete(key)
   if(ghost){c.globalAlpha=.72;shelf(...pos(ghost.p),ghost);c.globalAlpha=1}
-  const dt=Math.min(80,t-lastFrame)
-  lastFrame=t
-  const stop=ox-36
-  const arriving=s.delivery&&truckX<=stop
-  truckX=Math.min(arriving?stop:W+40,truckX+dt*(arriving ? .09 : .021))
-  if(truckX>=W+40)truckX=-38
-  deliveryTruck(truckX,oy+14*(s.size+3.2)+(truckX-ox)/2,Math.floor(truckX/3)%2,s.t>260)
+  shipment(s,t,wx,wy)
   for(let i=-8;i<16;i+=2)if(i!==2)tree(...xy(i,s.size+9),i%4===0)
   const dark=Math.max(0,(s.t-233)/127)
   r(0,0,W,H,'rgba(30,30,83,'+dark*.49+')')
@@ -388,6 +488,6 @@ export function scene(canvas){
    const g=c.createRadialGradient(x,y,1,x,y,29);g.addColorStop(0,'rgba(255,217,107,'+dark+')');g.addColorStop(1,'transparent');r(x-30,y-30,60,60,g)
   }
   for(let k=0;k<26;k++)r((k*47+t/160+Math.sin(t/800+k)*8)%W,(k*73+t/90)%H,2,1,'#ffd2cc')
-  return {pos,oy,ox}
+  return {pos,oy,ox,wx,wy,bins}
  }
 }

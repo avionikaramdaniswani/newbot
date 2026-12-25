@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import Fastify from 'fastify'
-import {fresh,act,tick,valid,level,goods,products,categories,rack,fixtures,limit,capacity,total,migrate,department,licensed,tierOf,feeFor} from '../src/web/mart/engine.js'
+import {warehouseSize,stored,space,incoming,unloadAt,departAt,fresh,act,tick,valid,level,goods,products,categories,rack,fixtures,limit,capacity,total,migrate,department,licensed,tierOf,feeFor} from '../src/web/mart/engine.js'
 import {registerMart} from '../src/web/martRoutes.js'
 import {createShop} from '../src/core/shop.js'
 
@@ -14,10 +14,17 @@ test('stock, checkout, wages and automated sales',()=>{
  assert.equal(s.sales,1)
  act(s,{type:'buy',i:8,n:10})
  assert.equal(s.cash,473000)
+ assert.equal(s.stock[8],0)
+ assert.throws(()=>act(s,{type:'fill',i:1}))
+ for(let j=0;j<unloadAt;j++)tick(s)
+ const inventory=()=>total(s.items[1])+s.stock[8]+s.people.filter(c=>c.target===1&&c.pay&&!c.exit).length
+ const before=inventory()
  act(s,{type:'fill',i:1})
- for(let i=0;i<6;i++)tick(s)
+ let reached=false
+ for(let i=0;i<40&&s.task;i++){tick(s);if(s.player.p===-4)reached=true}
+ assert.ok(reached)
  assert.equal(s.items[1].slots[0].n,8)
- assert.equal(s.stock[8],8)
+ assert.equal(inventory(),before)
  assert.throws(()=>act(s,{type:'hire',i:0}))
  for(let i=0;i<100&&level(s)<2;i++){
   if(s.people.some(c=>c.ready)&&!s.task)act(s,{type:'pay'})
@@ -68,7 +75,9 @@ test('authenticated game persists and rejects stale writes',async t=>{
  const payload={rev,action:{type:'buy',i:1,n:5}}
  assert.equal((await post(key,payload)).json().state.cash,487500)
  assert.equal((await post(key,payload)).statusCode,409)
- assert.equal((await post(await issue('test'))).json().state.stock[1],5)
+ const reopened=(await post(await issue('test'))).json().state
+ assert.equal(reopened.stock[1],0)
+ assert.equal(incoming(reopened,1),5)
 })
 
 test('Mart HTML refreshes and all relative assets share the versioned directory',async t=>{
@@ -113,7 +122,14 @@ test('all products use their own fixture and exact capacity across three grades'
   }
   assert.throws(()=>act(s,{type:'upgrade',i:3}))
   assert.throws(()=>act(s,{type:'assign',i:3,n:kind===0?0:1}))
-  s.items[1].slots[0].n=8;s.staff[1]=true;s.t=9;tick(s)
+  s.items[1].slots[0].n=8
+  s.items[2].slots[0].n=8
+  s.items[2].slots[1].n=0;s.items[2].slots[1].i=null
+  s.people=[];s.staff[1]=true
+  for(let j=0;j<120;j++){
+   s.people=[]
+   tick(s)
+  }
   assert.ok(a.slots.every(b=>b.n>0))
   const amount=total(a)
   act(s,{type:'assign',i:3,n:null,slot:1})
@@ -188,4 +204,50 @@ test('v2 mixed freezer and old product access survive migration',()=>{
  assert.ok(s.items[3].legacySeafood)
  assert.equal(total(s.items[3]),5)
  assert.equal(s.cash,500000)
+})
+
+test('reserved capacity, order batching, reloading and exact-once unloading',()=>{
+ let s=fresh()
+ act(s,{type:'buy',i:1,n:10})
+ act(s,{type:'buy',i:8,n:5})
+ assert.equal(s.shipments.length,1)
+ for(let j=0;j<10;j++)tick(s)
+ act(s,{type:'buy',i:1,n:5})
+ assert.equal(s.shipments.length,2)
+ assert.equal(space(s),80)
+ for(let j=10;j<unloadAt-1;j++)tick(s)
+ s=migrate(JSON.parse(JSON.stringify(s)))
+ assert.equal(stored(s),0)
+ tick(s)
+ assert.equal(stored(s),15)
+ assert.equal(incoming(s),5)
+ assert.equal(space(s),80)
+ s=migrate(JSON.parse(JSON.stringify(s)))
+ for(let j=0;j<departAt*2;j++)tick(s)
+ assert.equal(s.stock[1],15)
+ assert.equal(s.stock[8],5)
+ assert.equal(s.shipments.length,0)
+})
+test('full warehouse rejects excess deliveries, automatic purchases and returns',()=>{
+ const s=fresh()
+ s.stock[1]=90
+ act(s,{type:'buy',i:9,n:10})
+ const cash=s.cash
+ assert.throws(()=>act(s,{type:'buy',i:1,n:5}))
+ assert.throws(()=>act(s,{type:'assign',i:1,n:null}))
+ s.staff[2]=true;s.items[1].slots[0].n=1;s.t=9;tick(s)
+ assert.equal(s.cash,cash)
+ assert.throws(()=>act(s,{type:'bin',i:0,kind:0,n:3}))
+ act(s,{type:'bin',i:0,kind:0,n:2})
+ assert.equal(space(s),150)
+ assert.equal(s.cash,cash-150000)
+ assert.throws(()=>act(s,{type:'bin',i:0,kind:0,n:2}))
+})
+test('old saves keep paid inventory without a duplicate shipment',()=>{
+ const s=fresh()
+ s.schema=3;s.stock[1]=80;s.stock[8]=75;s.delivery=5
+ migrate(s)
+ assert.equal(warehouseSize(s),250)
+ assert.equal(stored(s),155)
+ assert.equal(incoming(s),0)
 })
